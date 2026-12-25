@@ -1,0 +1,1 @@
+Floating UI (@floating-ui/core, @floating-ui/dom) 1.8.1 - MIT License, Copyright (c) 2021 Floating UI contributors. https://github.com/floating-ui/floating-ui

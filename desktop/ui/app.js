@@ -65,7 +65,7 @@ function sdTile() {
     ? `<div class="guide" id="guide" title="Replay"><div class="node" style="--n:0">${ic("soundboard")}</div><div class="wire" style="--n:0"></div><div class="node" style="--n:1">${ic("settings")}</div><div class="wire" style="--n:1"></div><div class="node" style="--n:2"><div class="sw"></div></div></div><div class="dim" style="margin-top:12px;font-size:12px;display:flex;gap:6px;align-items:center">${ic("settings", "s20")} Settings ▸ External control</div>`
     : k === "connected" ? ""
     : `<div class="guide"><div class="node">${ic("desktop")}</div><div class="wire"></div><div class="node shim">${ic("soundboard")}</div></div>`;
-  return `<div class="card"><div class="hero"><div class="tile ${tint(s.c)}">${ic("soundboard", "s32")}<span class="badge ${col(s.c)}">${ic(s.b)}</span></div><b>${s.t}</b></div>${guide}</div>`;
+  return `<div class="card"><div class="hero"><button class="tile ${tint(s.c)}" data-pop="sd" aria-label="SoundDeck: ${s.t}">${ic("soundboard", "s32")}<span class="badge ${col(s.c)}">${ic(s.b)}</span></button><b>${s.t}</b></div>${guide}</div>`;
 }
 function banner() {
   if (!upd) return "";
@@ -81,32 +81,138 @@ const ago = (ms) => {
 };
 const phoneRows = () => S.phones.map((p) => `<div class="phone" data-id="${esc(p.id)}"><div class="tile sm">${ic("phone")}${p.connected ? '<i class="dot"></i>' : ""}</div><div class="nm">${esc(p.label)}${p.connected ? "" : `<small>${ago(p.lastSeenMs)}</small>`}</div><button class="ibtn sm forget" data-forget="${esc(p.id)}" aria-label="Hold to forget">${ic("trash", "s20")}</button></div>`).join("");
 
+
+// ---- connection chain (derived from existing status; see knowledge/desktop.md) ----
+const CHAIN = [["adapter", "bluetooth", "Bluetooth adapter"], ["listen", "wifi", "Listening"], ["phone", "phone", "Phone"], ["secure", "lock", "Secure link"], ["sd", "soundboard", "SoundDeck"]];
+const ACT = { bts: ["settings", "Open Bluetooth settings"], log: ["l-folder", "Open log folder"], retry: ["refresh", "Retry"], pair: ["pair", "Show pairing code"], again: ["pair", "Pair again"], guide: ["settings", "Show me how"], details: ["bluetooth", "Details"] };
+function chain() {
+  const b = bt(), t = S.transports.find((x) => x.name === "bluetooth");
+  const st = Object.fromEntries(CHAIN.map((c) => [c[0], "idle"]));
+  if (b.st === "ready") { st.adapter = "ok"; st.listen = "ok"; }
+  else if (b.st === "error") { st.adapter = "ok"; st.listen = "fail"; }
+  else if (b.st === "wait") st.adapter = "pend";
+  else st.adapter = "fail";
+  if (st.listen === "ok") {
+    if (S.phones.some((p) => p.connected)) { st.phone = "ok"; st.secure = "ok"; st.sd = S.sounddeck === "connected" ? "ok" : "fail"; }
+    else if (t && t.secureFailed) { st.phone = "ok"; st.secure = "fail"; }
+    else st.phone = "pend";
+  }
+  return st;
+}
+function failure(st) {
+  const k = ["adapter", "listen", "secure", "sd"].find((k) => st[k] === "fail");
+  if (!k) return null;
+  const b = bt();
+  const r = { adapter: { off: "Bluetooth is off", "no-adapter": "No Bluetooth adapter", unsupported: "Bluetooth not supported" }[b.st], listen: "Couldn’t start Bluetooth service", secure: "Phone code didn’t match", sd: S.sounddeck === "disabled" ? "External control is off" : "SoundDeck isn’t running" }[k];
+  const a = { adapter: b.st === "off" ? ["bts"] : [], listen: ["log", "retry"], secure: ["again"], sd: S.sounddeck === "disabled" ? ["guide"] : [] }[k];
+  return { k, r, a };
+}
+function popInfo(k) {
+  if (k === "usb") return { t: "USB isn’t available yet. Use Bluetooth for now.", a: [] };
+  if (k === "sd") { const d = S.sounddeck; return { t: d === "connected" ? "SoundDeck is connected. Pads on your phone will play." : d === "disabled" ? "SoundDeck is running, but External control is off. Turn it on in its settings." : "SoundDeck isn’t running. Start it on this PC.", a: d === "disabled" && screen !== "guide" ? ["guide"] : [] }; }
+  const st = chain(), f = failure(st), s = st[k], b = bt();
+  const T = {
+    adapter: { ok: "Bluetooth is on. Phones can find this PC.", pend: "Starting Bluetooth…", fail: { off: "Bluetooth is switched off, so phones can’t find this PC. Turn it on.", "no-adapter": "This PC has no Bluetooth adapter, so phones can’t pair over Bluetooth.", unsupported: "Bluetooth isn’t supported on this system." }[b.st] },
+    listen: { ok: "Kön is advertising its service, so your phone can connect.", fail: "Kön couldn’t start its Bluetooth service. The log has the details." },
+    phone: { ok: "A phone is connected.", pend: "Waiting for a phone. Open Kön on it and scan the code." },
+    secure: { ok: "The link is encrypted and the phone is verified.", fail: "The phone’s code didn’t match this PC. Pair it again." },
+    sd: { ok: "SoundDeck is connected. Pads will play.", fail: S.sounddeck === "disabled" ? "External control is off in SoundDeck." : "SoundDeck isn’t running. Start it on this PC." },
+  }[k];
+  let a = s === "fail" && f && f.k === k ? [...f.a] : [];
+  if (k === "phone" && s === "pend" && screen !== "pair" && screen !== "guide") a = ["pair"];
+  if ((k === "adapter" || k === "listen") && s !== "idle" && screen !== "bt") a.push("details");
+  return { t: T[s] || "Waiting for the earlier steps.", a };
+}
+const chainCard = () => {
+  const st = chain(), f = failure(st);
+  let h = '<div class="chain" role="list" aria-label="Connection steps">';
+  CHAIN.forEach(([k, i, l], n) => {
+    if (n) h += `<i class="cw ${st[k] === "ok" ? "ok" : ""}"></i>`;
+    h += `<button class="cn ${st[k]}" role="listitem" data-pop="${k}" aria-label="${l}: ${({ ok: "ok", fail: "failed", pend: "waiting", idle: "not started" })[st[k]]}">${ic(i)}${st[k] === "ok" ? `<span class="badge st-ok">${ic("check")}</span>` : st[k] === "fail" ? `<span class="badge st-err">${ic("warning")}</span>` : ""}</button>`;
+  });
+  h += "</div>";
+  if (f) h += `<div class="failline">${ic("warning", "s20 st-err")}<span>${esc(f.r)}</span>${f.a[0] ? `<button class="ibtn acc sm" data-act="${f.a[0]}" aria-label="${ACT[f.a[0]][1]}" title="${ACT[f.a[0]][1]}">${ic(ACT[f.a[0]][0], "s20")}</button>` : ""}</div>`;
+  return h;
+};
+// ---- popover: Floating UI positions it; click pins, hover/focus peek, Esc/outside closes ----
+let popKey = null, pinned = false, hoverT = 0;
+function openPop(key, pin) {
+  const ref = document.querySelector(`[data-pop="${key}"]`), el = $("#pop");
+  if (!ref || !S) return closePop();
+  document.querySelectorAll("[data-pop][aria-describedby]").forEach((r) => { r.removeAttribute("aria-describedby"); r.removeAttribute("aria-expanded"); });
+  popKey = key; pinned = pinned || !!pin;
+  const i = popInfo(key);
+  const html = `<p>${esc(i.t)}</p>${i.a.length ? `<div class="acts">${i.a.map((x, n) => `<button class="pact ${n ? "" : "acc"}" data-act="${x}">${ic(ACT[x][0])}${ACT[x][1]}</button>`).join("")}</div>` : ""}`;
+  if (el.innerHTML !== html) el.innerHTML = html;
+  const was = el.hidden;
+  el.hidden = false;
+  ref.setAttribute("aria-describedby", "pop"); ref.setAttribute("aria-expanded", "true");
+  const F = FloatingUIDOM;
+  F.computePosition(ref, el, { placement: ref.classList.contains("cn") ? "top" : "bottom", middleware: [F.offset(10), F.flip(), F.shift({ padding: 12 })] }).then(({ x, y }) => { el.style.left = Math.max(12, Math.min(x, document.body.clientWidth - el.offsetWidth - 12)) + "px"; el.style.top = y + "px"; });
+  if (!was) el.style.animation = "";
+}
+function closePop() {
+  popKey = null; pinned = false; clearTimeout(hoverT); $("#pop").hidden = true;
+  document.querySelectorAll("[data-pop][aria-describedby]").forEach((r) => { r.removeAttribute("aria-describedby"); r.removeAttribute("aria-expanded"); });
+}
+document.addEventListener("mouseover", (e) => { const r = e.target.closest("[data-pop]"); if (r && !pinned) { clearTimeout(hoverT); hoverT = setTimeout(() => openPop(r.dataset.pop), 250); } });
+document.addEventListener("mouseout", (e) => { const r = e.target.closest("[data-pop]"); if (r && !pinned && !(e.relatedTarget && e.relatedTarget.closest && e.relatedTarget.closest("#pop"))) { clearTimeout(hoverT); closePop(); } });
+$("#pop").addEventListener("mouseleave", () => { if (!pinned) closePop(); });
+document.addEventListener("focusin", (e) => { const r = e.target.closest && e.target.closest("[data-pop]"); if (r && !pinned) openPop(r.dataset.pop); });
+document.addEventListener("focusout", (e) => { if (!pinned && !(e.relatedTarget && e.relatedTarget.closest && (e.relatedTarget.closest("#pop") || e.relatedTarget.closest("[data-pop]")))) closePop(); });
+document.addEventListener("keydown", (e) => { if (e.key === "Escape" && popKey) { const r = document.querySelector(`[data-pop="${popKey}"]`); closePop(); r && r.focus(); } });
+document.addEventListener("pointerdown", (e) => { if (popKey && !e.target.closest("#pop,[data-pop]")) closePop(); });
+
+// ---- first-run guide: 1 app, 2 SoundDeck, 3 pair, 4 try a pad ----
+let guide = { step: 1, pressBase: 0 };
+const guideDone = (i) => i < guide.step || (i === guide.step && [0, false, S.sounddeck === "connected", pair.st === "success", S.presses > guide.pressBase][i]);
+let apkQr = ""; // svg of the releases-page QR (Rust: app_qr), fetched on first guide open
+
 // ---- screens: arrays of [regionKey, html] (fixed keys per screen so regions patch independently) ----
 const SCREENS = {
   welcome: () => [
     ["main", `<div class="center welcome"><img src="kon-mark.svg" width="112" height="112" alt="Kön"><div class="nodes"><div class="node" style="--n:0">${ic("soundboard")}${S.sounddeck === "connected" ? `<span class="badge st-ok">${ic("check")}</span>` : ""}</div><div class="wire" style="--n:0"></div><div class="node" style="--n:1">${ic("desktop")}</div><div class="wire" style="--n:1"></div><div class="node" style="--n:2">${ic("phone")}</div></div></div>`],
-    ["dock", `<div class="dock"><button class="ibtn acc fab" data-go="pair" aria-label="Pair phone">${ic("pair", "s32")}</button></div>`],
+    ["dock", `<div class="dock" style="flex-direction:column;align-items:center;gap:8px"><button class="ibtn acc fab" data-go="guide" aria-label="Start guide">${ic("play", "s32")}</button><button class="skip" data-go="home">Skip</button></div>`],
   ],
   home: () => {
     const b = bt();
     return [
-      ["bar", bar(`<img class="logo" src="${MARK_SMALL}" alt="Kön">`, `<button class="ibtn" data-go="settings" aria-label="Settings">${ic("settings")}</button>`)],
+      ["bar", bar(`<img class="logo" src="${MARK_SMALL}" alt="Kön">`, `<button class="ibtn" data-pop="usb" style="opacity:.5" aria-label="USB: coming soon">${ic("usb")}</button><button class="ibtn" data-go="settings" aria-label="Settings">${ic("settings")}</button>`)],
       ["banner", banner()],
-      ["scroll", `<div class="scroll">${sdTile()}<div class="links"><button class="link ic" data-go="bt" aria-label="${esc(b.t)}"><div class="tile sm ${tint(b.c)} ${col(b.c)}" style="position:relative">${ic("bluetooth")}${b.slash ? '<i class="slash" style="width:24px"></i>' : ""}<i class="dot ${b.c === "ok" ? "" : b.c}"></i></div></button><div class="link ic off" aria-label="USB: coming soon"><div class="tile sm">${ic("usb")}</div><span class="pill">soon</span></div></div>${S.phones.length ? `<div class="phones">${phoneRows()}</div>` : `<div class="empty"><button class="ghost" data-go="pair" aria-label="Pair phone">${ic("phone", "s32")}</button></div>`}</div>`],
+      ["scroll", `<div class="scroll">${sdTile()}${chainCard()}${S.phones.length ? `<div class="phones">${phoneRows()}</div>` : `<div class="empty"><button class="ghost" data-go="pair" aria-label="Pair phone">${ic("phone", "s32")}</button></div>`}</div>`],
       ["dock", `<div class="dock"><button class="ibtn acc fab" data-go="pair" aria-label="Pair phone">${ic("pair", "s32")}${b.ready ? "" : `<span class="badge ${col(b.c)}">${ic("warning")}</span>`}</button></div>`],
     ];
   },
   pair: () => {
     const b = bt();
-    const top = bar(`<button class="ibtn" data-go="home" aria-label="Close">${ic("l-x")}</button>`, `<button class="link" style="min-height:0;padding:4px 10px;border-radius:99px;gap:8px" data-go="bt" aria-label="Bluetooth"><span class="${col(b.c)}" style="position:relative">${ic("bluetooth", "s20")}<i class="dot ${b.c === "ok" ? "" : b.c}" style="width:8px;height:8px;right:-4px;top:-3px"></i></span></button>`);
+    const top = bar(`<button class="ibtn" data-go="home" aria-label="Close">${ic("l-x")}</button>`, `<button class="link" style="min-height:0;padding:4px 10px;border-radius:99px;gap:8px" data-pop="adapter" aria-label="Bluetooth"><span class="${col(b.c)}" style="position:relative">${ic("bluetooth", "s20")}<i class="dot ${b.c === "ok" ? "" : b.c}" style="width:8px;height:8px;right:-4px;top:-3px"></i></span></button>`);
     let body;
     if (!b.ready) body = `<div class="center">${btVis(1)}<div class="t">${b.t}</div>${btDetail()}${b.st === "error" || b.st === "off" ? retry("Check again") : ""}</div>`;
     else if (pair.st === "success") body = `<div class="center"><div class="big-ok draw"><svg viewBox="0 0 24 24"><path pathLength="1" d="M5 12.5l4.5 4.5L19 7.5"/></svg></div><div class="t arrive" style="animation-delay:calc(var(--dur-med)*2)">${esc(pair.name)}</div><button class="ibtn acc" data-go="home" aria-label="Done">${ic("check")}</button></div>`;
     else {
       const exp = pair.st === "expired";
-      body = `<div class="center" style="gap:0"><div class="qrwrap"><div class="${exp ? "" : "breath"}" style="border-radius:var(--radius-lg)"><div class="qr ${exp ? "stale" : ""}">${pair.view ? pair.view.svg : ""}${exp ? `<button class="ibtn acc" data-newcode aria-label="New code">${ic("refresh", "s32")}</button>` : ""}</div></div></div><div class="expiry" ${exp ? 'style="opacity:.4"' : ""}>${exp ? "" : `<i style="animation-duration:${PAIR_TTL_MS}ms"></i>`}</div></div><div class="xfer" style="padding:var(--space-lg) 0">${ic("desktop")}${exp ? "" : '<span class="dots"><i></i><i></i><i></i></span>'}${ic("phone")}</div>`;
+      body = `<div class="center" style="gap:0"><div class="qrwrap"><div class="${exp ? "" : "breath"}" style="border-radius:var(--radius-lg)"><div class="qr ${exp ? "stale" : ""}">${pair.view ? pair.view.svg : ""}${exp ? `<button class="ibtn acc" data-newcode aria-label="New code">${ic("refresh", "s32")}</button>` : ""}</div></div></div><div class="expiry" ${exp ? 'style="opacity:.4"' : ""}>${exp ? "" : `<i style="animation-duration:${PAIR_TTL_MS}ms"></i>`}</div></div><div style="padding-bottom:var(--space-sm)">${chainCard()}</div>`;
     }
     return [["bar", top], ["body", body]];
+  },
+  guide: () => {
+    const g = guide.step;
+    const steps = '<ol class="steps" aria-label="Setup steps">' + [1, 2, 3, 4].map((i) => (i > 1 ? `<li class="cw ${guideDone(i - 1) ? "ok" : ""}" role="presentation"></li>` : "") + `<li class="${guideDone(i) ? "done" : ""}" ${i === g ? 'aria-current="step"' : ""} aria-label="Step ${i}${guideDone(i) ? " done" : ""}">${guideDone(i) ? '<svg viewBox="0 0 24 24" class="draw"><path pathLength="1" d="M5 12.5l4.5 4.5L19 7.5"/></svg>' : i}</li>`).join("") + "</ol>";
+    const hit = S.presses > guide.pressBase;
+    const body = [0,
+      `<div class="gqr">${apkQr}</div><div class="xfer">${ic("download")}${ic("phone")}</div><div class="line">Get Kön on your phone</div>`,
+      `<div style="width:100%">${sdTile()}</div><div class="line">${S.sounddeck === "connected" ? "SoundDeck is connected" : "Turn on External control"}</div>`,
+      pair.st === "success" ? `<div class="big-ok draw"><svg viewBox="0 0 24 24"><path pathLength="1" d="M5 12.5l4.5 4.5L19 7.5"/></svg></div><div class="line">${esc(pair.name)}</div>`
+        : !bt().ready ? `${btVis(1)}<div class="line">${bt().t}</div>${btDetail()}`
+        : `<div class="${pair.st === "expired" ? "" : "breath"}" style="border-radius:var(--radius-lg)"><div class="qr ${pair.st === "expired" ? "stale" : ""}" style="width:196px;height:196px">${pair.view ? pair.view.svg : ""}${pair.st === "expired" ? `<button class="ibtn acc" data-newcode aria-label="New code">${ic("refresh", "s32")}</button>` : ""}</div></div><div class="xfer">${pair.st === "expired" ? "" : '<span class="dots"><i></i><i></i><i></i></span>'}</div><div class="line">Scan with Kön</div>`,
+      `<div style="position:relative"><div class="pads ${hit ? "hit" : ""}">${"<i></i>".repeat(9)}</div>${hit ? `<span class="badge st-ok draw" style="width:40px;height:40px;right:-14px;bottom:-14px;background:var(--c-bg);box-shadow:0 0 0 3px var(--c-bg)"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path pathLength="1" d="M5 12.5l4.5 4.5L19 7.5"/></svg></span>` : ""}</div><div class="line">${hit ? "It works" : "Tap a pad on your phone"}</div>`][g];
+    const ok = g === 1 || guideDone(g), dis = ok ? "" : 'disabled style="opacity:.35;pointer-events:none"';
+    return [
+      ["bar", bar(g > 1 ? `<button class="ibtn" data-gprev aria-label="Back">${ic("l-back")}</button>` : '<span class="ibtn"></span>', `<button class="skip" data-go="home">Skip</button>`)],
+      ["steps", steps],
+      ["body", `<div class="gbody">${body}</div>`],
+      ["dock", `<div class="dock">${g < 4 ? `<button class="ibtn acc fab" data-gnext aria-label="Next" ${dis}>${ic("l-next", "s32")}</button>` : `<button class="ibtn acc fab" data-go="home" aria-label="Finish" ${dis}>${ic("check", "s32")}</button>`}</div>`],
+    ];
   },
   bt: () => {
     const b = bt();
@@ -114,7 +220,7 @@ const SCREENS = {
   },
   settings: () => [
     ["bar", bar(back)],
-    ["rows", `<div class="row">${ic("power")}<b>Start on login</b><label class="toggle"><input type="checkbox" id="auto" ${autostart ? "checked" : ""}><i></i></label></div><div class="row">${ic("refresh")}<b>v${esc(S.version)}${S.mock ? " · mock" : ""}</b>${upToDate ? `<span class="st-ok draw">${ic("check")}</span>` : ""}<button class="ibtn sm" data-check aria-label="Check for updates">${ic("download", "s20")}</button></div>`],
+    ["rows", `<div class="row">${ic("power")}<b>Start on login</b><label class="toggle"><input type="checkbox" id="auto" ${autostart ? "checked" : ""}><i></i></label></div><button class="row tap" data-go="guide" style="width:100%;text-align:left">${ic("play")}<b>Guide</b>${ic("l-next", "dim")}</button><div class="row">${ic("refresh")}<b>v${esc(S.version)}${S.mock ? " · mock" : ""}</b>${upToDate ? `<span class="st-ok draw">${ic("check")}</span>` : ""}<button class="ibtn sm" data-check aria-label="Check for updates">${ic("download", "s20")}</button></div>`],
   ],
 };
 
@@ -143,7 +249,8 @@ function render() {
   for (const el of view.querySelectorAll(".r")) el.dataset.h ||= regs.find((r) => r[0] === el.dataset.r)[1];
   prevScreen = screen;
   bind(view);
-  if (screen === "pair") ensurePair();
+  if (screen === "pair" || (screen === "guide" && guide.step === 3)) ensurePair();
+  if (popKey) openPop(popKey);
 }
 // FLIP: remaining phone rows glide to their new place (transform only).
 function flip(el, tops) {
@@ -193,16 +300,39 @@ function armExpiry() {
 }
 function closePair() { clearTimeout(pair.timer); pair.view = null; pair.st = "waiting"; }
 
+function startGuide(step) { guide = { step, pressBase: S.presses }; closePair(); screen = "guide"; enterStep(); }
+function enterStep() {
+  if (guide.step === 1 && !apkQr) invoke("app_qr").then((v) => { apkQr = v; render(); }).catch(() => {});
+  if (guide.step === 3) { closePair(); ensurePair(); }
+  if (guide.step === 4) guide.pressBase = S.presses;
+}
 // ---- events --------------------------------------------------------------
 document.addEventListener("click", async (e) => {
-  const t = e.target.closest("[data-go],[data-install],[data-later],[data-refresh],[data-newcode],[data-check],[data-copy],[data-logs]");
+  const pp = e.target.closest("[data-pop]");
+  if (pp && !e.target.closest("#pop")) { pinned = false; if (popKey === pp.dataset.pop && !$("#pop").hidden) closePop(); else openPop(pp.dataset.pop, true); return; }
+  const t = e.target.closest("[data-go],[data-install],[data-later],[data-refresh],[data-newcode],[data-check],[data-copy],[data-logs],[data-act],[data-gnext],[data-gprev]");
   if (!t) return;
   const d = t.dataset;
+  if (d.act !== undefined) {
+    const a = d.act; closePop();
+    if (a === "bts") invoke("open_bt_settings").catch(() => {});
+    else if (a === "log") invoke("open_log_folder").catch(() => {});
+    else if (a === "retry") S = await invoke("get_state");
+    else if (a === "pair" || a === "again") { markSeen(); closePair(); screen = "pair"; }
+    else if (a === "guide") startGuide(2);
+    else if (a === "details") screen = "bt";
+    render(); return;
+  }
+  if (d.gnext !== undefined) { guide.step = Math.min(4, guide.step + 1); enterStep(); render(); return; }
+  if (d.gprev !== undefined) { guide.step = Math.max(1, guide.step - 1); enterStep(); render(); return; }
   if (d.copy !== undefined) { try { await navigator.clipboard.writeText(btLogText()); } catch {} return; }
   if (d.logs !== undefined) { invoke("open_log_folder").catch(() => {}); return; }
   if (d.go) {
     if (screen === "pair" && d.go !== "pair") closePair();
     if (d.go === "pair") { markSeen(); closePair(); }
+    if (d.go === "guide") { markSeen(); startGuide(1); return render(); }
+    if (screen === "guide" && d.go !== "guide") closePair();
+    closePop();
     if (d.go === "settings") invoke("get_autostart").then((v) => { autostart = v; render(); }).catch(() => {});
     upToDate = false;
     screen = d.go;
@@ -219,7 +349,7 @@ document.addEventListener("click", async (e) => {
 });
 function onState(s) {
   S = s;
-  if (screen === "pair" && pair.st === "waiting" && pair.known) {
+  if ((screen === "pair" || (screen === "guide" && guide.step === 3)) && pair.st === "waiting" && pair.known) {
     const np = s.phones.find((p) => !pair.known.has(p.id));
     if (np) { pair.st = "success"; pair.name = np.label; clearTimeout(pair.timer); }
   }

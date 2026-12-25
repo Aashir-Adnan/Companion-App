@@ -4,4 +4,4 @@ pub mod module;
 pub mod session;
 pub mod transport;
 
-pub use app::{Companion, Config, UiState};
+pub use app::{qr_svg, Companion, Config, UiState};

@@ -163,6 +163,27 @@ fn open_log_folder(s: State<App>) -> Result<(), String> {
     std::process::Command::new(opener).arg(&dir).spawn().map(|_| ()).map_err(err)
 }
 
+/// QR of the releases page (the Android APK is attached to each release): guide step 1.
+#[tauri::command]
+fn app_qr() -> Result<String, String> {
+    companion_core::qr_svg(&format!("https://github.com/{REPO}/releases/latest")).map_err(err)
+}
+#[tauri::command]
+fn open_bt_settings() -> Result<(), String> {
+    let mut c = if cfg!(windows) {
+        let mut c = std::process::Command::new("cmd");
+        c.args(["/C", "start", "", "ms-settings:bluetooth"]);
+        c
+    } else if cfg!(target_os = "macos") {
+        let mut c = std::process::Command::new("open");
+        c.arg("x-apple.systempreferences:com.apple.BluetoothSettings");
+        c
+    } else {
+        return Err("no system Bluetooth settings link on this OS".into());
+    };
+    c.spawn().map(|_| ()).map_err(err)
+}
+
 fn main() {
     let args: Vec<String> = std::env::args().collect();
     let mock = args.iter().any(|a| a == "--mock");
@@ -173,7 +194,7 @@ fn main() {
         .plugin(tauri_plugin_single_instance::init(|app, _, _| show(app)))
         .plugin(tauri_plugin_autostart::init(MacosLauncher::LaunchAgent, Some(vec!["--minimized"])))
         .plugin(tauri_plugin_updater::Builder::new().build())
-        .invoke_handler(tauri::generate_handler![get_state, start_pairing, forget_phone, get_autostart, set_autostart, install_update, check_update_now, open_log_folder])
+        .invoke_handler(tauri::generate_handler![get_state, start_pairing, forget_phone, get_autostart, set_autostart, install_update, check_update_now, open_log_folder, open_bt_settings, app_qr])
         .on_window_event(|w, e| {
             // close = hide to tray; Quit lives in the tray menu
             if let tauri::WindowEvent::CloseRequested { api, .. } = e {

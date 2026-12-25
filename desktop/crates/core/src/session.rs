@@ -94,7 +94,9 @@ async fn session(app: &Arc<Companion>, mut io: Io, label: &str, transport: &'sta
             }
             "core" => {}
             m => match to_mod.get(m) {
-                Some(tx) => { if tx.send(payload).await.is_err() { break Ok(()) } }
+                Some(tx) => {
+                    if payload["type"] == "command" && matches!(payload["command"].as_str(), Some("sound.press" | "sound.play")) { app.note_press() }
+                    if tx.send(payload).await.is_err() { break Ok(()) } }
                 None => tracing::debug!("ignoring unknown module {m:?}"),
             },
         }

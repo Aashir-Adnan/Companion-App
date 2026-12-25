@@ -32,6 +32,7 @@ pub struct PhoneView {
     pub connected: bool,
 }
 #[derive(Serialize, Clone)]
+#[serde(rename_all = "camelCase")]
 pub struct TransportView {
     pub name: &'static str,
     /// state == Ready
@@ -41,7 +42,23 @@ pub struct TransportView {
     pub events: Vec<String>,
     /// most recent failure line, if any
     pub last_error: Option<String>,
+    /// the newest handshake attempt on this transport failed (wrong code / timeout) and none succeeded since
+    pub secure_failed: bool,
     pub detail: String,
+}
+fn secure_failed(events: &VecDeque<String>) -> bool {
+    events.iter().rev().find_map(|e| if e.contains("handshake ok") { Some(false) } else if e.contains("handshake failed") || e.contains("auth timeout") { Some(true) } else { None }).unwrap_or(false)
+}
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn secure_failed_tracks_newest_handshake() {
+        let v = |l: &[&str]| l.iter().map(|s| s.to_string()).collect::<VecDeque<_>>();
+        assert!(!secure_failed(&v(&[])));
+        assert!(secure_failed(&v(&["handshake ok with A", "Phone ended: handshake failed"])));
+        assert!(!secure_failed(&v(&["x ended: auth timeout", "handshake ok with A"])));
+    }
 }
 #[derive(Serialize, Clone)]
 #[serde(rename_all = "camelCase")]
@@ -53,6 +70,8 @@ pub struct UiState {
     pub sounddeck: String,
     pub phones: Vec<PhoneView>,
     pub transports: Vec<TransportView>,
+    /// count of pad presses seen from phones (the first-run guide waits for it to grow)
+    pub presses: u64,
 }
 #[derive(Serialize)]
 pub struct PairingView {
@@ -65,6 +84,10 @@ pub struct PairingView {
     pub bt_detail: String,
 }
 
+pub fn qr_svg(text: &str) -> anyhow::Result<String> {
+    Ok(qrcode::QrCode::new(text.as_bytes())?.render::<qrcode::render::svg::Color>().min_dimensions(260, 260).quiet_zone(true).build())
+}
+
 pub struct Companion {
     pub store: Store,
     pub registry: Registry,
@@ -75,6 +98,7 @@ pub struct Companion {
     transports: Mutex<BTreeMap<&'static str, (State, String)>>,
     events: Mutex<BTreeMap<&'static str, (VecDeque<String>, Option<String>)>>,
     changed: watch::Sender<u64>,
+    presses: std::sync::atomic::AtomicU64,
     /// ids of forgotten phones; live sessions of that phone end when they see theirs
     forgotten: tokio::sync::broadcast::Sender<String>,
 }
@@ -98,6 +122,7 @@ impl Companion {
             transports: Default::default(),
             events: Default::default(),
             changed: watch::channel(0).0,
+            presses: Default::default(),
             forgotten: tokio::sync::broadcast::channel(16).0,
         });
         for m in me.registry.all() {
@@ -168,6 +193,10 @@ impl Companion {
         }
         self.notify();
     }
+    pub(crate) fn note_press(&self) {
+        self.presses.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        self.notify();
+    }
     pub(crate) fn notify(&self) {
         self.changed.send_modify(|n| *n += 1);
     }
@@ -188,6 +217,7 @@ impl Companion {
     pub fn state(&self) -> UiState {
         let c = self.connected.lock().unwrap();
         UiState {
+            presses: self.presses.load(std::sync::atomic::Ordering::Relaxed),
             version: self.version.clone(),
             pc_name: self.pc_name.clone(),
             mock: self.mock,
@@ -206,7 +236,7 @@ impl Companion {
                     .iter()
                     .map(|(n, (st, d))| {
                         let e = ev.get(n);
-                        TransportView { name: n, ok: *st == State::Ready, state: *st, detail: d.clone(), events: e.map(|e| e.0.iter().cloned().collect()).unwrap_or_default(), last_error: e.and_then(|e| e.1.clone()) }
+                        TransportView { name: n, ok: *st == State::Ready, state: *st, detail: d.clone(), events: e.map(|e| e.0.iter().cloned().collect()).unwrap_or_default(), last_error: e.and_then(|e| e.1.clone()), secure_failed: e.is_some_and(|e| secure_failed(&e.0)) }
                     })
                     .collect()
             },
