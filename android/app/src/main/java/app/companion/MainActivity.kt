@@ -62,7 +62,7 @@ class MainActivity : ComponentActivity() {
         var permTick by remember { mutableIntStateOf(0) } // bump to re-check BT permission/adapter
         val camPerm = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { permTick++ }
         var askedBt by remember { mutableStateOf(false) }
-        androidx.lifecycle.compose.LifecycleEventEffect(androidx.lifecycle.Lifecycle.Event.ON_RESUME) { permTick++ }
+        androidx.lifecycle.compose.LifecycleEventEffect(androidx.lifecycle.Lifecycle.Event.ON_RESUME) { permTick++; if (link.state.value is LinkState.Failed) link.restart() }
         DisposableEffect(Unit) { // Bluetooth switched on/off from the shade: refresh the checklist and reconnect
             val r = object : android.content.BroadcastReceiver() { override fun onReceive(c: android.content.Context?, i: Intent?) { permTick++; if (i?.getIntExtra(BluetoothAdapter.EXTRA_STATE, 0) == BluetoothAdapter.STATE_ON) link.restart() } }
             ctx.registerReceiver(r, android.content.IntentFilter(BluetoothAdapter.ACTION_STATE_CHANGED)); onDispose { ctx.unregisterReceiver(r) }
