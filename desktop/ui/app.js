@@ -5,6 +5,7 @@ const ic = (n, c = "") => `<svg class="i ${c}"><use href="#${n.startsWith("l-") 
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
 const reduce = matchMedia("(prefers-reduced-motion: reduce)");
 const PAIR_TTL_MS = 120000; // a QR is shown for 2 min, then asks for a fresh one
+const tok = (n) => parseFloat(getComputedStyle(document.documentElement).getPropertyValue(n)) || 0; // motion tokens live in tokens.css
 const MARK_SMALL = "kon-mark-small.svg";
 
 // ---- model -------------------------------------------------------------
@@ -71,7 +72,7 @@ const ago = (ms) => {
   const m = Math.round((Date.now() - ms) / 60000);
   return m < 1 ? "just now" : m < 60 ? `${m} min ago` : m < 1440 ? `${Math.round(m / 60)} h ago` : `${Math.round(m / 1440)} d ago`;
 };
-const phoneRows = () => S.phones.map((p) => `<div class="phone" data-id="${esc(p.id)}"><div class="tile sm">${ic("phone")}${p.connected ? '<i class="dot"></i>' : ""}</div><div class="nm">${esc(p.label)}<small>${p.connected ? "connected" : ago(p.lastSeenMs)}</small></div><button class="ibtn sm forget" data-forget="${esc(p.id)}" aria-label="Hold to forget">${ic("trash", "s20")}</button></div>`).join("");
+const phoneRows = () => S.phones.map((p) => `<div class="phone" data-id="${esc(p.id)}"><div class="tile sm">${ic("phone")}${p.connected ? '<i class="dot"></i>' : ""}</div><div class="nm">${esc(p.label)}${p.connected ? "" : `<small>${ago(p.lastSeenMs)}</small>`}</div><button class="ibtn sm forget" data-forget="${esc(p.id)}" aria-label="Hold to forget">${ic("trash", "s20")}</button></div>`).join("");
 
 // ---- screens: arrays of [regionKey, html] (fixed keys per screen so regions patch independently) ----
 const SCREENS = {
@@ -84,7 +85,7 @@ const SCREENS = {
     return [
       ["bar", bar(`<img class="logo" src="${MARK_SMALL}" alt="Kön">`, `<button class="ibtn" data-go="settings" aria-label="Settings">${ic("settings")}</button>`)],
       ["banner", banner()],
-      ["scroll", `<div class="scroll">${sdTile()}<div class="links"><button class="link" data-go="bt"><div class="tile sm ${tint(b.c)} ${col(b.c)}" style="position:relative">${ic("bluetooth")}${b.slash ? '<i class="slash" style="width:24px"></i>' : ""}<i class="dot ${b.c === "ok" ? "" : b.c}"></i></div><span><small class="${col(b.c)}" style="font-size:12px;max-width:110px">${esc(b.ready ? b.d : b.t)}</small></span></button><div class="link off" aria-label="USB: coming soon"><div class="tile sm">${ic("usb")}</div><span class="pill">soon</span></div></div>${S.phones.length ? `<div class="phones">${phoneRows()}</div>` : `<div class="empty"><button class="ghost" data-go="pair" aria-label="Pair phone">${ic("phone", "s32")}</button></div>`}</div>`],
+      ["scroll", `<div class="scroll">${sdTile()}<div class="links"><button class="link ic" data-go="bt" aria-label="${esc(b.t)}"><div class="tile sm ${tint(b.c)} ${col(b.c)}" style="position:relative">${ic("bluetooth")}${b.slash ? '<i class="slash" style="width:24px"></i>' : ""}<i class="dot ${b.c === "ok" ? "" : b.c}"></i></div></button><div class="link ic off" aria-label="USB: coming soon"><div class="tile sm">${ic("usb")}</div><span class="pill">soon</span></div></div>${S.phones.length ? `<div class="phones">${phoneRows()}</div>` : `<div class="empty"><button class="ghost" data-go="pair" aria-label="Pair phone">${ic("phone", "s32")}</button></div>`}</div>`],
       ["dock", `<div class="dock"><button class="ibtn acc fab" data-go="pair" aria-label="Pair phone">${ic("pair", "s32")}${b.ready ? "" : `<span class="badge ${col(b.c)}">${ic("warning")}</span>`}</button></div>`],
     ];
   },
@@ -142,14 +143,14 @@ function flip(el, tops) {
   if (reduce.matches || !tops.size) return;
   for (const c of el.querySelectorAll(".phone")) {
     const dy = tops.has(c.dataset.id) ? tops.get(c.dataset.id) - c.getBoundingClientRect().top : 0;
-    if (dy) c.animate([{ transform: `translateY(${dy}px)` }, { transform: "none" }], { duration: 240, easing: "cubic-bezier(0.2, 0, 0, 1)" });
+    if (dy) c.animate([{ transform: `translateY(${dy}px)` }, { transform: "none" }], { duration: tok("--dur-med"), easing: getComputedStyle(document.documentElement).getPropertyValue("--ease-out") });
   }
 }
 // Hold ~600ms to confirm; release cancels. Pointer and Space/Enter.
 function holdToConfirm(btn, onDone) {
   let t = null;
   const end = () => { clearTimeout(t); t = null; btn.classList.remove("holding"); };
-  const start = () => { if (t) return; btn.classList.add("holding"); t = setTimeout(() => { end(); onDone(); }, 600); };
+  const start = () => { if (t) return; btn.classList.add("holding"); t = setTimeout(() => { end(); onDone(); }, tok("--dur-hold") || 600); };
   btn.addEventListener("pointerdown", start);
   for (const e of ["pointerup", "pointerleave", "pointercancel", "blur"]) btn.addEventListener(e, end);
   btn.addEventListener("keydown", (e) => { if (e.key === " " || e.key === "Enter") { e.preventDefault(); start(); } });

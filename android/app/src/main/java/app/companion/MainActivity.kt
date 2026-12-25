@@ -81,7 +81,7 @@ class MainActivity : ComponentActivity() {
                 delay(6 * 3600_000L)
             }
         }
-        val install = { u: UpdateInfo -> dismissed = true; dialog = false; scope.launch(Dispatchers.IO) { runCatching { Updater.downloadAndInstall(ctx, u) } }; Unit }
+        val install = { u: UpdateInfo -> scope.launch { withContext(Dispatchers.IO) { runCatching { Updater.downloadAndInstall(ctx, u) } }; dismissed = true; dialog = false }; Unit } // dialog shows its working sweep until the system installer takes over
         val appSettings = { ctx.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName"))) }
         val pc = store.load()?.name ?: "PC"
         val gear = { page = Page.Settings }
@@ -105,7 +105,7 @@ class MainActivity : ComponentActivity() {
                         when {
                             btMissing -> BtPermScreen({ btPerm.launch(Manifest.permission.BLUETOOTH_CONNECT) }, appSettings, gear)
                             btOff -> BtOffScreen({ btEnable.launch(Intent(BluetoothAdapter.ACTION_REQUEST_ENABLE)) }, gear)
-                            else -> UnreachableScreen(pc, false, { link.restart() }, gear)
+                            else -> UnreachableScreen(pc, false, { link.restart() }, gear, onRepair = if ((state as LinkState.Failed).reason.startsWith("Pairing rejected")) ({ page = Page.Pair }) else null)
                         }
                     }
                     state is LinkState.Connected && flash -> ConnectedFlash()

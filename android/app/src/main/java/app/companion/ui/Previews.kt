@@ -34,6 +34,7 @@ private const val SPEC = "spec:width=360dp,height=740dp,dpi=420"
 @Preview(device = SPEC) @Composable fun PvSdDisabled() = P { SdDisabledScreen({}, {}) }
 @Preview(device = SPEC) @Composable fun PvSdDown() = P { SdDownScreen({}, {}) }
 @Preview(device = SPEC) @Composable fun PvUnreachable() = P { UnreachableScreen("Studio-PC", false, {}, {}) }
+@Preview(device = SPEC) @Composable fun PvRejected() = P { UnreachableScreen("Studio-PC", false, {}, {}, onRepair = {}) }
 @Preview(device = SPEC) @Composable fun PvBtOff() = P { BtOffScreen({}, {}) }
 @Preview(device = SPEC) @Composable fun PvBtPerm() = P { BtPermScreen({}, {}, {}) }
 @Preview(device = SPEC) @Composable fun PvUpdateBanner() = P { Box { DeckContent(demo, DeckActions()); UpdateBanner("0.2.0", {}, {}, Modifier.androidx_top()) } }
@@ -41,3 +42,11 @@ private const val SPEC = "spec:width=360dp,height=740dp,dpi=420"
 @Preview(device = SPEC) @Composable fun PvSettings() = P { SettingsScreen("Studio-PC", "USB", true, "0.1.0", {}, {}, {}, {}) }
 @Preview(device = SPEC) @Composable fun PvSettingsEmpty() = P { SettingsScreen(null, null, true, "0.1.0", {}, {}, {}, {}) }
 private fun Modifier.androidx_top() = this.then(Modifier.padding(top = 56.dp, start = 12.dp, end = 12.dp))
+
+/** Name -> state, used by the debug DemoActivity (`--es s PvSdDown`) to put any designed state on a real screen. */
+val PREVIEWS: Map<String, @Composable () -> Unit> = mapOf(
+    "PvOnboarding" to { PvOnboarding() }, "PvNotPaired" to { PvNotPaired() }, "PvCameraPerm" to { PvCameraPerm() }, "PvPairingWait" to { PvPairingWait() },
+    "PvConnecting" to { PvConnecting() }, "PvConnected" to { PvConnected() }, "PvDeck" to { PvDeck() }, "PvDeckPlaying" to { PvDeckPlaying() },
+    "PvDeckLoading" to { PvDeckLoading() }, "PvDeckEmpty" to { PvDeckEmpty() }, "PvSdDisabled" to { PvSdDisabled() }, "PvSdDown" to { PvSdDown() },
+    "PvUnreachable" to { PvUnreachable() }, "PvBtOff" to { PvBtOff() }, "PvRejected" to { PvRejected() }, "PvBtPerm" to { PvBtPerm() }, "PvUpdateBanner" to { PvUpdateBanner() },
+    "PvUpdateDialog" to { PvUpdateDialog() }, "PvSettings" to { PvSettings() }, "PvSettingsEmpty" to { PvSettingsEmpty() })
