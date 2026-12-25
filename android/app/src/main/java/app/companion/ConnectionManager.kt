@@ -21,9 +21,9 @@ import kotlinx.coroutines.flow.StateFlow
 
 sealed interface LinkState {
     data object NotPaired : LinkState
-    data class Connecting(val via: String) : LinkState
+    data class Connecting(val via: String, val stage: Stage = Stage.Computer) : LinkState
     data class Connected(val via: String, val ready: Ready) : LinkState
-    data class Failed(val reason: String, val detail: String? = null) : LinkState
+    data class Failed(val reason: String, val detail: String? = null, val stage: Stage = Stage.Computer, val repair: Boolean = false) : LinkState
 }
 
 /** Keeps one authenticated session alive: USB when attached, else Bluetooth (dev: TCP first if the pairing has one). */
@@ -66,24 +66,27 @@ class ConnectionManager(private val ctx: Context, private val store: PairingStor
             var last = if (ts.isEmpty()) "No USB, Bluetooth permission or address" else "Can't reach the PC"
             var detail: String? = if (ts.isEmpty()) noTransportDetail(p) else null
             var wasConnected = false
+            var failStage = Stage.Computer; var repair = false
             for (t in ts) {
                 _state.value = LinkState.Connecting(t.name)
                 var s: Session? = null
+                var reached = Stage.Computer
                 try {
                     val c = t.open()
+                    reached = Stage.SecureLink; _state.value = LinkState.Connecting(t.name, reached)
                     if (!currentCoroutineContext().isActive) { c.close(); throw CancellationException() }
                     val ss = Session(c, modules)
                     s = ss; session = ss
                     ss.run(p.secret) { _state.value = LinkState.Connected(t.name, it); wasConnected = true }
                 } catch (e: CancellationException) { throw e }
-                catch (e: AuthFailed) { last = "Pairing rejected. Pair again."; detail = "${t.name}: auth failed"; Log.w("KonBT", detail, e) }
-                catch (e: Exception) { detail = "${t.name}: ${BtErrors.describe(e)}"; Log.w("KonBT", "$detail ($e)") } // try next transport
+                catch (e: AuthFailed) { last = "Pairing rejected. Pair again."; failStage = Stage.SecureLink; repair = true; detail = "${t.name}: auth failed"; Log.w("KonBT", detail, e) }
+                catch (e: Exception) { failStage = reached; repair = false; detail = "${t.name}: ${BtErrors.describe(e)}"; Log.w("KonBT", "$detail ($e)") } // try next transport
                 finally { if (session === s) session = null }
                 if (wasConnected) break
             }
             currentCoroutineContext().ensureActive() // a restart() during a blocking connect must not overwrite its fresh state
             if (wasConnected) backoff = 1000L
-            _state.value = LinkState.Failed(last, detail)
+            _state.value = LinkState.Failed(last, detail, failStage, repair)
             delay(backoff); backoff = (backoff * 2).coerceAtMost(8000)
         }
     }

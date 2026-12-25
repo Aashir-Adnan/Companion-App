@@ -22,6 +22,8 @@ import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -41,14 +43,14 @@ class DeckActions(val press: (Sound, String) -> Unit = { _, _ -> }, val release:
                   val stopAll: () -> Unit = {}, val volume: (Float) -> Unit = {}, val settings: () -> Unit = {})
 
 @Composable
-fun DeckScreen(m: SoundDeckModule, onSettings: () -> Unit) {
+fun DeckScreen(m: SoundDeckModule, onSettings: () -> Unit, pc: String = "PC", via: String = "bluetooth") {
     val st by m.state.collectAsState()
-    DeckContent(st, DeckActions(m::press2, m::release, m::activateBoard, m::stopAll, m::setVolume, onSettings))
+    DeckContent(st, DeckActions(m::press2, m::release, m::activateBoard, m::stopAll, m::setVolume, onSettings), pc = pc, via = via)
 }
 private fun SoundDeckModule.press2(s: Sound, board: String) = press(s.id, board)
 
 @Composable
-fun DeckContent(st: DeckState, a: DeckActions, connected: Boolean = true) {
+fun DeckContent(st: DeckState, a: DeckActions, connected: Boolean = true, pc: String = "PC", via: String = "bluetooth") {
     Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
         Row(Modifier.fillMaxWidth().height(52.dp).padding(start = Tokens.Space.lg, end = Tokens.Space.sm), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(32.dp)) {
@@ -63,6 +65,15 @@ fun DeckContent(st: DeckState, a: DeckActions, connected: Boolean = true) {
                         Text(b.name, Modifier.clip(RoundedCornerShape(Tokens.Radius.md))
                             .background(if (on) parseColor(b.color, Deck.accent) else Deck.panel).padding(horizontal = 14.dp, vertical = 9.dp),
                             color = if (on) Deck.bg else Deck.text, maxLines = 1, overflow = TextOverflow.Ellipsis, fontWeight = FontWeight.Medium)
+                    }
+                }
+            }
+            val usb = via.contains("usb", true)
+            Explain("Connected to $pc over ${if (usb) "USB" else "Bluetooth"}.") { open ->
+                Box(Modifier.size(48.dp).semantics { contentDescription = "Connection: ${if (usb) "USB" else "Bluetooth"}, connected" }.pressable(onTap = open), Alignment.Center) {
+                    Box(Modifier.size(36.dp).clip(RoundedCornerShape(Tokens.Radius.md)).background(Deck.panel), Alignment.Center) {
+                        Ic(if (usb) R.drawable.ic_usb else R.drawable.ic_bluetooth, tint = Tokens.Colors.accentBright, size = 20.dp)
+                        Box(Modifier.align(Alignment.TopEnd).padding(5.dp).size(7.dp).background(Tokens.Colors.success, CircleShape))
                     }
                 }
             }

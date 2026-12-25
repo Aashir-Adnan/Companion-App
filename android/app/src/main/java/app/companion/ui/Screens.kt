@@ -19,6 +19,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -57,48 +59,16 @@ fun StatusScreen(title: String, sub: String? = null, onSettings: (() -> Unit)? =
     }
 }
 
-@Composable fun SdDisabledScreen(onRetry: () -> Unit, onSettings: () -> Unit) = StatusScreen("Turn on External control", "SoundDeck › Settings", onSettings,
-    hero = { Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Tokens.Space.lg)) {
-        Orb(R.drawable.ic_soundboard); DemoToggle() } },
-    actions = { IconBtn(R.drawable.ic_refresh, "Check again", onRetry, primary = true) })
-
 /** Looping illustration of the switch flipping on (static when reduced motion). */
-@Composable private fun DemoToggle() {
+@Composable fun DemoToggle() {
     val t = infinite(3000, easing = Tokens.Motion.easeInOut)
     val on = remember { derivedStateOf { t.value in 0.35f..0.9f } }
     Toggle(on.value, {}, "External control")
 }
 
-@Composable fun SdDownScreen(onRetry: () -> Unit, onSettings: () -> Unit) = StatusScreen("SoundDeck isn't running", null, onSettings,
-    hero = { Orb(R.drawable.ic_soundboard, ring = true, badge = R.drawable.ic_power) },
-    actions = { IconBtn(R.drawable.ic_refresh, "Check again", onRetry) })
-
-@Composable fun UnreachableScreen(pc: String, usbTried: Boolean, onRetry: () -> Unit, onSettings: () -> Unit, onRepair: (() -> Unit)? = null, detail: String? = null) = StatusScreen(if (onRepair != null) "$pc forgot this phone" else "Can't reach $pc", null, onSettings,
-    hero = { Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(Tokens.Space.lg)) {
-        var show by remember { mutableStateOf(false) }
-        val clip = androidx.compose.ui.platform.LocalClipboardManager.current
-        Box(Modifier.pointerInput(detail) { detectTapGestures { show = !show } }) { Chain(R.drawable.ic_phone, R.drawable.ic_desktop, cut = true) } // tap the icon: reveal the real reason
-        Transports(if (usbTried) TxState.Bad else TxState.Idle, TxState.Bad)
-        if (show && detail != null) Text(detail, Modifier.pointerInput(detail) { detectTapGestures { clip.setText(androidx.compose.ui.text.AnnotatedString(detail)) } }, color = Tokens.Colors.warn, fontSize = 13.sp, textAlign = TextAlign.Center) } },
-    actions = { IconBtn(R.drawable.ic_refresh, "Retry", onRetry, primary = onRepair == null); onRepair?.let { IconBtn(R.drawable.ic_pair, "Pair again", it, primary = true) } })
-
-@Composable fun BtOffScreen(onEnable: () -> Unit, onSettings: () -> Unit) = StatusScreen("Bluetooth is off", null, onSettings,
-    hero = { Orb(R.drawable.ic_bluetooth_off, tint = Tokens.Colors.warn) }, actions = { IconBtn(R.drawable.ic_power, "Turn on Bluetooth", onEnable, primary = true) })
-
-@Composable fun BtPermScreen(onAllow: () -> Unit, onAppSettings: () -> Unit, onSettings: () -> Unit) = StatusScreen("Allow Nearby devices", null, onSettings,
-    hero = { Orb(R.drawable.ic_bluetooth, tint = Tokens.Colors.warn, badge = R.drawable.ic_lock) },
-    actions = { IconBtn(R.drawable.ic_check, "Allow", onAllow, primary = true); IconBtn(R.drawable.ic_settings, "App settings", onAppSettings) })
-
 @Composable fun CameraPermScreen(onAllow: () -> Unit, onAppSettings: () -> Unit) = StatusScreen("Camera access needed",
     hero = { Orb(R.drawable.ic_camera, tint = Tokens.Colors.warn, badge = R.drawable.ic_lock) },
     actions = { IconBtn(R.drawable.ic_check, "Allow", onAllow, primary = true); IconBtn(R.drawable.ic_settings, "App settings", onAppSettings) })
-
-@Composable fun ConnectingScreen(pc: String, via: String, onSettings: () -> Unit) = StatusScreen(pc, null, onSettings,
-    hero = { Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(Tokens.Space.lg)) {
-        Orb(0, tint = Tokens.Colors.accentBright, ring = true) { Logo(88.dp) }
-        Chain(R.drawable.ic_phone, R.drawable.ic_desktop)
-        Transports(if (via.contains("USB", true)) TxState.Live else TxState.Idle, if (via.contains("Bluetooth", true)) TxState.Live else TxState.Idle) } },
-    actions = {})
 
 /** The single hero effect: check draws, ring bursts once, then the orb fades. Drawn OVER the live deck and takes no input. */
 @Composable fun ConnectedFlash() {
@@ -121,40 +91,6 @@ fun StatusScreen(title: String, sub: String? = null, onSettings: (() -> Unit)? =
     actions = { IconBtn(R.drawable.ic_pair, "Scan code", onScan, primary = true, size = 72.dp) })
 
 private fun Modifier.pointerLong(f: () -> Unit) = pointerInput(Unit) { detectTapGestures(onLongPress = { f() }) }
-
-@OptIn(ExperimentalFoundationApi::class)
-@Composable fun OnboardingScreen(onDone: () -> Unit) {
-    val pager = rememberPagerState { 3 }
-    val scope = rememberCoroutineScope()
-    Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
-        Row(Modifier.fillMaxWidth().height(52.dp).padding(end = 8.dp), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) { IconBtn(R.drawable.ic_close, "Skip", onDone, ghost = true, size = 48.dp) }
-        HorizontalPager(pager, Modifier.weight(1f)) { p ->
-            Column(Modifier.fillMaxSize(), Arrangement.Center, Alignment.CenterHorizontally) {
-                when (p) {
-                    0 -> { Logo(144.dp); Spacer(Modifier.height(Gap)); Chain(R.drawable.ic_phone, R.drawable.ic_desktop) }
-                    1 -> { Orb(R.drawable.ic_pair, tint = Tokens.Colors.accentBright, ring = true); Spacer(Modifier.height(Gap))
-                        Row(horizontalArrangement = Arrangement.spacedBy(Tokens.Space.lg)) { Ic(R.drawable.ic_desktop, tint = Deck.text); Ic(R.drawable.ic_arrow_right, tint = Deck.text); Ic(R.drawable.ic_camera, tint = Deck.text) } }
-                    else -> { MiniGrid(); Spacer(Modifier.height(Gap)); Ic(R.drawable.ic_play, tint = Deck.text) }
-                }
-            }
-        }
-        Row(Modifier.fillMaxWidth().padding(horizontal = Gap).padding(bottom = Gap), Arrangement.SpaceBetween, Alignment.CenterVertically) {
-            Row(horizontalArrangement = Arrangement.spacedBy(Tokens.Space.sm)) {
-                repeat(3) { i -> val on = pager.currentPage == i
-                    Box(Modifier.size(8.dp).graphicsLayer { val s = if (on) 1.5f else 1f; scaleX = s; scaleY = s }.background(if (on) Deck.accent else Deck.bezel, CircleShape)) }
-            }
-            IconBtn(if (pager.currentPage == 2) R.drawable.ic_check else R.drawable.ic_arrow_right, if (pager.currentPage == 2) "Done" else "Next",
-                { if (pager.currentPage == 2) onDone() else scope.launch { pager.animateScrollToPage(pager.currentPage + 1) } }, primary = true)
-        }
-    }
-}
-
-@Composable private fun MiniGrid() = Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-    repeat(3) { r -> Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) { repeat(3) { c ->
-        val lit = r == 1 && c == 1
-        Box(Modifier.size(56.dp).clip(RoundedCornerShape(Tokens.Radius.md)).background(if (lit) Deck.accent.copy(alpha = .25f) else Deck.panel)
-            .border(2.dp, if (lit) Deck.accent else Deck.bezel, RoundedCornerShape(Tokens.Radius.md))) } } }
-}
 
 @Composable fun UpdateBanner(version: String, onInstall: () -> Unit, onLater: () -> Unit, modifier: Modifier = Modifier) {
     Row(modifier.fillMaxWidth().riseIn().clip(RoundedCornerShape(Tokens.Radius.lg)).background(Deck.bezel).padding(start = 12.dp, top = 8.dp, bottom = 8.dp, end = 8.dp),
@@ -183,7 +119,7 @@ private fun Modifier.pointerLong(f: () -> Unit) = pointerInput(Unit) { detectTap
 }
 private fun Modifier.pointerInputConsume() = pointerInput(Unit) { detectTapGestures {} }
 
-@Composable fun SettingsScreen(pc: String?, via: String?, keepAwake: Boolean, version: String, onKeep: (Boolean) -> Unit, onBack: () -> Unit, onForget: () -> Unit, onPair: () -> Unit) {
+@Composable fun SettingsScreen(pc: String?, via: String?, keepAwake: Boolean, version: String, onKeep: (Boolean) -> Unit, onBack: () -> Unit, onForget: () -> Unit, onPair: () -> Unit, onGuide: () -> Unit = {}) {
     var gone by remember { mutableStateOf(false) }
     var hint by remember { mutableStateOf(false) }
     LaunchedEffect(hint) { if (hint) { delay(2500); hint = false } }
@@ -198,6 +134,9 @@ private fun Modifier.pointerInputConsume() = pointerInput(Unit) { detectTapGestu
         Column(Modifier.padding(horizontal = Tokens.Space.lg), verticalArrangement = Arrangement.spacedBy(Tokens.Space.sm)) {
             Row(Modifier.fillMaxWidth().heightIn(min = 60.dp).clip(RoundedCornerShape(Tokens.Radius.md)).background(Deck.panel).padding(Tokens.Space.md), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Ic(R.drawable.ic_eye, tint = Deck.dim); Spacer(Modifier.weight(1f)); Toggle(keepAwake, onKeep, "Keep screen on")
+            }
+            Row(Modifier.fillMaxWidth().heightIn(min = 60.dp).semantics { contentDescription = "Guide" }.pressable(onTap = onGuide).clip(RoundedCornerShape(Tokens.Radius.md)).background(Deck.panel).padding(Tokens.Space.md), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Ic(R.drawable.ic_play, tint = Deck.dim); Text("Guide", Modifier.weight(1f), color = Deck.text, fontWeight = FontWeight.Medium); Ic(R.drawable.ic_arrow_right, tint = Deck.dim)
             }
             Spacer(Modifier.height(Tokens.Space.sm))
             if (pc != null) Row(Modifier.fillMaxWidth().heightIn(min = 60.dp).graphicsLayer { alpha = a.value; translationX = -(1f - a.value) * 24.dp.toPx() }

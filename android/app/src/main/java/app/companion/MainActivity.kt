@@ -45,7 +45,7 @@ class MainActivity : ComponentActivity() {
         if (intent.action == UsbManager.ACTION_USB_ACCESSORY_ATTACHED) app.link.restart()
     }
 
-    private enum class Page { Main, Settings, Pair }
+    private enum class Page { Main, Settings, Pair, Guide }
 
     @Composable
     private fun Root() {
@@ -60,6 +60,13 @@ class MainActivity : ComponentActivity() {
         var justPaired by remember { mutableStateOf(false) }
         var flash by remember { mutableStateOf(false) }
         var permTick by remember { mutableIntStateOf(0) } // bump to re-check BT permission/adapter
+        val camPerm = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { permTick++ }
+        var askedBt by remember { mutableStateOf(false) }
+        androidx.lifecycle.compose.LifecycleEventEffect(androidx.lifecycle.Lifecycle.Event.ON_RESUME) { permTick++ }
+        DisposableEffect(Unit) { // Bluetooth switched on/off from the shade: refresh the checklist and reconnect
+            val r = object : android.content.BroadcastReceiver() { override fun onReceive(c: android.content.Context?, i: Intent?) { permTick++; if (i?.getIntExtra(BluetoothAdapter.EXTRA_STATE, 0) == BluetoothAdapter.STATE_ON) link.restart() } }
+            ctx.registerReceiver(r, android.content.IntentFilter(BluetoothAdapter.ACTION_STATE_CHANGED)); onDispose { ctx.unregisterReceiver(r) }
+        }
         val btPerm = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { permTick++; link.restart() }
         val btEnable = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { permTick++; link.restart() }
         // Re-keyed on paired-ness so the prompt appears right after the first QR pairing, before any connect attempt.
@@ -87,40 +94,43 @@ class MainActivity : ComponentActivity() {
         val pc = store.load()?.name ?: "PC"
         val gear = { page = Page.Settings }
 
+        @Suppress("UNUSED_VARIABLE") val tick = permTick
+        val deck by link.soundDeck.state.collectAsState()
+        val p = store.load()
+        val granted = { perm: String -> checkSelfPermission(perm) == android.content.pm.PackageManager.PERMISSION_GRANTED }
+        val btGranted = Build.VERSION.SDK_INT < 31 || granted(Manifest.permission.BLUETOOTH_CONNECT)
+        val camGranted = granted(Manifest.permission.CAMERA)
+        val btEnabled = getSystemService(BluetoothManager::class.java)?.adapter?.isEnabled != false
+        val via = (state as? LinkState.Connected)?.via ?: (state as? LinkState.Connecting)?.via ?: ""
+        val btRequired = p != null && p.tcp == null && !via.contains("usb", true)
+        val rows = if (p == null) emptyList() else buildChecklist(pc, btRequired, btEnabled, btGranted, state, if (state is LinkState.Connected) deck.status else null)
+        val onFix = { f: Fix -> when (f) {
+            Fix.TurnOnBluetooth -> btEnable.launch(Intent(BluetoothAdapter.ACTION_REQUEST_ENABLE))
+            Fix.GrantPermission -> if (askedBt) appSettings() else { askedBt = true; btPerm.launch(Manifest.permission.BLUETOOTH_CONNECT) } // second tap after a denial: system won't ask again
+            Fix.Retry -> link.restart()
+            Fix.PairAgain -> page = Page.Pair
+        }; Unit }
+        var scanNow by remember { mutableStateOf(false) }
+        val guide = @Composable { onScan: () -> Unit, onSkip: () -> Unit ->
+            GuideScreen(btGranted, camGranted, { if (Build.VERSION.SDK_INT >= 31) btPerm.launch(Manifest.permission.BLUETOOTH_CONNECT) }, { camPerm.launch(Manifest.permission.CAMERA) }, onScan, onSkip)
+        }
+
         Surface(Modifier.fillMaxSize(), color = Deck.bg) {
             Box(Modifier.fillMaxSize()) {
                 when {
                     page == Page.Pair -> PairFlow({ store.save(it); justPaired = true; page = Page.Main; link.restart() }, startScanning = true, onClose = { page = Page.Main })
+                    page == Page.Guide -> guide({ page = Page.Pair }, { page = Page.Main })
                     page == Page.Settings -> SettingsScreen(store.load()?.name, (state as? LinkState.Connected)?.via, keepAwake, BuildConfig.VERSION_NAME,
-                        { keepAwake = it; store.keepAwake = it }, { page = Page.Main }, { store.clear(); link.restart(); page = Page.Main }, { page = Page.Pair })
-                    state is LinkState.NotPaired && !onboarded -> OnboardingScreen { store.onboarded = true; onboarded = true }
-                    state is LinkState.NotPaired -> PairFlow({ store.save(it); justPaired = true; link.restart() })
-                    state is LinkState.Connecting && justPaired -> PairingWaitScreen(pc) { store.clear(); justPaired = false; link.restart() }
-                    state is LinkState.Connecting -> ConnectingScreen(pc, (state as LinkState.Connecting).via, gear)
-                    state is LinkState.Failed -> {
-                        @Suppress("UNUSED_VARIABLE") val t = permTick
-                        val p = store.load()
-                        val btOnly = p != null && p.tcp == null
-                        val btMissing = btOnly && Build.VERSION.SDK_INT >= 31 && checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT) != android.content.pm.PackageManager.PERMISSION_GRANTED
-                        val btOff = btOnly && !btMissing && (getSystemService(BluetoothManager::class.java)?.adapter?.isEnabled == false)
-                        when {
-                            btMissing -> BtPermScreen({ btPerm.launch(Manifest.permission.BLUETOOTH_CONNECT) }, appSettings, gear)
-                            btOff -> BtOffScreen({ btEnable.launch(Intent(BluetoothAdapter.ACTION_REQUEST_ENABLE)) }, gear)
-                            else -> UnreachableScreen(pc, false, { link.restart() }, gear, onRepair = if ((state as LinkState.Failed).reason.startsWith("Pairing rejected")) ({ page = Page.Pair }) else null, detail = (state as LinkState.Failed).detail)
-                        }
-                    }
-                    state is LinkState.Connected -> {
-                        val deck by link.soundDeck.state.collectAsState()
-                        when (deck.status) {
-                            "disabled" -> SdDisabledScreen({ link.restart() }, gear)
-                            "not-running" -> SdDownScreen({ link.restart() }, gear)
-                            else -> Box {
-                                DeckScreen(link.soundDeck, gear)
-                                update?.takeIf { !dismissed }?.let { u ->
-                                    UpdateBanner(u.version, { dialog = true }, { dismissed = true }, Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(start = 12.dp, end = 12.dp, top = 56.dp))
-                                    if (dialog) UpdateDialog(u.version, { install(u) }, { dialog = false })
-                                }
-                            }
+                        { keepAwake = it; store.keepAwake = it }, { page = Page.Main }, { store.clear(); link.restart(); page = Page.Main }, { page = Page.Pair }, { page = Page.Guide })
+                    state is LinkState.NotPaired && !onboarded -> guide({ store.onboarded = true; onboarded = true; scanNow = true }, { store.onboarded = true; onboarded = true })
+                    state is LinkState.NotPaired -> PairFlow({ store.save(it); justPaired = true; link.restart() }, startScanning = scanNow)
+                    state is LinkState.Connecting && justPaired && rows.none { it.status == StageStatus.Bad } -> PairingWaitScreen(pc) { store.clear(); justPaired = false; link.restart() }
+                    rows.any { it.status != StageStatus.Ok } -> ChecklistScreen(pc, rows, onFix, gear)
+                    else -> Box {
+                        DeckScreen(link.soundDeck, gear, pc, via)
+                        update?.takeIf { !dismissed }?.let { u ->
+                            UpdateBanner(u.version, { dialog = true }, { dismissed = true }, Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(start = 12.dp, end = 12.dp, top = 56.dp))
+                            if (dialog) UpdateDialog(u.version, { install(u) }, { dialog = false })
                         }
                     }
                 }
