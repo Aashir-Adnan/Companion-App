@@ -7,6 +7,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
+import app.companion.*
+import app.companion.R
 import app.companion.sounddeck.Board
 import app.companion.sounddeck.DeckState
 import app.companion.sounddeck.Sound
@@ -21,11 +23,9 @@ private val demo = DeckState(boards = listOf(
 private val now get() = System.currentTimeMillis()
 private const val SPEC = "spec:width=360dp,height=740dp,dpi=420"
 
-@Preview(device = SPEC) @Composable fun PvOnboarding() = P { OnboardingScreen {} }
 @Preview(device = SPEC) @Composable fun PvNotPaired() = P { NotPairedScreen({}, {}) }
 @Preview(device = SPEC) @Composable fun PvCameraPerm() = P { CameraPermScreen({}, {}) }
 @Preview(device = SPEC) @Composable fun PvPairingWait() = P { PairingWaitScreen("Studio-PC") {} }
-@Preview(device = SPEC) @Composable fun PvConnecting() = P { ConnectingScreen("Studio-PC", "Bluetooth") {} }
 @Preview(device = SPEC) @Composable fun PvConnected() = P { Box { DeckContent(demo, DeckActions()); ConnectedFlash() } }
 @Preview(device = SPEC) @Composable fun PvDeckFew() = P { DeckContent(demo.copy(boards = demo.boards + Board("d", "Four", "#9BD84E", listOf("A", "B", "C", "D").map { Sound(it, it, "", false) }), activeBoardId = "d"), DeckActions()) }
 @Preview(device = SPEC) @Composable fun PvDeckMany() = P { DeckContent(demo.copy(boards = listOf(Board("m", "Many", "#4FA8F0", (1..30).map { Sound("s$it", "Sound $it", "", false) })), activeBoardId = "m"), DeckActions()) }
@@ -33,12 +33,6 @@ private const val SPEC = "spec:width=360dp,height=740dp,dpi=420"
 @Preview(device = SPEC) @Composable fun PvDeckPlaying() = P { DeckContent(demo.copy(voices = listOf(Voice("Airhorn", now - 800, 2000, false), Voice("Crickets", now - 500, 4000, true))), DeckActions()) }
 @Preview(device = SPEC) @Composable fun PvDeckLoading() = P { DeckContent(DeckState(), DeckActions()) }
 @Preview(device = SPEC) @Composable fun PvDeckEmpty() = P { DeckContent(demo.copy(activeBoardId = "c"), DeckActions()) }
-@Preview(device = SPEC) @Composable fun PvSdDisabled() = P { SdDisabledScreen({}, {}) }
-@Preview(device = SPEC) @Composable fun PvSdDown() = P { SdDownScreen({}, {}) }
-@Preview(device = SPEC) @Composable fun PvUnreachable() = P { UnreachableScreen("Studio-PC", false, {}, {}) }
-@Preview(device = SPEC) @Composable fun PvRejected() = P { UnreachableScreen("Studio-PC", false, {}, {}, onRepair = {}) }
-@Preview(device = SPEC) @Composable fun PvBtOff() = P { BtOffScreen({}, {}) }
-@Preview(device = SPEC) @Composable fun PvBtPerm() = P { BtPermScreen({}, {}, {}) }
 @Preview(device = SPEC) @Composable fun PvUpdateBanner() = P { Box { DeckContent(demo, DeckActions()); UpdateBanner("0.2.0", {}, {}, Modifier.androidx_top()) } }
 @Preview(device = SPEC) @Composable fun PvUpdateDialog() = P { Box { DeckContent(demo, DeckActions()); UpdateDialog("0.2.0", {}, {}) } }
 @Preview(device = SPEC) @Composable fun PvSettings() = P { SettingsScreen("Studio-PC", "USB", true, "0.1.0", {}, {}, {}, {}) }
@@ -46,9 +40,40 @@ private const val SPEC = "spec:width=360dp,height=740dp,dpi=420"
 private fun Modifier.androidx_top() = this.then(Modifier.padding(top = 56.dp, start = 12.dp, end = 12.dp))
 
 /** Name -> state, used by the debug DemoActivity (`--es s PvSdDown`) to put any designed state on a real screen. */
+
+private val stageRows = { link: LinkState, bt: Boolean, perm: Boolean, sd: String? -> buildChecklist("Studio-PC", true, bt, perm, link, sd) }
+private val conn = LinkState.Connected("bluetooth", app.companion.proto.Ready(emptyList(), null, null, null, org.json.JSONObject()))
+@Preview(device = SPEC) @Composable fun PvChecklistConnecting() = P { ChecklistScreen("Studio-PC", stageRows(LinkState.Connecting("bluetooth"), true, true, null), {}, {}) }
+@Preview(device = SPEC) @Composable fun PvChecklistBtOff() = P { ChecklistScreen("Studio-PC", stageRows(LinkState.Connecting("bluetooth"), false, true, null), {}, {}) }
+@Preview(device = SPEC) @Composable fun PvChecklistPerm() = P { ChecklistScreen("Studio-PC", stageRows(LinkState.Connecting("bluetooth"), true, false, null), {}, {}) }
+@Preview(device = SPEC) @Composable fun PvChecklistNoPc() = P { ChecklistScreen("Studio-PC", stageRows(LinkState.Failed("Can't reach the PC", "bluetooth: connect timed out"), true, true, null), {}, {}) }
+@Preview(device = SPEC) @Composable fun PvChecklistRepair() = P { ChecklistScreen("Studio-PC", stageRows(LinkState.Failed("Pairing rejected. Pair again.", null, Stage.SecureLink, true), true, true, null), {}, {}) }
+@Preview(device = SPEC) @Composable fun PvChecklistSdOff() = P { ChecklistScreen("Studio-PC", stageRows(conn, true, true, "disabled"), {}, {}) }
+@Preview(device = SPEC) @Composable fun PvChecklistSdDown() = P { ChecklistScreen("Studio-PC", stageRows(conn, true, true, "not-running"), {}, {}) }
+@Preview(device = SPEC) @Composable fun PvGuide() = P { GuideScreen(false, false, {}, {}, {}, {}) }
+@Preview(device = SPEC) @Composable fun PvGuidePerms() = P { GuideScreen(true, false, {}, {}, {}, {}) }
+
 val PREVIEWS: Map<String, @Composable () -> Unit> = mapOf(
-    "PvOnboarding" to { PvOnboarding() }, "PvNotPaired" to { PvNotPaired() }, "PvCameraPerm" to { PvCameraPerm() }, "PvPairingWait" to { PvPairingWait() },
-    "PvConnecting" to { PvConnecting() }, "PvConnected" to { PvConnected() }, "PvDeck" to { PvDeck() }, "PvDeckPlaying" to { PvDeckPlaying() }, "PvDeckFew" to { PvDeckFew() }, "PvDeckMany" to { PvDeckMany() },
-    "PvDeckLoading" to { PvDeckLoading() }, "PvDeckEmpty" to { PvDeckEmpty() }, "PvSdDisabled" to { PvSdDisabled() }, "PvSdDown" to { PvSdDown() },
-    "PvUnreachable" to { PvUnreachable() }, "PvBtOff" to { PvBtOff() }, "PvRejected" to { PvRejected() }, "PvBtPerm" to { PvBtPerm() }, "PvUpdateBanner" to { PvUpdateBanner() },
-    "PvUpdateDialog" to { PvUpdateDialog() }, "PvSettings" to { PvSettings() }, "PvSettingsEmpty" to { PvSettingsEmpty() })
+    "PvNotPaired" to { PvNotPaired() },
+    "PvCameraPerm" to { PvCameraPerm() },
+    "PvPairingWait" to { PvPairingWait() },
+    "PvConnected" to { PvConnected() },
+    "PvDeckFew" to { PvDeckFew() },
+    "PvDeckMany" to { PvDeckMany() },
+    "PvDeck" to { PvDeck() },
+    "PvDeckPlaying" to { PvDeckPlaying() },
+    "PvDeckLoading" to { PvDeckLoading() },
+    "PvDeckEmpty" to { PvDeckEmpty() },
+    "PvUpdateBanner" to { PvUpdateBanner() },
+    "PvUpdateDialog" to { PvUpdateDialog() },
+    "PvSettings" to { PvSettings() },
+    "PvSettingsEmpty" to { PvSettingsEmpty() },
+    "PvChecklistConnecting" to { PvChecklistConnecting() },
+    "PvChecklistBtOff" to { PvChecklistBtOff() },
+    "PvChecklistPerm" to { PvChecklistPerm() },
+    "PvChecklistNoPc" to { PvChecklistNoPc() },
+    "PvChecklistRepair" to { PvChecklistRepair() },
+    "PvChecklistSdOff" to { PvChecklistSdOff() },
+    "PvChecklistSdDown" to { PvChecklistSdDown() },
+    "PvGuide" to { PvGuide() },
+    "PvGuidePerms" to { PvGuidePerms() })

@@ -186,3 +186,14 @@ fun VolumeTrack(value: Float, onChange: (Float) -> Unit, modifier: Modifier = Mo
         Box(Modifier.size(20.dp).graphicsLayer { translationX = value * w - 10.dp.toPx() }.background(Deck.text, CircleShape))
     }
 }
+
+/** Four rounded corner brackets of a square [s] (viewfinder look). */
+fun androidx.compose.ui.graphics.drawscope.DrawScope.drawBrackets(color: Color, s: Float, r: Float, l: Float, w: Float) {
+    val p = Path().apply {
+        moveTo(0f, l); lineTo(0f, r); arcTo(androidx.compose.ui.geometry.Rect(0f, 0f, 2 * r, 2 * r), 180f, 90f, false); lineTo(l, 0f)
+        moveTo(s - l, 0f); lineTo(s - r, 0f); arcTo(androidx.compose.ui.geometry.Rect(s - 2 * r, 0f, s, 2 * r), 270f, 90f, false); lineTo(s, l)
+        moveTo(s, s - l); lineTo(s, s - r); arcTo(androidx.compose.ui.geometry.Rect(s - 2 * r, s - 2 * r, s, s), 0f, 90f, false); lineTo(s - l, s)
+        moveTo(l, s); lineTo(r, s); arcTo(androidx.compose.ui.geometry.Rect(0f, s - 2 * r, 2 * r, s), 90f, 90f, false); lineTo(0f, s - l)
+    }
+    drawPath(p, color, style = Stroke(w, cap = StrokeCap.Round, join = StrokeJoin.Round))
+}
