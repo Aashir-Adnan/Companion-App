@@ -121,7 +121,7 @@ fn main() {
 
             let menu = Menu::with_items(app, &[&MenuItem::with_id(app, "open", "Open Companion", true, None::<&str>)?, &MenuItem::with_id(app, "quit", "Quit", true, None::<&str>)?])?;
             TrayIconBuilder::new()
-                .icon(app.default_window_icon().unwrap().clone())
+                .icon(tauri::image::Image::from_bytes(include_bytes!("../icons/tray.png"))?)
                 .tooltip("Companion App")
                 .menu(&menu)
                 .show_menu_on_left_click(false)
