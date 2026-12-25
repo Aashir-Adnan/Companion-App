@@ -12,13 +12,34 @@ impl<T: AsyncRead + AsyncWrite + Unpin + Send> Duplex for T {}
 pub type Io = Box<dyn Duplex>;
 /// Hand a new connection (and a label for logs) to the companion.
 pub type Accept = Arc<dyn Fn(Io, String) + Send + Sync>;
-/// Call once the transport is listening; the string is its address (BT MAC, host:port, ...).
-pub type Ready = Arc<dyn Fn(&str) + Send + Sync>;
+/// Where a transport stands, for the UI. `Ready`/`Off`: detail = the transport's address (BT MAC,
+/// host:port); `Off` = adapter present but radio switched off. Other states: detail = message.
+#[derive(serde::Serialize, Clone, Copy, PartialEq, Eq, Debug)]
+#[serde(rename_all = "kebab-case")]
+pub enum State {
+    Ready,
+    Off,
+    NoAdapter,
+    Unsupported,
+    Error,
+}
+/// Report a state change (callable repeatedly; unchanged reports are ignored).
+pub type Report = Arc<dyn Fn(State, &str) + Send + Sync>;
+
+/// Return as the `serve` error to say *why* a transport is unavailable. Any other error = `State::Error`.
+#[derive(Debug)]
+pub struct Unavailable(pub State, pub String);
+impl std::fmt::Display for Unavailable {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(&self.1)
+    }
+}
+impl std::error::Error for Unavailable {}
 
 #[async_trait]
 pub trait Transport: Send + Sync {
     fn name(&self) -> &'static str;
-    /// Listen forever. Returning Err means "unavailable" (no adapter, unsupported OS); the
+    /// Listen forever, calling `report`. Returning Err means "unavailable" (no adapter, unsupported OS); the
     /// companion retries after a delay.
-    async fn serve(&self, accept: Accept, ready: Ready) -> anyhow::Result<()>;
+    async fn serve(&self, accept: Accept, report: Report) -> anyhow::Result<()>;
 }

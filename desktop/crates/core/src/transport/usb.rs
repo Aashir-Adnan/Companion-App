@@ -2,7 +2,7 @@
 //!
 //! Contract for the implementer: put the accessory's bulk IN/OUT endpoints behind one
 //! `AsyncRead + AsyncWrite` value (`Io`) per attached phone and call `accept(io, "usb <serial>")`;
-//! the same framing/handshake then runs unchanged. Call `ready("usb")` once libusb is up.
+//! the same framing/handshake then runs unchanged. Call `report(State::Ready, "usb")` once libusb is up.
 use super::*;
 
 pub struct UsbAoaTransport;
@@ -12,8 +12,8 @@ impl Transport for UsbAoaTransport {
     fn name(&self) -> &'static str {
         "usb"
     }
-    async fn serve(&self, _accept: Accept, _ready: Ready) -> anyhow::Result<()> {
+    async fn serve(&self, _accept: Accept, _report: Report) -> anyhow::Result<()> {
         // TODO(usb-aoa task): enumerate devices, switch to accessory mode, bridge bulk endpoints.
-        anyhow::bail!("USB accessory transport not implemented yet")
+        Err(Unavailable(State::Unsupported, "USB is not implemented yet".into()).into())
     }
 }

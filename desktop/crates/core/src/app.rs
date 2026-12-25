@@ -1,7 +1,7 @@
 use crate::{
     module::{Registry, SoundDeckModule},
     session,
-    transport::{bluetooth::BluetoothTransport, tcp::TcpTransport, usb::UsbAoaTransport, Accept, Io, Ready, Transport},
+    transport::{bluetooth::BluetoothTransport, tcp::TcpTransport, usb::UsbAoaTransport, Accept, Io, Report, State, Transport, Unavailable},
 };
 use pairing::{Pairing, Store};
 use protocol::PairingPayload;
@@ -34,7 +34,9 @@ pub struct PhoneView {
 #[derive(Serialize, Clone)]
 pub struct TransportView {
     pub name: &'static str,
+    /// state == Ready
     pub ok: bool,
+    pub state: State,
     pub detail: String,
 }
 #[derive(Serialize, Clone)]
@@ -52,8 +54,11 @@ pub struct UiState {
 pub struct PairingView {
     pub svg: String,
     pub payload: PairingPayload,
-    /// false when no Bluetooth address is known: the QR still works over USB.
+    /// state == Ready (the QR carries the address in `Ready` and `Off`).
     pub bt_ready: bool,
+    pub bt_state: State,
+    /// message for NoAdapter/Unsupported/Error, address for Ready/Off
+    pub bt_detail: String,
 }
 
 pub struct Companion {
@@ -63,7 +68,7 @@ pub struct Companion {
     pc_name: String,
     mock: bool,
     connected: Mutex<HashMap<String, usize>>,
-    transports: Mutex<BTreeMap<&'static str, (bool, String)>>,
+    transports: Mutex<BTreeMap<&'static str, (State, String)>>,
     changed: watch::Sender<u64>,
 }
 
@@ -110,19 +115,26 @@ impl Companion {
         let accept: Accept = Arc::new(move |io: Io, label| {
             tokio::spawn(session::run(a.clone(), io, label));
         });
-        let ready: Ready = Arc::new(move |addr| r.set_transport(name, true, addr.to_string()));
+        let report: Report = Arc::new(move |st, d| r.set_transport(name, st, d.to_string()));
         tokio::spawn(async move {
             loop {
-                let err = t.serve(accept.clone(), ready.clone()).await.err().map(|e| e.to_string()).unwrap_or_default();
-                tracing::warn!("transport {name}: {err}");
-                self.set_transport(name, false, err);
-                tokio::time::sleep(Duration::from_secs(15)).await;
+                let (st, msg) = match t.serve(accept.clone(), report.clone()).await {
+                    Err(e) => match e.downcast_ref::<Unavailable>() {
+                        Some(Unavailable(st, m)) => (*st, m.clone()),
+                        None => (State::Error, e.to_string()),
+                    },
+                    Ok(()) => (State::Error, "stopped".into()),
+                };
+                tracing::warn!("transport {name}: {st:?}: {msg}");
+                self.set_transport(name, st, msg);
+                tokio::time::sleep(Duration::from_secs(5)).await;
             }
         });
     }
-    fn set_transport(&self, name: &'static str, ok: bool, detail: String) {
-        self.transports.lock().unwrap().insert(name, (ok, detail));
-        self.notify();
+    fn set_transport(&self, name: &'static str, st: State, detail: String) {
+        if self.transports.lock().unwrap().insert(name, (st, detail.clone())) != Some((st, detail)) {
+            self.notify();
+        }
     }
     pub(crate) fn notify(&self) {
         self.changed.send_modify(|n| *n += 1);
@@ -151,19 +163,23 @@ impl Companion {
                 .into_iter()
                 .map(|p| PhoneView { connected: c.get(&p.id).is_some_and(|n| *n > 0), id: p.id, label: p.label, last_seen_ms: p.last_seen_ms })
                 .collect(),
-            transports: self.transports.lock().unwrap().iter().map(|(n, (ok, d))| TransportView { name: n, ok: *ok, detail: d.clone() }).collect(),
+            transports: self.transports.lock().unwrap().iter().map(|(n, (st, d))| TransportView { name: n, ok: *st == State::Ready, state: *st, detail: d.clone() }).collect(),
         }
     }
 
+    fn bt(&self) -> Option<(State, String)> {
+        self.transports.lock().unwrap().get("bluetooth").cloned()
+    }
     fn payload(&self, p: &Pairing) -> PairingPayload {
-        let bt = self.transports.lock().unwrap().get("bluetooth").filter(|t| t.0).map(|t| t.1.clone()).unwrap_or_default();
+        let bt = self.bt().filter(|t| matches!(t.0, State::Ready | State::Off)).map(|t| t.1).unwrap_or_default();
         PairingPayload { v: protocol::VERSION, name: self.pc_name.clone(), bt, secret: p.secret.clone() }
     }
     /// New pairing + QR. The QR is the only place the secret leaves this process.
     pub fn begin_pairing(&self) -> anyhow::Result<PairingView> {
         let payload = self.payload(&self.store.begin()?);
         let svg = qrcode::QrCode::new(serde_json::to_vec(&payload)?)?.render::<qrcode::render::svg::Color>().min_dimensions(260, 260).quiet_zone(true).build();
-        Ok(PairingView { svg, bt_ready: !payload.bt.is_empty(), payload })
+        let (bt_state, bt_detail) = self.bt().unwrap_or((State::Error, "Bluetooth is starting".into()));
+        Ok(PairingView { svg, bt_ready: bt_state == State::Ready, bt_state, bt_detail, payload })
     }
     /// Dev: fixed pairing payload (JSON) that a developer can paste into the Android app.
     pub fn dev_pairing_json(&self) -> anyhow::Result<String> {
