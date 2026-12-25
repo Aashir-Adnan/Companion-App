@@ -13,7 +13,7 @@ data class Pairing(val name: String, val bt: String, val secret: ByteArray, val 
         fun parse(text: String): Pairing? = runCatching {
             val j = JSONObject(text)
             require(j.getInt("v") == 1)
-            Pairing(j.optString("name", "PC"), j.optString("bt"), B64.dec(j.getString("secret")).also { require(it.size >= 16) },
+            Pairing(j.optString("name", "PC"), j.optString("bt").let { b -> if (b.isBlank()) "" else app.companion.transport.BtErrors.normalizeMac(b) ?: error("bad bt") }, B64.dec(j.getString("secret")).also { require(it.size >= 16) },
                 j.optString("tcp").ifEmpty { null })
         }.getOrNull()
     }

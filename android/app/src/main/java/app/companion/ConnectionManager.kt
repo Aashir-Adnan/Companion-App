@@ -4,6 +4,8 @@ import android.Manifest
 import android.content.Context
 import android.content.pm.PackageManager
 import android.os.Build
+import android.util.Log
+import app.companion.transport.BtErrors
 import app.companion.proto.AuthFailed
 import app.companion.proto.Module
 import app.companion.proto.Ready
@@ -21,7 +23,7 @@ sealed interface LinkState {
     data object NotPaired : LinkState
     data class Connecting(val via: String) : LinkState
     data class Connected(val via: String, val ready: Ready) : LinkState
-    data class Failed(val reason: String) : LinkState
+    data class Failed(val reason: String, val detail: String? = null) : LinkState
 }
 
 /** Keeps one authenticated session alive: USB when attached, else Bluetooth (dev: TCP first if the pairing has one). */
@@ -51,6 +53,12 @@ class ConnectionManager(private val ctx: Context, private val store: PairingStor
         if (p.bt.isNotBlank() && btAllowed()) add(BluetoothTransport(ctx, p.bt))
     }
 
+    private fun noTransportDetail(p: Pairing) = when {
+        p.bt.isBlank() -> "no Bluetooth address in pairing"
+        !btAllowed() -> "no Bluetooth permission"
+        else -> "no transport available"
+    }
+
     private suspend fun loop() {
         var backoff = 1000L
         while (currentCoroutineContext().isActive) {
@@ -58,6 +66,7 @@ class ConnectionManager(private val ctx: Context, private val store: PairingStor
             if (p == null) { _state.value = LinkState.NotPaired; delay(1000); continue }
             val ts = candidates(p)
             var last = if (ts.isEmpty()) "No USB, Bluetooth permission or address" else "Can't reach the PC"
+            var detail: String? = if (ts.isEmpty()) noTransportDetail(p) else null
             var wasConnected = false
             for (t in ts) {
                 _state.value = LinkState.Connecting(t.name)
@@ -68,13 +77,13 @@ class ConnectionManager(private val ctx: Context, private val store: PairingStor
                     session = s
                     s.run(p.secret) { _state.value = LinkState.Connected(t.name, it); wasConnected = true }
                 } catch (e: CancellationException) { throw e }
-                catch (e: AuthFailed) { last = "Pairing rejected. Pair again."; }
-                catch (e: Exception) { /* try next transport */ }
+                catch (e: AuthFailed) { last = "Pairing rejected. Pair again."; detail = "${t.name}: auth failed"; Log.w("KonBT", detail, e) }
+                catch (e: Exception) { detail = "${t.name}: ${BtErrors.describe(e)}"; Log.w("KonBT", "$detail ($e)") } // try next transport
                 finally { session = null }
                 if (wasConnected) break
             }
             if (wasConnected) backoff = 1000L
-            _state.value = LinkState.Failed(last)
+            _state.value = LinkState.Failed(last, detail)
             delay(backoff); backoff = (backoff * 2).coerceAtMost(8000)
         }
     }

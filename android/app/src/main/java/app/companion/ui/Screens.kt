@@ -73,9 +73,13 @@ fun StatusScreen(title: String, sub: String? = null, onSettings: (() -> Unit)? =
     hero = { Orb(R.drawable.ic_soundboard, ring = true, badge = R.drawable.ic_power) },
     actions = { IconBtn(R.drawable.ic_refresh, "Check again", onRetry) })
 
-@Composable fun UnreachableScreen(pc: String, usbTried: Boolean, onRetry: () -> Unit, onSettings: () -> Unit, onRepair: (() -> Unit)? = null) = StatusScreen(if (onRepair != null) "$pc forgot this phone" else "Can't reach $pc", null, onSettings,
+@Composable fun UnreachableScreen(pc: String, usbTried: Boolean, onRetry: () -> Unit, onSettings: () -> Unit, onRepair: (() -> Unit)? = null, detail: String? = null) = StatusScreen(if (onRepair != null) "$pc forgot this phone" else "Can't reach $pc", null, onSettings,
     hero = { Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(Tokens.Space.lg)) {
-        Chain(R.drawable.ic_phone, R.drawable.ic_desktop, cut = true); Transports(if (usbTried) TxState.Bad else TxState.Idle, TxState.Bad) } },
+        var show by remember { mutableStateOf(false) }
+        val clip = androidx.compose.ui.platform.LocalClipboardManager.current
+        Box(Modifier.pointerInput(detail) { detectTapGestures { show = !show } }) { Chain(R.drawable.ic_phone, R.drawable.ic_desktop, cut = true) } // tap the icon: reveal the real reason
+        Transports(if (usbTried) TxState.Bad else TxState.Idle, TxState.Bad)
+        if (show && detail != null) Text(detail, Modifier.pointerInput(detail) { detectTapGestures { clip.setText(androidx.compose.ui.text.AnnotatedString(detail)) } }, color = Tokens.Colors.warn, fontSize = 13.sp, textAlign = TextAlign.Center) } },
     actions = { IconBtn(R.drawable.ic_refresh, "Retry", onRetry, primary = onRepair == null); onRepair?.let { IconBtn(R.drawable.ic_pair, "Pair again", it, primary = true) } })
 
 @Composable fun BtOffScreen(onEnable: () -> Unit, onSettings: () -> Unit) = StatusScreen("Bluetooth is off", null, onSettings,
