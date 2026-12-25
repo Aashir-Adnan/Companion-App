@@ -11,7 +11,7 @@ use tauri_plugin_autostart::{MacosLauncher, ManagerExt};
 use tauri_plugin_updater::{Update, UpdaterExt};
 
 /// GitHub repo that publishes releases. Replace once; the updater manifest URL derives from it.
-const REPO: &str = "OWNER/Companion-App";
+const REPO: &str = "Aashir-Adnan/Companion-App";
 /// Signing public key lives in tauri.conf.json (`plugins.updater.pubkey`); see desktop/README.md.
 const UPDATE_EVERY: std::time::Duration = std::time::Duration::from_secs(6 * 3600);
 

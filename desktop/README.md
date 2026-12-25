@@ -34,7 +34,7 @@ Pairings are stored in `~/.local/share/companion-app` (companiond; `--data-dir` 
 Against a real SoundDeck: omit `--mock`. It reads `<userData>/external-control.json` (`SOUNDDECK_USER_DATA` overrides the folder).
 
 ## Updates
-`src-tauri/src/main.rs`: `REPO = "OWNER/Companion-App"` (the one place to edit) builds the `latest.json` URL under GitHub Releases. The signing **public** key goes in `src-tauri/tauri.conf.json` under `plugins.updater.pubkey` (a placeholder now, so installs fail until it is set). Generate the pair with `npx tauri signer generate -w key.txt`; put the private key and password in the repo secrets `TAURI_SIGNING_PRIVATE_KEY` / `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`. The app checks at start and every 6 h and shows a dismissible banner; it never blocks.
+`src-tauri/src/main.rs`: `REPO = "Aashir-Adnan/Companion-App"` (the one place to edit) builds the `latest.json` URL under GitHub Releases. The signing **public** key goes in `src-tauri/tauri.conf.json` under `plugins.updater.pubkey` (a placeholder now, so installs fail until it is set). Generate the pair with `npx tauri signer generate -w key.txt`; put the private key and password in the repo secrets `TAURI_SIGNING_PRIVATE_KEY` / `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`. The app checks at start and every 6 h and shows a dismissible banner; it never blocks.
 
 ## Release
 Push a tag `v*` (match the version in `tauri.conf.json` and Cargo): `.github/workflows/desktop-release.yml` builds Windows (NSIS+MSI), macOS (dmg, universal) and Linux (AppImage) bundles and publishes `latest.json`.

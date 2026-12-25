@@ -21,7 +21,7 @@
   },
   "plugins": {
     "updater": {
-      "pubkey": "REPLACE_WITH_TAURI_SIGNING_PUBLIC_KEY"
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDNBRkY5NUU3MTkwOUE0ODQKUldTRXBBa1o1NVgvT3UyblFyR0x1OXZrRHN5V2g0R1ltVHdTajRheFhVWXVlUnJrOVJ0OHh3a2gK"
     }
   }
 }

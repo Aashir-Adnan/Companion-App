@@ -14,7 +14,7 @@ android {
         versionCode = (project.findProperty("versionCode") as String?)?.toInt() ?: 1
         versionName = (project.findProperty("versionName") as String?) ?: "0.1.0"
         // Single place to point updates at the real repo.
-        buildConfigField("String", "GITHUB_REPO", "\"OWNER/Companion-App\"")
+        buildConfigField("String", "GITHUB_REPO", "\"Aashir-Adnan/Companion-App\"")
     }
     signingConfigs {
         create("release") {
