@@ -87,6 +87,19 @@ async fn wrong_secret_and_forgotten_phone_are_rejected() {
 }
 
 #[tokio::test]
+async fn forgetting_a_phone_drops_its_live_connection() {
+    let (app, port, secret, _d) = start().await;
+    let mut s = TcpStream::connect(("127.0.0.1", port)).await.unwrap();
+    client_handshake(&mut s, &secret).await.unwrap();
+    assert!(app.state().phones.iter().any(|p| p.connected));
+    app.forget("dev").unwrap();
+    assert!(app.state().phones.is_empty());
+    // the open connection is closed by the companion (read ends in an error), not left running
+    let end = timeout(Duration::from_secs(3), async { loop { if read_frame(&mut s).await.is_err() { break } } }).await;
+    assert!(end.is_ok(), "connection stayed open after Forget");
+}
+
+#[tokio::test]
 async fn qr_payload_has_name_bt_and_secret() {
     let (app, _p, _s, _d) = start().await;
     let v = app.begin_pairing().unwrap();

@@ -75,6 +75,8 @@ pub struct Companion {
     transports: Mutex<BTreeMap<&'static str, (State, String)>>,
     events: Mutex<BTreeMap<&'static str, (VecDeque<String>, Option<String>)>>,
     changed: watch::Sender<u64>,
+    /// ids of forgotten phones; live sessions of that phone end when they see theirs
+    forgotten: tokio::sync::broadcast::Sender<String>,
 }
 
 impl Companion {
@@ -96,6 +98,7 @@ impl Companion {
             transports: Default::default(),
             events: Default::default(),
             changed: watch::channel(0).0,
+            forgotten: tokio::sync::broadcast::channel(16).0,
         });
         for m in me.registry.all() {
             let (me, mut rx) = (me.clone(), m.watch());
@@ -168,6 +171,9 @@ impl Companion {
     pub(crate) fn notify(&self) {
         self.changed.send_modify(|n| *n += 1);
     }
+    pub(crate) fn forgotten(&self) -> tokio::sync::broadcast::Receiver<String> {
+        self.forgotten.subscribe()
+    }
     pub fn subscribe(&self) -> watch::Receiver<u64> {
         self.changed.subscribe()
     }
@@ -227,7 +233,8 @@ impl Companion {
     }
     pub fn forget(&self, id: &str) -> anyhow::Result<()> {
         self.store.forget(id)?;
-        self.notify(); // sessions of a forgotten phone end at their next reconnect
+        let _ = self.forgotten.send(id.to_string()); // drops that phone's live connection now
+        self.notify();
         Ok(())
     }
 }

@@ -20,6 +20,7 @@ async fn session(app: &Arc<Companion>, mut io: Io, label: &str, transport: &'sta
     let (idx, ready_mac) = timeout(Duration::from_secs(10), server_auth(&mut io, &secrets))
         .await
         .map_err(|_| anyhow::anyhow!("auth timeout"))??;
+    let mut forgotten = app.forgotten(); // subscribe before auth so a Forget during the handshake is seen
     let (mut rd, mut wr) = split(io);
     let phone_id = pairs[idx].0.clone();
     app.store.mark_authed(&phone_id)?;
@@ -74,9 +75,17 @@ async fn session(app: &Arc<Companion>, mut io: Io, label: &str, transport: &'sta
     }
 
     let res = loop {
-        let msg = match read_frame(&mut rd).await {
-            Ok(m) => m,
-            Err(e) => break Err(e.into()),
+        // (read_frame is not cancel-safe, but when `forgotten` wins we never read again)
+        let msg = tokio::select! {
+            m = read_frame(&mut rd) => match m {
+                Ok(m) => m,
+                Err(e) => break Err(e.into()),
+            },
+            f = forgotten.recv() => match f {
+                Ok(id) if id != phone_id => continue,
+                Err(tokio::sync::broadcast::error::RecvError::Lagged(_)) => continue,
+                _ => break Err(anyhow::anyhow!("phone was forgotten")),
+            },
         };
         let (module, payload) = unwrap(msg);
         match module.as_str() {

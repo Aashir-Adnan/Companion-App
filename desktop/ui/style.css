@@ -82,7 +82,7 @@ button.link:active{transform:scale(.98)}
 .phone{background:var(--c-surface);border-radius:var(--radius-md);padding:var(--space-sm) var(--space-sm) var(--space-sm) var(--space-md);display:flex;align-items:center;gap:var(--space-md);transition:opacity var(--dur-fast) var(--ease-out),transform var(--dur-fast) var(--ease-out)}
 .phone.leave{opacity:0;transform:translateX(16px)}
 .phone .nm{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.phone small{display:block;color:var(--c-dim);font-size:12px}
-.ibtn.forget{width:40px;height:40px;color:var(--c-dim)}.forget::after{content:"";position:absolute;inset:0;background:var(--c-error);opacity:.55;transform:scaleX(0);transform-origin:left;transition:transform var(--dur-fast) var(--ease-out);pointer-events:none}
+.ibtn.forget{touch-action:none;width:40px;height:40px;color:var(--c-dim)}.forget::after{content:"";position:absolute;inset:0;background:var(--c-error);opacity:.55;transform:scaleX(0);transform-origin:left;transition:transform var(--dur-fast) var(--ease-out);pointer-events:none}
 .forget.holding{color:var(--c-text)}.forget.holding::after{transform:scaleX(1);transition-duration:var(--dur-hold);transition-timing-function:linear}
 .empty{flex:1;display:grid;place-items:center;min-height:120px}
 .ghost{width:88px;height:88px;border-radius:var(--radius-lg);border:2px dashed var(--c-raised);display:grid;place-items:center;color:var(--c-dim);cursor:pointer;animation:rise var(--dur-med) var(--ease-out) both}

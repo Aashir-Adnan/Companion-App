@@ -124,6 +124,9 @@ mod tests {
         assert_eq!(s2.secrets().len(), 1);
         s2.forget(&p.id).unwrap();
         assert!(s2.secrets().is_empty());
+        // gone from disk too, not just from memory
+        assert!(Store::open(d.path()).unwrap().secrets().is_empty());
+        s2.forget("unknown").unwrap(); // forgetting twice is harmless
         #[cfg(unix)]
         {
             use std::os::unix::fs::PermissionsExt;

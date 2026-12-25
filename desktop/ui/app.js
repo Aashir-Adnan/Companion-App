@@ -162,13 +162,15 @@ function holdToConfirm(btn, onDone) {
   for (const e of ["pointerup", "pointerleave", "pointercancel", "blur"]) btn.addEventListener(e, end);
   btn.addEventListener("keydown", (e) => { if (e.key === " " || e.key === "Enter") { e.preventDefault(); start(); } });
   btn.addEventListener("keyup", end);
+  btn.addEventListener("contextmenu", (e) => { e.preventDefault(); end(); }); // touch long-press must not cancel the hold
 }
 function bind(view) {
   for (const b of view.querySelectorAll(".forget:not([data-b])")) {
     b.dataset.b = 1;
     holdToConfirm(b, () => {
       b.closest(".phone").classList.add("leave");
-      setTimeout(() => invoke("forget_phone", { id: b.dataset.forget }), reduce.matches ? 0 : 120);
+      const row = b.closest(".phone");
+      setTimeout(() => invoke("forget_phone", { id: b.dataset.forget }).catch(() => row.classList.remove("leave")), reduce.matches ? 0 : 120); // failed: bring the row back
     });
   }
   const g = $("#guide");
