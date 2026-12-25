@@ -18,7 +18,7 @@ fn classify(e: bluer::Error) -> anyhow::Error {
     u.into()
 }
 
-pub async fn serve(accept: Accept, report: Report) -> anyhow::Result<()> {
+pub async fn serve(accept: Accept, report: Report, log: Log) -> anyhow::Result<()> {
     let session = bluer::Session::new().await.map_err(classify)?;
     let adapter = session.default_adapter().await.map_err(classify)?;
     // Registering works while the radio is off; we do not power it on behind the user's back.
@@ -35,6 +35,7 @@ pub async fn serve(accept: Accept, report: Report) -> anyhow::Result<()> {
         .await
         .map_err(classify)?;
     let addr = adapter.address().await.map_err(classify)?.to_string();
+    log(&format!("BlueZ profile registered, adapter {addr}"));
     let mut tick = tokio::time::interval(Duration::from_secs(3));
     loop {
         tokio::select! {
@@ -48,6 +49,7 @@ pub async fn serve(accept: Accept, report: Report) -> anyhow::Result<()> {
                     return Err(Unavailable(State::Error, "The Bluetooth service dropped our registration".into()).into());
                 };
                 let label = format!("bt {}", req.device());
+                log(&format!("incoming RFCOMM from {}", req.device()));
                 match req.accept() {
                     Ok(s) => accept(Box::new(s), label),
                     Err(e) => tracing::warn!("bt accept failed: {e}"),

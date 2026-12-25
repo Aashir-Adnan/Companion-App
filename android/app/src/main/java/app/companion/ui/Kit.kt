@@ -1,0 +1,188 @@
+package app.companion.ui
+
+import androidx.compose.animation.core.*
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.*
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import app.companion.R
+import app.companion.ui.theme.Tokens
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+
+/** Shared UI kit for the Kön screens. Motion here is transform/opacity only and honours [rememberReducedMotion]. */
+private val Ease = Tokens.Motion.easeOut
+
+@Composable
+fun Ic(id: Int, modifier: Modifier = Modifier, tint: Color = Deck.text, size: Dp = 24.dp) =
+    Icon(painterResource(id), null, modifier.size(size), tint)
+
+/** Round icon button; [desc] is the accessibility label (no visible text by design). */
+@Composable
+fun IconBtn(icon: Int, desc: String, onClick: () -> Unit, modifier: Modifier = Modifier, primary: Boolean = false,
+            ghost: Boolean = false, size: Dp = 56.dp, tint: Color? = null) {
+    val size = maxOf(size, 48.dp) // touch target floor
+    val bg = if (primary) Deck.accent else if (ghost) Color.Transparent else Deck.bezel
+    val fg = tint ?: if (primary) Tokens.Colors.onAccent else if (ghost) Deck.dim else Deck.text
+    Box(modifier.size(size).semantics { contentDescription = desc; role = Role.Button }.pressable(onTap = onClick).clip(CircleShape).background(bg),
+        Alignment.Center) { Ic(icon, tint = fg, size = if (size > 60.dp) 32.dp else 24.dp) }
+}
+
+@Composable
+fun Modifier.riseIn(n: Int = 0): Modifier {
+    val reduced = rememberReducedMotion()
+    val a = remember { Animatable(if (reduced) 1f else 0f) }
+    LaunchedEffect(Unit) { if (!reduced) { delay(n * 60L); a.animateTo(1f, tween(Tokens.Motion.DurMed, easing = Ease)) } }
+    return graphicsLayer { alpha = a.value; translationY = (1f - a.value) * 8.dp.toPx() }
+}
+
+@Composable
+fun infinite(ms: Int, from: Float = 0f, to: Float = 1f, easing: Easing = LinearEasing, reverse: Boolean = false): State<Float> {
+    if (rememberReducedMotion()) return remember { mutableFloatStateOf(to) }
+    return rememberInfiniteTransition(label = "inf").animateFloat(from, to,
+        infiniteRepeatable(tween(ms, easing = easing), if (reverse) RepeatMode.Reverse else RepeatMode.Restart), label = "f")
+}
+
+/** Round icon plate with an optional calm ring pulse (scale+alpha) and corner badge. */
+@Composable
+fun Orb(icon: Int, modifier: Modifier = Modifier, tint: Color = Deck.dim, ring: Boolean = false, badge: Int? = null, size: Dp = 120.dp,
+        content: (@Composable BoxScope.() -> Unit)? = null) {
+    val t = infinite(1800, easing = Ease)
+    Box(modifier.size(size), Alignment.Center) {
+        if (ring) Box(Modifier.fillMaxSize().graphicsLayer { val p = t.value; scaleX = 0.85f + 0.85f * p; scaleY = scaleX; alpha = 0.45f * (1f - p) }
+            .border(2.dp, tint, CircleShape))
+        Box(Modifier.fillMaxSize().clip(CircleShape).background(Deck.panel), Alignment.Center) { if (content != null) content() else Ic(icon, tint = tint, size = 48.dp) }
+        badge?.let { Box(Modifier.align(Alignment.BottomEnd).size(40.dp).clip(CircleShape).background(Deck.bezel), Alignment.Center) { Ic(it, tint = Deck.dim, size = 20.dp) } }
+    }
+}
+
+
+/** phone ——— desktop wire: three dots travel along it; [cut] = dashed, no dots (unreachable). */
+@Composable
+fun Wire(modifier: Modifier = Modifier, cut: Boolean = false) {
+    val t = infinite(1500, easing = Tokens.Motion.easeInOut)
+    Canvas(modifier.width(86.dp).height(8.dp)) {
+        val y = size.height / 2
+        drawLine(Deck.bezel, Offset(0f, y), Offset(size.width, y), 2.dp.toPx(), cap = StrokeCap.Round,
+            pathEffect = if (cut) androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(8.dp.toPx(), 8.dp.toPx())) else null)
+        if (!cut) for (i in 0..2) {
+            val p = (t.value + i / 3f) % 1f
+            val a = if (p < .2f) p / .2f else if (p > .8f) (1f - p) / .2f else 1f
+            drawCircle(Tokens.Colors.accentBright.copy(alpha = a), 4.dp.toPx(), Offset(p * (size.width - 8.dp.toPx()) + 4.dp.toPx(), y))
+        }
+    }
+}
+
+@Composable
+fun Chain(a: Int, b: Int, cut: Boolean = false, tint: Color = Deck.dim) =
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Ic(a, tint = tint, size = 32.dp); Wire(cut = cut); Ic(b, tint = tint, size = 32.dp)
+    }
+
+enum class TxState { Idle, Live, Bad }
+
+/** USB + Bluetooth chips with a status dot. */
+@Composable
+fun Transports(usb: TxState, bt: TxState) = Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    for ((ic, s) in listOf(R.drawable.ic_usb to usb, R.drawable.ic_bluetooth to bt)) Box(Modifier.size(40.dp).clip(RoundedCornerShape(Tokens.Radius.md)).background(Deck.panel), Alignment.Center) {
+        Ic(ic, tint = if (s == TxState.Live) Tokens.Colors.accentBright else Deck.dim, size = 20.dp)
+        Box(Modifier.align(Alignment.TopEnd).padding(5.dp).size(7.dp).background(when (s) { TxState.Live -> Tokens.Colors.success; TxState.Bad -> Deck.danger; else -> Deck.dim }, CircleShape))
+    }
+}
+
+/** Check mark that strokes itself in (the one allowed non-transform animation: small check icons). */
+@Composable
+fun DrawnCheck(modifier: Modifier = Modifier, color: Color = Tokens.Colors.bg, size: Dp = 56.dp) {
+    val reduced = rememberReducedMotion()
+    val p = remember { Animatable(if (reduced) 1f else 0f) }
+    LaunchedEffect(Unit) { if (!reduced) { delay(120); p.animateTo(1f, tween(360, easing = Ease)) } }
+    Canvas(modifier.size(size)) {
+        val s = this.size.width / 24f
+        val path = Path().apply { moveTo(5f * s, 12.5f * s); lineTo(9.5f * s, 17f * s); lineTo(19f * s, 7.5f * s) }
+        val seg = Path(); PathMeasure().apply { setPath(path, false); getSegment(0f, length * p.value, seg, true) }
+        drawPath(seg, color, style = Stroke(2.dp.toPx() * (size.value / 24f).coerceAtLeast(1f), cap = StrokeCap.Round, join = StrokeJoin.Round))
+    }
+}
+
+@Composable
+fun Spinner(modifier: Modifier = Modifier, color: Color = Tokens.Colors.accentBright) {
+    val t = infinite(1100)
+    Canvas(modifier.graphicsLayer { rotationZ = t.value * 360f }) {
+        drawArc(color, 0f, 180f, false, style = Stroke(3.dp.toPx(), cap = StrokeCap.Round))
+    }
+}
+
+/** Switch: track tint crossfades by alpha, knob moves by translationX. */
+@Composable
+fun Toggle(on: Boolean, onChange: (Boolean) -> Unit, desc: String, modifier: Modifier = Modifier) {
+    val reduced = rememberReducedMotion()
+    val x by animateFloatAsState(if (on) 1f else 0f, Motion.spec(reduced, Tokens.Motion.DurMed), label = "tg")
+    Box(modifier.size(48.dp).semantics { contentDescription = desc; role = Role.Switch }.pressable(onTap = { onChange(!on) }), Alignment.Center) { // 48dp touch box around the 48x28 track
+        Box(Modifier.size(48.dp, 28.dp).clip(RoundedCornerShape(14.dp)).background(Deck.bezel)) {
+            Box(Modifier.fillMaxSize().graphicsLayer { alpha = x }.background(Deck.accent))
+            Box(Modifier.padding(4.dp).size(20.dp).graphicsLayer { translationX = x * 20.dp.toPx() }.background(if (on) Tokens.Colors.onAccent else Deck.text, CircleShape))
+        }
+    }
+}
+
+/** Hold [Tokens.Motion.DurHold] ms to confirm; fill scales up while held, cancels (and shrinks back) on release. */
+@Composable
+fun HoldButton(icon: Int, desc: String, onConfirm: () -> Unit, modifier: Modifier = Modifier, onTap: () -> Unit = {}) {
+    val fill = remember { Animatable(0f) }
+    val scope = rememberCoroutineScope()
+    val reduced = rememberReducedMotion()
+    val cb = rememberUpdatedState(onConfirm)
+    val cb2 = rememberUpdatedState(onTap)
+    // TalkBack activate (no hold possible) confirms via the semantics onClick below.
+    Box(modifier.size(48.dp).semantics { contentDescription = "$desc (hold)"; role = Role.Button; onClick(label = desc) { onConfirm(); true } }.clip(CircleShape).background(Deck.bezel)
+        .pointerInput(Unit) {
+            detectTapGestures(onTap = { cb2.value() }, onPress = {
+                val job = scope.launch {
+                    if (reduced) delay(Tokens.Motion.DurHold.toLong()) else fill.animateTo(1f, tween(Tokens.Motion.DurHold, easing = LinearEasing))
+                    cb.value()
+                }
+                try { tryAwaitRelease() } finally { if (job.isActive) { job.cancel(); scope.launch { fill.animateTo(0f, tween(Tokens.Motion.DurFast, easing = Ease)) } } }
+            })
+        }, Alignment.Center) {
+        Box(Modifier.fillMaxSize().graphicsLayer { scaleX = fill.value; scaleY = fill.value }.background(Deck.danger, CircleShape))
+        Ic(icon, tint = Deck.text)
+    }
+}
+
+/** Custom volume track: fill = scaleX, knob = translationX (Material Slider animates non-transform properties). */
+@Composable
+fun VolumeTrack(value: Float, onChange: (Float) -> Unit, modifier: Modifier = Modifier) {
+    val cb = rememberUpdatedState(onChange)
+    var w by remember { mutableFloatStateOf(1f) }
+    Box(modifier.height(48.dp).semantics { contentDescription = "Volume" }.pointerInput(Unit) {
+        detectTapGestures(onPress = { o -> cb.value((o.x / w).coerceIn(0f, 1f)) })
+    }.pointerInput(Unit) {
+        detectHorizontalDragGestures { c, _ -> cb.value((c.position.x / w).coerceIn(0f, 1f)) }
+    }.onSizeChanged { w = it.width.toFloat().coerceAtLeast(1f) }, Alignment.CenterStart) {
+        Box(Modifier.fillMaxWidth().height(6.dp).clip(CircleShape).background(Deck.bezel))
+        Box(Modifier.fillMaxWidth().height(6.dp).graphicsLayer { scaleX = value; transformOrigin = TransformOrigin(0f, .5f) }.clip(CircleShape).background(Deck.accent))
+        Box(Modifier.size(20.dp).graphicsLayer { translationX = value * w - 10.dp.toPx() }.background(Deck.text, CircleShape))
+    }
+}

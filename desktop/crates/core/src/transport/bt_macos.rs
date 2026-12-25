@@ -157,7 +157,7 @@ fn run(accept: Accept, report: Report, rt: Handle, init: oneshot::Sender<Init>) 
     }
 }
 
-pub async fn serve(accept: Accept, report: Report) -> anyhow::Result<()> {
+pub async fn serve(accept: Accept, report: Report, _log: Log) -> anyhow::Result<()> {
     let (tx, rx) = oneshot::channel();
     let rt = Handle::current();
     std::thread::Builder::new().name("iobluetooth".into()).spawn(move || run(accept, report, rt, tx))?;

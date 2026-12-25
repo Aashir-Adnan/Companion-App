@@ -9,72 +9,126 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.*
+import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import app.companion.R
 import app.companion.sounddeck.DeckState
 import app.companion.sounddeck.Sound
 import app.companion.sounddeck.SoundDeckModule
+import app.companion.ui.theme.Tokens
+
+private val PadPalette = with(Tokens.Colors) { listOf(padCoral, padAmber, padLime, padSky, padViolet, padPink) }
 
 fun parseColor(s: String, fallback: Color = Deck.bezel): Color =
     runCatching { Color(android.graphics.Color.parseColor(s)) }.getOrDefault(fallback)
 
+class DeckActions(val press: (Sound, String) -> Unit = { _, _ -> }, val release: (String) -> Unit = {}, val board: (String) -> Unit = {},
+                  val stopAll: () -> Unit = {}, val volume: (Float) -> Unit = {}, val settings: () -> Unit = {})
+
 @Composable
-fun DeckScreen(m: SoundDeckModule, onMenu: @Composable () -> Unit) {
+fun DeckScreen(m: SoundDeckModule, onSettings: () -> Unit) {
     val st by m.state.collectAsState()
-    Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(12.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            LazyRow(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    DeckContent(st, DeckActions(m::press2, m::release, m::activateBoard, m::stopAll, m::setVolume, onSettings))
+}
+private fun SoundDeckModule.press2(s: Sound, board: String) = press(s.id, board)
+
+@Composable
+fun DeckContent(st: DeckState, a: DeckActions, connected: Boolean = true) {
+    Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
+        Row(Modifier.fillMaxWidth().height(52.dp).padding(start = Tokens.Space.lg, end = Tokens.Space.sm), verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(32.dp)) {
+                Ic(R.drawable.ic_mark_small, Modifier.align(Alignment.Center), Color.Unspecified, 26.dp)
+                // the mark's lit dot already says "live"; a warn dot only when the link is down
+                if (!connected) Box(Modifier.align(Alignment.BottomEnd).size(10.dp).border(2.dp, Deck.bg, CircleShape).padding(2.dp).background(Tokens.Colors.warn, CircleShape))
+            }
+            LazyRow(Modifier.weight(1f), contentPadding = PaddingValues(horizontal = Tokens.Space.sm), horizontalArrangement = Arrangement.spacedBy(Tokens.Space.sm)) {
                 items(st.boards, key = { it.id }) { b ->
-                    val on = b.id == st.activeBoard()?.id
-                    Box(Modifier.pressable(onTap = { m.activateBoard(b.id) }).clip(RoundedCornerShape(12.dp))
-                        .background(if (on) parseColor(b.color, Deck.accent) else Deck.panel).padding(horizontal = 16.dp, vertical = 10.dp)) {
-                        Text(b.name, color = if (on) Deck.bg else Deck.text, maxLines = 1)
+                    val on = b.id == st.active?.id
+                    Box(Modifier.heightIn(min = 48.dp).pressable(onTap = { a.board(b.id) }), Alignment.Center) { // 48dp touch box, 40dp chip
+                        Text(b.name, Modifier.clip(RoundedCornerShape(Tokens.Radius.md))
+                            .background(if (on) parseColor(b.color, Deck.accent) else Deck.panel).padding(horizontal = 14.dp, vertical = 9.dp),
+                            color = if (on) Deck.bg else Deck.text, maxLines = 1, overflow = TextOverflow.Ellipsis, fontWeight = FontWeight.Medium)
                     }
                 }
             }
-            onMenu()
+            IconBtn(R.drawable.ic_settings, "Settings", a.settings, ghost = true, size = 48.dp)
         }
-        Spacer(Modifier.height(12.dp))
         val b = st.active
-        if (b == null || b.sounds.isEmpty()) Box(Modifier.weight(1f).fillMaxWidth(), Alignment.Center) { Text("No sounds on this board", color = Deck.dim) }
-        else LazyVerticalGrid(GridCells.Adaptive(96.dp), Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            items(b.sounds, key = { it.id }) { Pad(it, st, m, b.id) }
+        Box(Modifier.weight(1f).fillMaxWidth()) {
+            when {
+                st.boards.isEmpty() -> SkeletonGrid()
+                b == null || b.sounds.isEmpty() -> EmptyBoard()
+                else -> BoxWithConstraints(Modifier.fillMaxSize()) {
+                    // Pads grow to fill the deck (capped); with many sounds fall back to 96dp pads that scroll.
+                    val pad = Tokens.Space.lg; val gap = 10.dp
+                    val fit = fitPads(b.sounds.size, (maxWidth - pad * 2).value, (maxHeight - Tokens.Space.sm * 2).value, gap.value)
+                    LazyVerticalGrid(fit?.let { GridCells.FixedSize(it.second.dp) } ?: GridCells.Adaptive(96.dp), Modifier.fillMaxSize().riseInKey(b.id),
+                        contentPadding = PaddingValues(start = pad, end = pad, top = Tokens.Space.sm, bottom = Tokens.Space.sm),
+                        horizontalArrangement = Arrangement.spacedBy(gap, Alignment.CenterHorizontally), verticalArrangement = Arrangement.spacedBy(gap, if (fit != null) Alignment.CenterVertically else Alignment.Top)) {
+                        items(b.sounds, key = { it.id }) { Pad(it, st, a, b.id) }
+                    }
+                }
+            }
         }
-        Spacer(Modifier.height(12.dp))
-        BottomBar(st, m)
+        BottomBar(st, a)
     }
 }
 
-private fun DeckState.activeBoard() = active
+@Composable private fun Modifier.riseInKey(key: Any): Modifier = key(key) { this.riseIn() }
+
+@Composable private fun SkeletonGrid() {
+    val t = infinite(1200, 0.5f, 1f, Tokens.Motion.easeInOut, reverse = true)
+    LazyVerticalGrid(GridCells.Adaptive(96.dp), Modifier.fillMaxSize(), contentPadding = PaddingValues(start = Tokens.Space.lg, end = Tokens.Space.lg, top = Tokens.Space.sm),
+        horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp), userScrollEnabled = false) {
+        items(12) { Box(Modifier.aspectRatio(1f).graphicsLayer { alpha = t.value }.clip(RoundedCornerShape(14.dp)).background(Deck.panel).border(2.dp, Deck.bezel, RoundedCornerShape(14.dp))) }
+    }
+}
+
+@Composable private fun EmptyBoard() = Column(Modifier.fillMaxSize().riseIn(), Arrangement.Center, Alignment.CenterHorizontally) {
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        for (r in 0..1) Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) { for (c in 0..2) {
+            val lit = r == 1 && c == 1
+            Box(Modifier.size(64.dp).clip(RoundedCornerShape(14.dp)).background(if (lit) Deck.accent.copy(alpha = .12f) else Color.Transparent)
+                .border(2.dp, if (lit) Deck.accent else Deck.bezel, RoundedCornerShape(14.dp)), Alignment.Center) { if (lit) Ic(R.drawable.ic_plus, tint = Tokens.Colors.accentBright, size = 28.dp) } } }
+    }
+    Spacer(Modifier.height(Tokens.Space.xl)); Ic(R.drawable.ic_soundboard, tint = Deck.text, size = 40.dp)
+}
 
 @Composable
-private fun Pad(s: Sound, st: DeckState, m: SoundDeckModule, boardId: String) {
-    val color = parseColor(s.color)
+private fun Pad(s: Sound, st: DeckState, a: DeckActions, boardId: String) {
+    val idx = (s.id.hashCode() and 0x7fffffff) % PadPalette.size
+    val color = parseColor(s.color, PadPalette[idx])
     val img = st.images[s.id]
-    Box(Modifier.aspectRatio(1f).pressable(onDown = { m.press(s.id, boardId) }, onUp = { m.release(s.id) })
-        .clip(RoundedCornerShape(14.dp)).background(Deck.panel).border(2.dp, color.copy(alpha = 0.8f), RoundedCornerShape(14.dp))) {
+    val voice = st.voices.firstOrNull { it.soundId == s.id }
+    val shape = RoundedCornerShape(14.dp)
+    Box(Modifier.aspectRatio(1f).pressable(onDown = { a.press(s, boardId) }, onUp = { a.release(s.id) }).clip(shape)
+        .background(Deck.panel).border(2.dp, color.copy(alpha = 0.55f), shape)) {
         if (img != null) Image(img.asImageBitmap(), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
-        else Box(Modifier.fillMaxSize().background(color.copy(alpha = 0.25f)))
-        Text(s.title, Modifier.align(Alignment.BottomStart).fillMaxWidth().background(Color(0x99000000)).padding(6.dp),
-            color = Deck.text, maxLines = 2, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.labelMedium)
-        val voices = st.voices.filter { it.soundId == s.id }
-        if (voices.isNotEmpty()) {
-            val progress = rememberProgress(voices.first().localStart, voices.first().durationMs, voices.first().loop)
-            // transform-only progress strip
-            Box(Modifier.align(Alignment.TopStart).fillMaxWidth().height(5.dp)
-                .graphicsLayer { scaleX = progress(); transformOrigin = TransformOrigin(0f, 0f) }.background(Deck.accent))
+        else Box(Modifier.fillMaxSize().background(Brush.radialGradient(listOf(color.copy(alpha = .4f), color.copy(alpha = .12f)))))
+        if (voice != null) {
+            val glow = infinite(900, .25f, .8f, Tokens.Motion.easeInOut, reverse = true)
+            Box(Modifier.fillMaxSize().graphicsLayer { alpha = glow.value }.border(3.dp, color, shape))
+            val progress = rememberProgress(voice.localStart, voice.durationMs, voice.loop)
+            Box(Modifier.align(Alignment.TopStart).fillMaxWidth().height(5.dp).graphicsLayer { scaleX = progress(); transformOrigin = TransformOrigin(0f, 0f) }.background(Tokens.Colors.accentBright))
+            if (voice.loop) Ic(R.drawable.ic_refresh, Modifier.align(Alignment.TopEnd).padding(top = 10.dp, end = 6.dp), Deck.text.copy(alpha = .7f), 14.dp)
         }
+        Text(s.title, Modifier.align(Alignment.BottomStart).fillMaxWidth().background(Brush.verticalGradient(listOf(Color.Transparent, Color(0xBB000000)))).padding(start = 8.dp, end = 8.dp, top = 16.dp, bottom = 6.dp),
+            color = Deck.text, maxLines = 1, overflow = TextOverflow.Ellipsis, fontSize = 12.sp, fontWeight = FontWeight.Medium)
     }
 }
 
@@ -90,13 +144,13 @@ private fun rememberProgress(start: Long, durMs: Long, loop: Boolean): () -> Flo
 }
 
 @Composable
-private fun BottomBar(st: DeckState, m: SoundDeckModule) {
-    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Deck.panel).padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.pressable(onTap = { m.stopAll() }).clip(RoundedCornerShape(12.dp)).background(Deck.danger).padding(horizontal = 16.dp, vertical = 12.dp)) { Text("Stop all", color = Color.White) }
-        Spacer(Modifier.width(12.dp))
-        var local by remember { mutableStateOf<Float?>(null) }
-        var lastSent by remember { mutableLongStateOf(0L) }
-        Slider(local ?: st.volume, { v -> local = v; val t = System.currentTimeMillis(); if (t - lastSent > 60) { lastSent = t; m.setVolume(v) } },
-            Modifier.weight(1f), onValueChangeFinished = { local?.let(m::setVolume); local = null })
+private fun BottomBar(st: DeckState, a: DeckActions) {
+    var last by remember { mutableFloatStateOf(1f) }
+    val vol = if (st.muted) 0f else st.volume
+    Row(Modifier.fillMaxWidth().padding(horizontal = Tokens.Space.lg).padding(top = Tokens.Space.md, bottom = Tokens.Space.sm).clip(RoundedCornerShape(Tokens.Radius.lg)).background(Deck.panel).padding(Tokens.Space.sm),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Tokens.Space.sm)) {
+        IconBtn(R.drawable.ic_stop_all, "Stop all", a.stopAll, size = 48.dp, tint = if (st.voices.isNotEmpty()) Deck.danger else Deck.dim)
+        IconBtn(if (vol == 0f) R.drawable.ic_volume_muted else R.drawable.ic_volume, "Mute", { if (vol > 0f) { last = vol; a.volume(0f) } else a.volume(last) }, ghost = true, size = 48.dp, tint = Deck.text)
+        VolumeTrack(vol, a.volume, Modifier.weight(1f).padding(end = Tokens.Space.md))
     }
 }
