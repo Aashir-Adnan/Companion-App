@@ -1,16 +1,21 @@
 package app.companion
 
 import android.Manifest
+import android.bluetooth.BluetoothAdapter
+import android.bluetooth.BluetoothManager
 import android.content.Intent
 import android.hardware.usb.UsbManager
+import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.provider.Settings
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
-import androidx.compose.material3.*
+import androidx.compose.material3.Surface
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -40,51 +45,81 @@ class MainActivity : ComponentActivity() {
         if (intent.action == UsbManager.ACTION_USB_ACCESSORY_ATTACHED) app.link.restart()
     }
 
+    private enum class Page { Main, Settings, Pair }
+
     @Composable
     private fun Root() {
         val link = app.link
         val store = app.store
+        val ctx = LocalContext.current
+        val scope = rememberCoroutineScope()
         val state by link.state.collectAsState()
         var keepAwake by remember { mutableStateOf(store.keepAwake) }
-        val btPerm = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
+        var onboarded by remember { mutableStateOf(store.onboarded) }
+        var page by remember { mutableStateOf(Page.Main) }
+        var justPaired by remember { mutableStateOf(false) }
+        var flash by remember { mutableStateOf(false) }
+        var permTick by remember { mutableIntStateOf(0) } // bump to re-check BT permission/adapter
+        val btPerm = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { permTick++ }
+        val btEnable = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { permTick++; link.restart() }
         LaunchedEffect(Unit) { if (Build.VERSION.SDK_INT >= 31 && store.load() != null) btPerm.launch(Manifest.permission.BLUETOOTH_CONNECT) }
         val view = LocalView.current
         SideEffect { view.keepScreenOn = keepAwake && state is LinkState.Connected }
+        BackHandler(page != Page.Main) { page = Page.Main }
+
+        // Brief "connected" check before the deck (once per connection).
+        LaunchedEffect(state is LinkState.Connected) { if (state is LinkState.Connected) { flash = true; delay(900); flash = false } else flash = false }
+        LaunchedEffect(state) { if (state !is LinkState.Connecting) justPaired = false }
 
         // Non-blocking update check: on start and every ~6h; failures are silent.
         var update by remember { mutableStateOf<UpdateInfo?>(null) }
         var dismissed by remember { mutableStateOf(false) }
+        var dialog by remember { mutableStateOf(false) }
         LaunchedEffect(Unit) {
             while (true) {
                 withContext(Dispatchers.IO) { Updater.check(BuildConfig.GITHUB_REPO, BuildConfig.VERSION_NAME) }?.let { update = it }
                 delay(6 * 3600_000L)
             }
         }
-        val scope = rememberCoroutineScope()
-        val ctx = LocalContext.current
-        update?.takeIf { !dismissed }?.let { u ->
-            AlertDialog(onDismissRequest = { dismissed = true }, title = { Text("Update available") },
-                text = { Text("Version ${u.version} is ready.") },
-                confirmButton = { TextButton({ dismissed = true; scope.launch(Dispatchers.IO) { runCatching { Updater.downloadAndInstall(ctx, u) } } }) { Text("Update") } },
-                dismissButton = { TextButton({ dismissed = true }) { Text("Later") } })
-        }
+        val install = { u: UpdateInfo -> dismissed = true; dialog = false; scope.launch(Dispatchers.IO) { runCatching { Updater.downloadAndInstall(ctx, u) } }; Unit }
+        val appSettings = { ctx.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName"))) }
+        val pc = store.load()?.name ?: "PC"
+        val gear = { page = Page.Settings }
 
         Surface(Modifier.fillMaxSize(), color = Deck.bg) {
-            when (val s = state) {
-                LinkState.NotPaired -> PairScreen { store.save(it); link.restart() }
-                is LinkState.Connecting -> Center("Connecting to ${store.load()?.name ?: "PC"}…", menu = { UnpairButton(store, link) })
-                is LinkState.Failed -> Center(s.reason + "\nRetrying…", menu = { UnpairButton(store, link) })
-                is LinkState.Connected -> {
-                    val deck by link.soundDeck.state.collectAsState()
-                    when (deck.status) {
-                        "disabled" -> Center("Turn on External control in SoundDeck settings.", menu = { UnpairButton(store, link) })
-                        "not-running" -> Center("SoundDeck is not running on your PC.", menu = { UnpairButton(store, link) })
-                        else -> DeckScreen(link.soundDeck) {
-                            var open by remember { mutableStateOf(false) }
-                            TextButton({ open = true }) { Text("⋮", color = Deck.text) }
-                            DropdownMenu(open, { open = false }) {
-                                DropdownMenuItem({ Text(if (keepAwake) "Keep screen on: yes" else "Keep screen on: no") }, { keepAwake = !keepAwake; store.keepAwake = keepAwake; open = false })
-                                DropdownMenuItem({ Text("Unpair") }, { open = false; store.clear(); link.restart() })
+            Box(Modifier.fillMaxSize()) {
+                when {
+                    page == Page.Pair -> PairFlow({ store.save(it); justPaired = true; page = Page.Main; link.restart() }, startScanning = true, onClose = { page = Page.Main })
+                    page == Page.Settings -> SettingsScreen(store.load()?.name, (state as? LinkState.Connected)?.via, keepAwake, BuildConfig.VERSION_NAME,
+                        { keepAwake = it; store.keepAwake = it }, { page = Page.Main }, { store.clear(); link.restart(); page = Page.Main }, { page = Page.Pair })
+                    state is LinkState.NotPaired && !onboarded -> OnboardingScreen { store.onboarded = true; onboarded = true }
+                    state is LinkState.NotPaired -> PairFlow({ store.save(it); justPaired = true; link.restart() })
+                    state is LinkState.Connecting && justPaired -> PairingWaitScreen(pc) { store.clear(); justPaired = false; link.restart() }
+                    state is LinkState.Connecting -> ConnectingScreen(pc, (state as LinkState.Connecting).via, gear)
+                    state is LinkState.Failed -> {
+                        @Suppress("UNUSED_VARIABLE") val t = permTick
+                        val p = store.load()
+                        val btOnly = p != null && p.tcp == null
+                        val btMissing = btOnly && Build.VERSION.SDK_INT >= 31 && checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT) != android.content.pm.PackageManager.PERMISSION_GRANTED
+                        val btOff = btOnly && !btMissing && (getSystemService(BluetoothManager::class.java)?.adapter?.isEnabled == false)
+                        when {
+                            btMissing -> BtPermScreen({ btPerm.launch(Manifest.permission.BLUETOOTH_CONNECT) }, appSettings, gear)
+                            btOff -> BtOffScreen({ btEnable.launch(Intent(BluetoothAdapter.ACTION_REQUEST_ENABLE)) }, gear)
+                            else -> UnreachableScreen(pc, false, { link.restart() }, gear)
+                        }
+                    }
+                    state is LinkState.Connected && flash -> ConnectedFlash()
+                    state is LinkState.Connected -> {
+                        val deck by link.soundDeck.state.collectAsState()
+                        when (deck.status) {
+                            "disabled" -> SdDisabledScreen({ link.restart() }, gear)
+                            "not-running" -> SdDownScreen({ link.restart() }, gear)
+                            else -> Box {
+                                DeckScreen(link.soundDeck, gear)
+                                update?.takeIf { !dismissed }?.let { u ->
+                                    UpdateBanner(u.version, { dialog = true }, { dismissed = true }, Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(start = 12.dp, end = 12.dp, top = 56.dp))
+                                    if (dialog) UpdateDialog(u.version, { install(u) }, { dialog = false })
+                                }
                             }
                         }
                     }
@@ -92,16 +127,4 @@ class MainActivity : ComponentActivity() {
             }
         }
     }
-
-    @Composable
-    private fun Center(text: String, menu: @Composable () -> Unit) {
-        Box(Modifier.fillMaxSize()) {
-            Text(text, Modifier.align(Alignment.Center).padding(32.dp), color = Deck.dim)
-            Box(Modifier.align(Alignment.TopEnd).statusBarsPadding()) { menu() }
-        }
-    }
-
-    @Composable
-    private fun UnpairButton(store: PairingStore, link: ConnectionManager) =
-        TextButton({ store.clear(); link.restart() }) { Text("Unpair", color = Deck.dim) }
 }

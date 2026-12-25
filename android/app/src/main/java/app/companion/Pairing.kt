@@ -32,9 +32,13 @@ class PairingStore(ctx: Context) {
     }
     fun save(p: Pairing) = sp.edit().putString("secret", B64.enc(p.secret)).putString("name", p.name)
         .putString("bt", p.bt).putString("tcp", p.tcp).apply()
-    fun clear() = sp.edit().clear().apply()
+    fun clear() = sp.edit().remove("secret").remove("name").remove("bt").remove("tcp").apply() // keeps UI prefs
 
     var keepAwake: Boolean
         get() = sp.getBoolean("keepAwake", true)
         set(v) { sp.edit().putBoolean("keepAwake", v).apply() }
+
+    var onboarded: Boolean
+        get() = sp.getBoolean("onboarded", false)
+        set(v) { sp.edit().putBoolean("onboarded", v).apply() }
 }
