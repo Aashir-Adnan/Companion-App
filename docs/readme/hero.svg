@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 380" width="1200" height="380" role="img" aria-label="Kön: Your phone, as a sound deck.">
+<defs><linearGradient id="bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1D2026"/><stop offset="1" stop-color="#0E0F12"/></linearGradient><linearGradient id="lit" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#3FE0CD"/><stop offset="1" stop-color="#1DB7A6"/></linearGradient><linearGradient id="bgh" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#1D2026"/><stop offset="1" stop-color="#0E0F12"/></linearGradient></defs>
+<style>
+.lit{opacity:0;animation:pad 4.5s infinite}
+@keyframes pad{0%{opacity:0;transform:scale(1)}4%{opacity:1}16%{opacity:.9}30%,100%{opacity:0}}
+.arc{fill:none;stroke:#3FE0CD;stroke-width:4;stroke-linecap:round;opacity:0;animation:arc 1.8s infinite}
+@keyframes arc{0%{opacity:0}30%{opacity:1}70%,100%{opacity:0}}
+.bar{transform-box:fill-box;transform-origin:50% 100%;animation:bar 1.4s ease-in-out infinite}
+@keyframes bar{0%,100%{transform:scaleY(.25)}50%{transform:scaleY(1)}}
+.halo{animation:halo 4.5s ease-in-out infinite}
+@keyframes halo{0%,100%{opacity:.07}50%{opacity:.16}}
+text{font-family:system-ui,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif}
+@media (prefers-reduced-motion: reduce){*{animation:none!important}}
+@media (prefers-reduced-motion: reduce){.lit:nth-of-type(3n){opacity:.9}.arc{opacity:.8}.bar{transform:scaleY(.7)}}
+</style>
+<rect width="1200" height="380" rx="28" fill="url(#bgh)"/>
+<ellipse class="halo" cx="760" cy="190" rx="330" ry="150" fill="#1DB7A6" opacity=".12"/>
+<g transform="translate(60 62) scale(.27)"><rect width="512" height="512" rx="116" fill="url(#bg)"/><g transform="translate(0 0)"><path d="M135 125V387M315 125L147 268M205 219L322 387" fill="none" stroke="#E8E9EC" stroke-width="64" stroke-linecap="round" stroke-linejoin="round"/><circle cx="392" cy="150" r="30" fill="url(#lit)"/></g>
+</g>
+<g transform="translate(51 62) scale(.3)"><g transform="translate(560 0)"><path d="M30 135V377M155 135L35 268M83 215L165 377" fill="none" stroke="#E8E9EC" stroke-width="46" stroke-linecap="round" stroke-linejoin="round"/><path d="M243 300a44 62 0 1 0 88 0a44 62 0 1 0 -88 0M390 377V232M390 274a42 42 0 0 1 84 0V377" fill="none" stroke="#E8E9EC" stroke-width="34" stroke-linecap="round" stroke-linejoin="round"/><circle cx="264" cy="188" r="13" fill="url(#lit)"/><circle cx="310" cy="188" r="13" fill="url(#lit)"/></g>
+</g>
+<text x="60" y="262" font-size="38" font-weight="700" fill="#E8E9EC">Your phone, as a sound deck.</text>
+<text x="60" y="304" font-size="18" fill="#8A8F99">Android pad deck + desktop companion for Sound Deck Studio</text>
+<rect x="656" y="52" width="150" height="276" rx="26" fill="#1A1C21" stroke="#2A2D34" stroke-width="3"/>
+<rect x="664" y="70" width="134" height="240" rx="8" fill="#0E0F12"/>
+<rect x="672" y="92" width="30" height="30" rx="7" fill="#F2735B" opacity=".22"/><rect class="lit" style="animation-delay:0.0s" x="672" y="92" width="30" height="30" rx="7" fill="#F2735B"/><rect x="708" y="92" width="30" height="30" rx="7" fill="#9BD84E" opacity=".22"/><rect class="lit" style="animation-delay:0.5s" x="708" y="92" width="30" height="30" rx="7" fill="#9BD84E"/><rect x="744" y="92" width="30" height="30" rx="7" fill="#9B7BF0" opacity=".22"/><rect class="lit" style="animation-delay:1.0s" x="744" y="92" width="30" height="30" rx="7" fill="#9B7BF0"/><rect x="672" y="128" width="30" height="30" rx="7" fill="#F0B23E" opacity=".22"/><rect class="lit" style="animation-delay:1.5s" x="672" y="128" width="30" height="30" rx="7" fill="#F0B23E"/><rect x="708" y="128" width="30" height="30" rx="7" fill="#4FA8F0" opacity=".22"/><rect class="lit" style="animation-delay:2.0s" x="708" y="128" width="30" height="30" rx="7" fill="#4FA8F0"/><rect x="744" y="128" width="30" height="30" rx="7" fill="#E86AA8" opacity=".22"/><rect class="lit" style="animation-delay:2.5s" x="744" y="128" width="30" height="30" rx="7" fill="#E86AA8"/><rect x="672" y="164" width="30" height="30" rx="7" fill="#9BD84E" opacity=".22"/><rect class="lit" style="animation-delay:3.0s" x="672" y="164" width="30" height="30" rx="7" fill="#9BD84E"/><rect x="708" y="164" width="30" height="30" rx="7" fill="#9B7BF0" opacity=".22"/><rect class="lit" style="animation-delay:3.5s" x="708" y="164" width="30" height="30" rx="7" fill="#9B7BF0"/><rect x="744" y="164" width="30" height="30" rx="7" fill="#F2735B" opacity=".22"/><rect class="lit" style="animation-delay:4.0s" x="744" y="164" width="30" height="30" rx="7" fill="#F2735B"/>
+<rect x="676" y="212" width="106" height="10" rx="5" fill="#2A2D34"/><rect x="676" y="212" width="66" height="10" rx="5" fill="#1DB7A6"/>
+<path class="arc" style="animation-delay:0.0s" d="M825 168 A26 26 0 0 1 825 212" /><path class="arc" style="animation-delay:0.3s" d="M835 150 A46 46 0 0 1 835 230" /><path class="arc" style="animation-delay:0.6s" d="M845 133 A66 66 0 0 1 845 247" />
+<rect x="920" y="92" width="232" height="148" rx="12" fill="#1A1C21" stroke="#2A2D34" stroke-width="3"/>
+<rect x="930" y="102" width="212" height="128" rx="6" fill="#0E0F12"/>
+<rect class="bar" style="animation-delay:0.0s" x="1000" y="150" width="12" height="40" rx="3" fill="#3FE0CD"/><rect class="bar" style="animation-delay:0.23s" x="1022" y="150" width="12" height="40" rx="3" fill="#3FE0CD"/><rect class="bar" style="animation-delay:0.46s" x="1044" y="150" width="12" height="40" rx="3" fill="#3FE0CD"/><rect class="bar" style="animation-delay:0.6900000000000001s" x="1066" y="150" width="12" height="40" rx="3" fill="#3FE0CD"/><rect class="bar" style="animation-delay:0.92s" x="1088" y="150" width="12" height="40" rx="3" fill="#3FE0CD"/><rect class="bar" style="animation-delay:1.1500000000000001s" x="1110" y="150" width="12" height="40" rx="3" fill="#3FE0CD"/>
+<path d="M1036 240v34M1000 276h72" stroke="#2A2D34" stroke-width="8" stroke-linecap="round"/>
+</svg>
