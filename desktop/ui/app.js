@@ -50,6 +50,13 @@ const btVis = (big) => {
 const bar = (l, r = "") => `<div class="bar">${l}<span style="display:flex;gap:4px">${r}</span></div>`;
 const back = `<button class="ibtn" data-go="home" aria-label="Back">${ic("l-back")}</button>`;
 const btDetail = () => { const b = bt(); return b.d ? `<div class="${b.st === "error" ? "codechip mono" : b.st === "ready" ? "dim mono" : "dim d"}">${esc(b.d)}</div>` : ""; };
+// Diagnostics for the Bluetooth screen: newest lines, selectable, with copy + open-log-folder buttons.
+const FEATHER = (d) => `<svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
+const btLogText = () => { const t = S && S.transports.find((x) => x.name === "bluetooth"); return t ? [...(t.lastError ? ["Last error: " + t.lastError] : []), ...t.events.slice(-15)].join("\n") : ""; };
+const btLog = () => {
+  const txt = btLogText();
+  return `<div class="btlog"><pre class="mono" tabindex="0" aria-label="Bluetooth log">${esc(txt || "No Bluetooth events yet.")}</pre><div class="row"><button class="ibtn sm" data-copy aria-label="Copy log">${FEATHER('<rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>')}</button><button class="ibtn sm" data-logs aria-label="Open log folder">${FEATHER('<path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/>')}</button></div></div>`;
+};
 const retry = (aria) => `<button class="ibtn acc" data-refresh aria-label="${aria}">${ic("refresh")}</button>`;
 
 function sdTile() {
@@ -103,7 +110,7 @@ const SCREENS = {
   },
   bt: () => {
     const b = bt();
-    return [["bar", bar(back)], ["body", `<div class="center">${btVis(1)}<div class="t">${b.t}</div>${btDetail()}${b.st === "error" || b.st === "off" ? retry("Check again") : ""}${b.st === "off" ? '<span class="dots shim"><i></i><i></i><i></i></span>' : ""}</div>`]];
+    return [["bar", bar(back)], ["body", `<div class="center">${btVis(1)}<div class="t">${b.t}</div>${btDetail()}${b.st === "error" || b.st === "off" ? retry("Check again") : ""}${b.st === "off" ? '<span class="dots shim"><i></i><i></i><i></i></span>' : ""}${btLog()}</div>`]];
   },
   settings: () => [
     ["bar", bar(back)],
@@ -186,9 +193,11 @@ function closePair() { clearTimeout(pair.timer); pair.view = null; pair.st = "wa
 
 // ---- events --------------------------------------------------------------
 document.addEventListener("click", async (e) => {
-  const t = e.target.closest("[data-go],[data-install],[data-later],[data-refresh],[data-newcode],[data-check]");
+  const t = e.target.closest("[data-go],[data-install],[data-later],[data-refresh],[data-newcode],[data-check],[data-copy],[data-logs]");
   if (!t) return;
   const d = t.dataset;
+  if (d.copy !== undefined) { try { await navigator.clipboard.writeText(btLogText()); } catch {} return; }
+  if (d.logs !== undefined) { invoke("open_log_folder").catch(() => {}); return; }
   if (d.go) {
     if (screen === "pair" && d.go !== "pair") closePair();
     if (d.go === "pair") { markSeen(); closePair(); }

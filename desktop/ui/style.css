@@ -113,4 +113,8 @@ button.link:active{transform:scale(.98)}
 .row{display:flex;align-items:center;gap:var(--space-md);background:var(--c-surface);border-radius:var(--radius-md);padding:var(--space-md);min-height:60px}.row b{flex:1;font-weight:500}
 .welcome .nodes{display:flex;align-items:center;width:100%;padding:0 var(--space-md)}
 .welcome .wire::after{animation-delay:calc(var(--n)*var(--dur-med)*3 + var(--dur-med))}
-.mono{user-select:text}
+.mono{user-select:text;-webkit-user-select:text}
+
+.btlog{width:100%;max-width:320px;display:flex;flex-direction:column;gap:var(--space-sm);align-items:stretch}
+.btlog pre{margin:0;max-height:120px;overflow:auto;text-align:left;white-space:pre-wrap;word-break:break-word;background:var(--c-surface);border-radius:var(--radius-sm);padding:var(--space-sm) var(--space-md);color:var(--c-dim);font-size:11px;user-select:text;-webkit-user-select:text}
+.btlog .row{display:flex;justify-content:flex-end;gap:var(--space-xs)}

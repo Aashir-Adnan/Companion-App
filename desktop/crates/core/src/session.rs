@@ -5,13 +5,15 @@ use serde_json::{json, Value};
 use std::{collections::HashMap, sync::Arc, time::Duration};
 use tokio::{io::split, sync::mpsc, task::JoinSet, time::timeout};
 
-pub async fn run(app: Arc<Companion>, io: Io, label: String) {
-    if let Err(e) = session(&app, io, &label).await {
-        tracing::info!("session {label} ended: {e}");
+pub async fn run(app: Arc<Companion>, io: Io, label: String, transport: &'static str) {
+    app.event(transport, &format!("connection from {label}, starting handshake"));
+    match session(&app, io, &label, transport).await {
+        Ok(()) => app.event(transport, &format!("{label} disconnected")),
+        Err(e) => app.event(transport, &format!("{label} ended: {e}")),
     }
 }
 
-async fn session(app: &Arc<Companion>, mut io: Io, label: &str) -> anyhow::Result<()> {
+async fn session(app: &Arc<Companion>, mut io: Io, label: &str, transport: &'static str) -> anyhow::Result<()> {
     let pairs = app.store.secrets();
     let secrets: Vec<Vec<u8>> = pairs.iter().map(|p| p.1.clone()).collect();
     // wrong/missing auth: close without detail
@@ -26,7 +28,7 @@ async fn session(app: &Arc<Companion>, mut io: Io, label: &str) -> anyhow::Resul
     let names: Vec<&str> = mods.iter().map(|m| m.name()).collect();
     let status: serde_json::Map<String, Value> = mods.iter().map(|m| (m.name().to_string(), json!({"status":m.status()}))).collect();
     write_frame(&mut wr, &ready_msg(&ready_mac, &names, Value::Object(status), &app.version)).await?;
-    tracing::info!("phone {label} authenticated");
+    app.event(transport, &format!("handshake ok with {label}"));
     app.phone_connected(&phone_id, true);
 
     // Single writer task; every sender goes through `out` so frames never interleave.

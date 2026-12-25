@@ -17,6 +17,7 @@ const UPDATE_EVERY: std::time::Duration = std::time::Duration::from_secs(6 * 360
 
 struct App {
     core: Arc<Companion>,
+    log_dir: Option<std::path::PathBuf>,
     update: Mutex<Option<Update>>,
 }
 
@@ -135,8 +136,34 @@ fn fit_to_screen(w: &tauri::WebviewWindow) -> tauri::Result<()> {
     Ok(())
 }
 
+/// Log to stderr and to a rolling file (daily, last 7 kept) in the app log dir; returns that dir.
+fn init_logging(app: &tauri::App) -> Option<std::path::PathBuf> {
+    use tracing_subscriber::fmt::writer::MakeWriterExt;
+    let dir = app.path().app_log_dir().ok()?;
+    let file = tracing_appender::rolling::RollingFileAppender::builder()
+        .rotation(tracing_appender::rolling::Rotation::DAILY)
+        .filename_prefix("companion")
+        .filename_suffix("log")
+        .max_log_files(7)
+        .build(&dir);
+    let filter = tracing_subscriber::EnvFilter::try_from_default_env().unwrap_or_else(|_| "info".into());
+    let b = tracing_subscriber::fmt().with_env_filter(filter).with_ansi(false);
+    match file {
+        Ok(f) => b.with_writer(std::io::stderr.and(f)).init(),
+        Err(_) => b.init(),
+    }
+    Some(dir)
+}
+
+#[tauri::command]
+fn open_log_folder(s: State<App>) -> Result<(), String> {
+    let dir = s.log_dir.clone().ok_or("no log folder")?;
+    let _ = std::fs::create_dir_all(&dir);
+    let opener = if cfg!(windows) { "explorer" } else if cfg!(target_os = "macos") { "open" } else { "xdg-open" };
+    std::process::Command::new(opener).arg(&dir).spawn().map(|_| ()).map_err(err)
+}
+
 fn main() {
-    tracing_subscriber::fmt().with_env_filter(tracing_subscriber::EnvFilter::try_from_default_env().unwrap_or_else(|_| "info".into())).init();
     let args: Vec<String> = std::env::args().collect();
     let mock = args.iter().any(|a| a == "--mock");
     let dev_tcp = args.iter().position(|a| a == "--dev-tcp").and_then(|i| args.get(i + 1)?.parse().ok());
@@ -146,7 +173,7 @@ fn main() {
         .plugin(tauri_plugin_single_instance::init(|app, _, _| show(app)))
         .plugin(tauri_plugin_autostart::init(MacosLauncher::LaunchAgent, Some(vec!["--minimized"])))
         .plugin(tauri_plugin_updater::Builder::new().build())
-        .invoke_handler(tauri::generate_handler![get_state, start_pairing, forget_phone, get_autostart, set_autostart, install_update, check_update_now])
+        .invoke_handler(tauri::generate_handler![get_state, start_pairing, forget_phone, get_autostart, set_autostart, install_update, check_update_now, open_log_folder])
         .on_window_event(|w, e| {
             // close = hide to tray; Quit lives in the tray menu
             if let tauri::WindowEvent::CloseRequested { api, .. } = e {
@@ -155,13 +182,15 @@ fn main() {
             }
         })
         .setup(move |app| {
+            let log_dir = init_logging(app);
+            tracing::info!("Companion App {} starting", env!("CARGO_PKG_VERSION"));
             let data_dir = app.path().app_data_dir()?;
             let core = tauri::async_runtime::block_on(Companion::start(Config { data_dir, version: env!("CARGO_PKG_VERSION").into(), mock, dev_tcp }))?;
             if dev_tcp.is_some() {
                 println!("DEV PAIRING: {}", core.dev_pairing_json()?);
             }
             let mut rx = core.subscribe();
-            app.manage(App { core: core.clone(), update: Mutex::new(None) });
+            app.manage(App { core: core.clone(), log_dir, update: Mutex::new(None) });
 
             let h = app.handle().clone();
             tauri::async_runtime::spawn(async move {

@@ -12,7 +12,7 @@ impl Transport for UsbAoaTransport {
     fn name(&self) -> &'static str {
         "usb"
     }
-    async fn serve(&self, _accept: Accept, _report: Report) -> anyhow::Result<()> {
+    async fn serve(&self, _accept: Accept, _report: Report, _log: Log) -> anyhow::Result<()> {
         // TODO(usb-aoa task): enumerate devices, switch to accessory mode, bridge bulk endpoints.
         Err(Unavailable(State::Unsupported, "USB is not implemented yet".into()).into())
     }

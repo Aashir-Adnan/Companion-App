@@ -1,12 +1,12 @@
 use crate::{
     module::{Registry, SoundDeckModule},
     session,
-    transport::{bluetooth::BluetoothTransport, tcp::TcpTransport, usb::UsbAoaTransport, Accept, Io, Report, State, Transport, Unavailable},
+    transport::{bluetooth::BluetoothTransport, tcp::TcpTransport, usb::UsbAoaTransport, Accept, Io, Log, Report, State, Transport, Unavailable},
 };
 use pairing::{Pairing, Store};
 use protocol::PairingPayload;
 use serde::Serialize;
-use std::{collections::{BTreeMap, HashMap}, path::PathBuf, sync::{Arc, Mutex}, time::Duration};
+use std::{collections::{BTreeMap, HashMap, VecDeque}, path::PathBuf, sync::{Arc, Mutex}, time::Duration};
 use tokio::sync::watch;
 
 pub struct Config {
@@ -37,6 +37,10 @@ pub struct TransportView {
     /// state == Ready
     pub ok: bool,
     pub state: State,
+    /// newest last: diagnostics (adapter, bind/advertise results, connections, handshakes)
+    pub events: Vec<String>,
+    /// most recent failure line, if any
+    pub last_error: Option<String>,
     pub detail: String,
 }
 #[derive(Serialize, Clone)]
@@ -69,6 +73,7 @@ pub struct Companion {
     mock: bool,
     connected: Mutex<HashMap<String, usize>>,
     transports: Mutex<BTreeMap<&'static str, (State, String)>>,
+    events: Mutex<BTreeMap<&'static str, (VecDeque<String>, Option<String>)>>,
     changed: watch::Sender<u64>,
 }
 
@@ -89,6 +94,7 @@ impl Companion {
             mock: cfg.mock,
             connected: Default::default(),
             transports: Default::default(),
+            events: Default::default(),
             changed: watch::channel(0).0,
         });
         for m in me.registry.all() {
@@ -113,12 +119,14 @@ impl Companion {
         let name = t.name();
         let (a, r) = (self.clone(), self.clone());
         let accept: Accept = Arc::new(move |io: Io, label| {
-            tokio::spawn(session::run(a.clone(), io, label));
+            tokio::spawn(session::run(a.clone(), io, label, name));
         });
+        let l = self.clone();
+        let log: Log = Arc::new(move |m| l.event(name, m));
         let report: Report = Arc::new(move |st, d| r.set_transport(name, st, d.to_string()));
         tokio::spawn(async move {
             loop {
-                let (st, msg) = match t.serve(accept.clone(), report.clone()).await {
+                let (st, msg) = match t.serve(accept.clone(), report.clone(), log.clone()).await {
                     Err(e) => match e.downcast_ref::<Unavailable>() {
                         Some(Unavailable(st, m)) => (*st, m.clone()),
                         None => (State::Error, e.to_string()),
@@ -126,6 +134,7 @@ impl Companion {
                     Ok(()) => (State::Error, "stopped".into()),
                 };
                 tracing::warn!("transport {name}: {st:?}: {msg}");
+                self.event(name, &format!("{st:?}: {msg}"));
                 self.set_transport(name, st, msg);
                 tokio::time::sleep(Duration::from_secs(5)).await;
             }
@@ -135,6 +144,26 @@ impl Companion {
         if self.transports.lock().unwrap().insert(name, (st, detail.clone())) != Some((st, detail)) {
             self.notify();
         }
+    }
+    /// Diagnostics line for a transport: kept (last 30) for the UI and written to the log file.
+    /// Failure lines ("FAILED", handshake failures, Error/NoAdapter/Unsupported states) also become `last_error`.
+    pub fn event(&self, name: &'static str, msg: &str) {
+        tracing::info!("[{name}] {msg}");
+        let secs = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0) % 86400;
+        let line = format!("{:02}:{:02}:{:02}Z {msg}", secs / 3600, secs / 60 % 60, secs % 60);
+        let bad = ["FAILED", "handshake failed", "auth timeout"].iter().any(|k| msg.contains(k)) || ["Error:", "NoAdapter:", "Unsupported:"].iter().any(|k| msg.starts_with(k));
+        {
+            let mut ev = self.events.lock().unwrap();
+            let e = ev.entry(name).or_default();
+            if e.0.len() >= 30 {
+                e.0.pop_front();
+            }
+            if bad {
+                e.1 = Some(line.clone());
+            }
+            e.0.push_back(line);
+        }
+        self.notify();
     }
     pub(crate) fn notify(&self) {
         self.changed.send_modify(|n| *n += 1);
@@ -163,7 +192,18 @@ impl Companion {
                 .into_iter()
                 .map(|p| PhoneView { connected: c.get(&p.id).is_some_and(|n| *n > 0), id: p.id, label: p.label, last_seen_ms: p.last_seen_ms })
                 .collect(),
-            transports: self.transports.lock().unwrap().iter().map(|(n, (st, d))| TransportView { name: n, ok: *st == State::Ready, state: *st, detail: d.clone() }).collect(),
+            transports: {
+                let ev = self.events.lock().unwrap();
+                self.transports
+                    .lock()
+                    .unwrap()
+                    .iter()
+                    .map(|(n, (st, d))| {
+                        let e = ev.get(n);
+                        TransportView { name: n, ok: *st == State::Ready, state: *st, detail: d.clone(), events: e.map(|e| e.0.iter().cloned().collect()).unwrap_or_default(), last_error: e.and_then(|e| e.1.clone()) }
+                    })
+                    .collect()
+            },
         }
     }
 

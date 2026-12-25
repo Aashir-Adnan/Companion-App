@@ -14,9 +14,6 @@ use windows::{
     Storage::Streams::{Buffer, DataReader, DataWriter, InputStreamOptions},
 };
 
-fn fmt_addr(a: u64) -> String {
-    (0..6).rev().map(|i| format!("{:02X}", (a >> (i * 8)) & 0xff)).collect::<Vec<_>>().join(":")
-}
 fn fail(what: &str, e: windows::core::Error) -> anyhow::Error {
     Unavailable(State::Error, format!("{what}: {e}")).into()
 }
@@ -26,21 +23,31 @@ async fn radio_on(adapter: &BluetoothAdapter) -> anyhow::Result<bool> {
     Ok(radio.State().map_err(|e| fail("radio", e))? == RadioState::On)
 }
 
-pub async fn serve(accept: Accept, report: Report) -> anyhow::Result<()> {
-    let adapter = match BluetoothAdapter::GetDefaultAsync().map_err(|e| fail("adapter", e))?.await {
+pub async fn serve(accept: Accept, report: Report, log: Log) -> anyhow::Result<()> {
+    // Every WinRT failure goes to the diagnostics log with its HRESULT before it is returned.
+    let step = |what: &str, e: windows::core::Error| {
+        let err = fail(what, e);
+        log(&format!("{what} FAILED: {err}"));
+        err
+    };
+    let adapter = match BluetoothAdapter::GetDefaultAsync().map_err(|e| step("GetDefaultAsync", e))?.await {
         Ok(a) => a,
-        // WinRT returns null when there is no Bluetooth adapter
-        Err(_) => return Err(Unavailable(State::NoAdapter, "No Bluetooth adapter found".into()).into()),
+        // WinRT hands back null (an error here) when the PC has no Bluetooth adapter
+        Err(e) => {
+            log(&format!("GetDefaultAsync returned no adapter: {e}"));
+            return Err(Unavailable(State::NoAdapter, format!("No Bluetooth adapter found ({e})")).into());
+        }
     };
     if !adapter.IsClassicSupported().unwrap_or(true) {
         return Err(Unavailable(State::Unsupported, "This Bluetooth adapter does not support Bluetooth Classic".into()).into());
     }
-    let addr = fmt_addr(adapter.BluetoothAddress().map_err(|e| fail("address", e))?);
+    let addr = fmt_addr(adapter.BluetoothAddress().map_err(|e| step("BluetoothAddress", e))?);
+    log(&format!("adapter {addr} (this MAC goes in the pairing QR)"));
 
     let uuid = u128::from_str_radix(&protocol::SERVICE_UUID.replace('-', ""), 16)?;
-    let id = RfcommServiceId::FromUuid(GUID::from_u128(uuid)).map_err(|e| fail("service id", e))?;
-    let provider = RfcommServiceProvider::CreateAsync(&id).map_err(|e| fail("service", e))?.await.map_err(|e| fail("service", e))?;
-    let listener = StreamSocketListener::new().map_err(|e| fail("listener", e))?;
+    let id = RfcommServiceId::FromUuid(GUID::from_u128(uuid)).map_err(|e| step("RfcommServiceId::FromUuid", e))?;
+    let provider = RfcommServiceProvider::CreateAsync(&id).map_err(|e| step("RfcommServiceProvider::CreateAsync", e))?.await.map_err(|e| step("RfcommServiceProvider::CreateAsync", e))?;
+    let listener = StreamSocketListener::new().map_err(|e| step("StreamSocketListener::new", e))?;
     let (tx, mut rx) = mpsc::unbounded_channel::<StreamSocket>();
     listener
         .ConnectionReceived(&TypedEventHandler::new(move |_, args: windows::core::Ref<StreamSocketListenerConnectionReceivedEventArgs>| {
@@ -49,31 +56,47 @@ pub async fn serve(accept: Accept, report: Report) -> anyhow::Result<()> {
             }
             Ok(())
         }))
-        .map_err(|e| fail("listener", e))?;
-    let name = provider.ServiceId().and_then(|i| i.AsString()).map_err(|e| fail("service id", e))?;
-    // Our HMAC handshake authenticates the phone, so do not demand Windows pairing UI beyond encryption.
+        .map_err(|e| step("ConnectionReceived", e))?;
+    let name = provider.ServiceId().and_then(|i| i.AsString()).map_err(|e| step("ServiceId.AsString", e))?;
+    // The phone connects with insecure RFCOMM and our HMAC handshake authenticates it, so we must
+    // accept links that are neither bonded nor authenticated: "AllowNullAuthentication" is exactly that.
     listener
         .BindServiceNameWithProtectionLevelAsync(&name, SocketProtectionLevel::BluetoothEncryptionAllowNullAuthentication)
-        .map_err(|e| fail("bind", e))?
+        .map_err(|e| step("BindServiceNameAsync", e))?
         .await
-        .map_err(|e| fail("bind", e))?;
-    provider.StartAdvertising(&listener).map_err(|e| fail("advertise", e))?;
+        .map_err(|e| step("BindServiceNameAsync", e))?;
+    log(&format!("listener bound to service {name}"));
+    // SDP ServiceName (attribute 0x100), set BEFORE advertising, as in Microsoft's RfcommChat sample.
+    let w = DataWriter::new().map_err(|e| step("DataWriter", e))?;
+    w.WriteBytes(&sdp_text("Companion App")).map_err(|e| step("DataWriter", e))?;
+    provider
+        .SdpRawAttributes()
+        .and_then(|m| m.Insert(0x100, &w.DetachBuffer()?))
+        .map_err(|e| step("SdpRawAttributes", e))?;
+    // `true` = make the radio discoverable/connectable while advertising (the sample does the same):
+    // without it Windows may not answer a phone that is not bonded to this PC.
+    provider.StartAdvertisingWithRadioDiscoverability(&listener, true).map_err(|e| step("StartAdvertising", e))?;
+    log("advertising SDP record, waiting for the phone");
 
     let mut tick = tokio::time::interval(Duration::from_secs(3));
     loop {
         tokio::select! {
-            _ = tick.tick() => report(if radio_on(&adapter).await? { State::Ready } else { State::Off }, &addr),
+            _ = tick.tick() => match radio_on(&adapter).await {
+                Ok(on) => report(if on { State::Ready } else { State::Off }, &addr),
+                Err(e) => { log(&format!("radio state check FAILED: {e}")); return Err(e) }
+            },
             s = rx.recv() => {
                 let Some(sock) = s else { return Err(Unavailable(State::Error, "listener closed".into()).into()) };
-                let label = format!("bt {}", sock.Information().and_then(|i| i.RemoteHostName()).and_then(|h| h.DisplayName()).map(|n| n.to_string()).unwrap_or_default());
+                let label = format!("bt {}", sock.Information().and_then(|i| i.RemoteAddress()).and_then(|h| h.DisplayName()).map(|n| n.to_string()).unwrap_or_default());
+                log(&format!("accepted RFCOMM connection from {label}"));
                 let (a, b) = duplex(64 * 1024);
                 accept(Box::new(a), label);
+                let log = log.clone();
                 // WinRT async futures are not Send: give each connection its own small runtime thread.
                 std::thread::spawn(move || {
                     let rt = tokio::runtime::Builder::new_current_thread().enable_all().build().unwrap();
-                    if let Err(e) = rt.block_on(bridge(&sock, b)) {
-                        tracing::debug!("bt bridge ended: {e}");
-                    }
+                    let r = rt.block_on(bridge(&sock, b));
+                    log(&match r { Ok(()) => "connection closed".to_string(), Err(e) => format!("connection I/O error: {e}") });
                     let _ = sock.Close();
                 });
             }
@@ -114,12 +137,4 @@ async fn bridge(sock: &StreamSocket, pipe: tokio::io::DuplexStream) -> windows::
         }
     };
     tokio::select! { r = rx => r, r = tx => r }
-}
-
-#[cfg(test)]
-mod tests {
-    #[test]
-    fn address_format() {
-        assert_eq!(super::fmt_addr(0xC42360DB44B1), "C4:23:60:DB:44:B1");
-    }
 }
