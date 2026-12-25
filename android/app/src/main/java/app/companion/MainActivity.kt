@@ -108,7 +108,6 @@ class MainActivity : ComponentActivity() {
                             else -> UnreachableScreen(pc, false, { link.restart() }, gear, onRepair = if ((state as LinkState.Failed).reason.startsWith("Pairing rejected")) ({ page = Page.Pair }) else null)
                         }
                     }
-                    state is LinkState.Connected && flash -> ConnectedFlash()
                     state is LinkState.Connected -> {
                         val deck by link.soundDeck.state.collectAsState()
                         when (deck.status) {
@@ -124,6 +123,7 @@ class MainActivity : ComponentActivity() {
                         }
                     }
                 }
+                if (flash && state is LinkState.Connected) ConnectedFlash() // overlay: the deck below is live, no input blocked
             }
         }
     }

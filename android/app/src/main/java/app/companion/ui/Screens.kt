@@ -96,14 +96,14 @@ fun StatusScreen(title: String, sub: String? = null, onSettings: (() -> Unit)? =
         Transports(if (via.contains("USB", true)) TxState.Live else TxState.Idle, if (via.contains("Bluetooth", true)) TxState.Live else TxState.Idle) } },
     actions = {})
 
-/** The single hero effect: orb fills, check draws, ring bursts once. */
+/** The single hero effect: check draws, ring bursts once, then the orb fades. Drawn OVER the live deck and takes no input. */
 @Composable fun ConnectedFlash() {
     val reduced = rememberReducedMotion()
     val b = remember { Animatable(0f) }
-    LaunchedEffect(Unit) { if (!reduced) b.animateTo(1f, tween(700, easing = Tokens.Motion.easeOut)) }
+    LaunchedEffect(Unit) { if (!reduced) b.animateTo(1f, tween(900, easing = Tokens.Motion.easeOut)) }
     Box(Modifier.fillMaxSize(), Alignment.Center) {
         Box(Modifier.size(120.dp).graphicsLayer { scaleX = 0.6f + 1.4f * b.value; scaleY = scaleX; alpha = 0.7f * (1f - b.value) }.background(Tokens.Colors.success, CircleShape))
-        Box(Modifier.size(120.dp).clip(CircleShape).background(Tokens.Colors.success), Alignment.Center) { DrawnCheck(size = 56.dp) }
+        Box(Modifier.size(120.dp).graphicsLayer { alpha = if (reduced) 1f else ((1f - b.value) / .35f).coerceIn(0f, 1f) }.clip(CircleShape).background(Tokens.Colors.success), Alignment.Center) { DrawnCheck(size = 56.dp) }
     }
 }
 

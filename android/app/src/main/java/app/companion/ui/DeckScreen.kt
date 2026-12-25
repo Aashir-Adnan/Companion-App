@@ -52,8 +52,9 @@ fun DeckContent(st: DeckState, a: DeckActions, connected: Boolean = true) {
     Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
         Row(Modifier.fillMaxWidth().height(52.dp).padding(start = Tokens.Space.lg, end = Tokens.Space.sm), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(32.dp)) {
-                Logo(56.dp, Modifier.align(Alignment.Center))
-                Box(Modifier.align(Alignment.BottomEnd).size(10.dp).border(2.dp, Deck.bg, CircleShape).padding(2.dp).background(if (connected) Tokens.Colors.success else Tokens.Colors.warn, CircleShape))
+                Ic(R.drawable.ic_mark_small, Modifier.align(Alignment.Center), Color.Unspecified, 26.dp)
+                // the mark's lit dot already says "live"; a warn dot only when the link is down
+                if (!connected) Box(Modifier.align(Alignment.BottomEnd).size(10.dp).border(2.dp, Deck.bg, CircleShape).padding(2.dp).background(Tokens.Colors.warn, CircleShape))
             }
             LazyRow(Modifier.weight(1f), contentPadding = PaddingValues(horizontal = Tokens.Space.sm), horizontalArrangement = Arrangement.spacedBy(Tokens.Space.sm)) {
                 items(st.boards, key = { it.id }) { b ->
@@ -72,9 +73,15 @@ fun DeckContent(st: DeckState, a: DeckActions, connected: Boolean = true) {
             when {
                 st.boards.isEmpty() -> SkeletonGrid()
                 b == null || b.sounds.isEmpty() -> EmptyBoard()
-                else -> LazyVerticalGrid(GridCells.Adaptive(96.dp), Modifier.fillMaxSize().riseInKey(b.id), contentPadding = PaddingValues(start = Tokens.Space.lg, end = Tokens.Space.lg, top = Tokens.Space.sm),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    items(b.sounds, key = { it.id }) { Pad(it, st, a, b.id) }
+                else -> BoxWithConstraints(Modifier.fillMaxSize()) {
+                    // Pads grow to fill the deck (capped); with many sounds fall back to 96dp pads that scroll.
+                    val pad = Tokens.Space.lg; val gap = 10.dp
+                    val fit = fitPads(b.sounds.size, (maxWidth - pad * 2).value, (maxHeight - Tokens.Space.sm * 2).value, gap.value)
+                    LazyVerticalGrid(fit?.let { GridCells.FixedSize(it.second.dp) } ?: GridCells.Adaptive(96.dp), Modifier.fillMaxSize().riseInKey(b.id),
+                        contentPadding = PaddingValues(start = pad, end = pad, top = Tokens.Space.sm, bottom = Tokens.Space.sm),
+                        horizontalArrangement = Arrangement.spacedBy(gap, Alignment.CenterHorizontally), verticalArrangement = Arrangement.spacedBy(gap, if (fit != null) Alignment.CenterVertically else Alignment.Top)) {
+                        items(b.sounds, key = { it.id }) { Pad(it, st, a, b.id) }
+                    }
                 }
             }
         }

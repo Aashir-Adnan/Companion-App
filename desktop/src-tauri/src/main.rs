@@ -112,6 +112,29 @@ fn show(app: &AppHandle) {
     }
 }
 
+/// Logical window size that fits the monitor work area (taskbar excluded): configured size, shrunk when the
+/// screen is smaller (e.g. 1366x768 at 125%), never below a usable floor. `work` is physical px, `scale` the DPI factor.
+fn fit_size(want: (f64, f64), work: (u32, u32), scale: f64) -> (f64, f64) {
+    const MARGIN: f64 = 16.0; // logical px kept free around the window
+    const FLOOR: (f64, f64) = (360.0, 480.0);
+    let avail = |px: u32| px as f64 / scale.max(0.1) - MARGIN;
+    (want.0.min(avail(work.0)).max(FLOOR.0), want.1.min(avail(work.1)).max(FLOOR.1))
+}
+
+/// Clamp the main window to its monitor's work area (DPI-aware) and re-center it.
+fn fit_to_screen(w: &tauri::WebviewWindow) -> tauri::Result<()> {
+    let Some(m) = w.current_monitor()?.or(w.primary_monitor()?) else { return Ok(()) };
+    let scale = m.scale_factor();
+    let cur = w.inner_size()?.to_logical::<f64>(scale);
+    let wa = m.work_area().size;
+    let (fw, fh) = fit_size((cur.width, cur.height), (wa.width, wa.height), scale);
+    if (fw, fh) != (cur.width, cur.height) {
+        w.set_size(tauri::LogicalSize::new(fw, fh))?;
+        w.center()?;
+    }
+    Ok(())
+}
+
 fn main() {
     tracing_subscriber::fmt().with_env_filter(tracing_subscriber::EnvFilter::try_from_default_env().unwrap_or_else(|_| "info".into())).init();
     let args: Vec<String> = std::env::args().collect();
@@ -187,6 +210,11 @@ fn main() {
                     }
                 })
                 .build(app)?;
+            if let Some(w) = app.get_webview_window("main") {
+                if let Err(e) = fit_to_screen(&w) {
+                    tracing::info!("window fit skipped: {e}");
+                }
+            }
             if !minimized {
                 show(app.handle());
             }
@@ -194,4 +222,17 @@ fn main() {
         })
         .run(tauri::generate_context!())
         .expect("error while running Kön");
+}
+
+#[cfg(test)]
+mod tests {
+    use super::fit_size;
+
+    #[test]
+    fn fits_small_screens_only() {
+        assert_eq!(fit_size((420.0, 640.0), (1920, 1040), 1.0), (420.0, 640.0)); // 1080p 100%
+        assert_eq!(fit_size((420.0, 640.0), (1920, 1032), 1.5), (420.0, 640.0)); // 1080p 150%: 688 avail - 16
+        assert_eq!(fit_size((420.0, 640.0), (1366, 728), 1.25), (420.0, 566.4)); // 768p 125%: 582.4 - 16
+        assert_eq!(fit_size((420.0, 640.0), (640, 600), 2.0), (360.0, 480.0)); // tiny: floor
+    }
 }
