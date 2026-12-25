@@ -1,5 +1,5 @@
 use crate::{
-    module::{Registry, SoundDeckModule},
+    module::{MediaModule, Registry, SoundDeckModule},
     session,
     transport::{bluetooth::BluetoothTransport, tcp::TcpTransport, usb::UsbAoaTransport, Accept, Io, Log, Report, State, Transport, Unavailable},
 };
@@ -112,6 +112,7 @@ impl Companion {
         };
         let mut registry = Registry::default();
         registry.add(SoundDeckModule::new(sounddeck::SoundDeck::new(source, &cfg.version)));
+        registry.add(MediaModule::new(if cfg.mock { media::mock::Mock::new().0 } else { media::default_backend() }));
         let me = Arc::new(Self {
             store: Store::open(&cfg.data_dir)?,
             registry,

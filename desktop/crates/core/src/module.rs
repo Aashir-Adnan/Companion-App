@@ -61,3 +61,27 @@ impl Module for SoundDeckModule {
         tokio::spawn(self.sd.clone().run_session(from_phone, to_phone));
     }
 }
+
+/// What is playing on the PC: info + transport + system volume (see the `media` crate).
+pub struct MediaModule(Arc<dyn media::Backend>);
+impl MediaModule {
+    pub fn new(b: Arc<dyn media::Backend>) -> Arc<Self> {
+        Arc::new(Self(b))
+    }
+}
+impl Module for MediaModule {
+    fn name(&self) -> &'static str {
+        "media"
+    }
+    fn status(&self) -> &'static str {
+        if self.0.supported() { "connected" } else { "unavailable" }
+    }
+    fn watch(&self) -> watch::Receiver<&'static str> {
+        watch::channel(self.status()).1 // never changes: support is fixed per OS (sender dropped, receiver stays valid)
+    }
+    fn attach(&self, from_phone: mpsc::Receiver<Value>, to_phone: mpsc::Sender<Value>) {
+        if self.0.supported() {
+            tokio::spawn(media::run_session(self.0.clone(), from_phone, to_phone));
+        }
+    }
+}

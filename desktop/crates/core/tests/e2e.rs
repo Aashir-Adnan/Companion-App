@@ -35,7 +35,7 @@ async fn phone_pairs_presses_pad_and_gets_playback() {
     let (app, port, secret, _d) = start().await;
     let mut s = TcpStream::connect(("127.0.0.1", port)).await.unwrap();
     let ready = client_handshake(&mut s, &secret).await.unwrap();
-    assert_eq!(ready["modules"], json!(["sounddeck"]));
+    assert_eq!(ready["modules"], json!(["sounddeck", "media"]));
     assert_eq!(ready["companionVersion"], "test");
 
     let mut seen = vec![];
@@ -126,4 +126,19 @@ async fn bluetooth_and_usb_report_real_states() {
     assert_eq!(usb.state, companion_core::transport::State::Unsupported); // never claim USB works while it is a stub
     let v = app.begin_pairing().unwrap();
     assert_eq!(v.bt_ready, bt.ok);
+}
+
+#[tokio::test]
+async fn phone_controls_media_over_the_link() {
+    let (_app, port, secret, _d) = start().await;
+    let mut s = TcpStream::connect(("127.0.0.1", port)).await.unwrap();
+    let ready = client_handshake(&mut s, &secret).await.unwrap();
+    assert_eq!(ready["media"]["status"], "connected");
+    let mut seen = vec![];
+    let c = until(&mut s, &mut seen, |m| m["module"] == "media" && m["type"] == "cover").await;
+    assert!(c["data"].as_str().unwrap().len() < 40_000);
+    let st = until(&mut s, &mut seen, |m| m["module"] == "media" && m["type"] == "state").await;
+    assert_eq!((st["title"].clone(), st["coverId"].clone()), (json!("Neon Tides"), c["coverId"].clone()));
+    write_frame(&mut s, &wrap("media", json!({"type":"command","command":"media.next"}))).await.unwrap();
+    until(&mut s, &mut seen, |m| m["module"] == "media" && m["type"] == "state" && m["title"] == "Paper Lanterns").await;
 }

@@ -519,7 +519,7 @@ dependencies = [
 
 [[package]]
 name = "companion-core"
-version = "0.3.1"
+version = "0.3.3"
 dependencies = [
  "anyhow",
  "async-trait",
@@ -527,6 +527,7 @@ dependencies = [
  "dirs 6.0.0",
  "futures-util",
  "gethostname",
+ "media",
  "objc2",
  "objc2-foundation",
  "objc2-io-bluetooth",
@@ -546,7 +547,7 @@ dependencies = [
 
 [[package]]
 name = "companion-desktop"
-version = "0.3.1"
+version = "0.3.3"
 dependencies = [
  "companion-core",
  "serde",
@@ -1915,6 +1916,8 @@ dependencies = [
  "moxcms",
  "num-traits",
  "png",
+ "zune-core",
+ "zune-jpeg",
 ]
 
 [[package]]
@@ -2216,6 +2219,19 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "d1525a2a28c7f4fa0fc98bb91ae755d1e2d1505079e05539e35bc876b5d65ae9"
 dependencies = [
  "regex-automata",
+]
+
+[[package]]
+name = "media"
+version = "0.3.3"
+dependencies = [
+ "async-trait",
+ "image",
+ "protocol",
+ "serde_json",
+ "tokio",
+ "tracing",
+ "windows",
 ]
 
 [[package]]
@@ -2742,7 +2758,7 @@ dependencies = [
 
 [[package]]
 name = "pairing"
-version = "0.3.1"
+version = "0.3.3"
 dependencies = [
  "anyhow",
  "protocol",
@@ -2996,7 +3012,7 @@ dependencies = [
 
 [[package]]
 name = "protocol"
-version = "0.3.1"
+version = "0.3.3"
 dependencies = [
  "base64 0.22.1",
  "hmac",
@@ -3681,7 +3697,7 @@ dependencies = [
 
 [[package]]
 name = "sounddeck"
-version = "0.3.1"
+version = "0.3.3"
 dependencies = [
  "dirs 6.0.0",
  "futures-util",
@@ -5718,6 +5734,21 @@ name = "zmij"
 version = "1.0.23"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "29666d0abbfad1e3dc4dcf6144730dd3a3ab225bbbdac83319345b1b44ccfc1b"
+
+[[package]]
+name = "zune-core"
+version = "0.5.6"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "7a0c9618cb48dd637f299644aee840956c4e0a4c758e53740bed4f0a780c595a"
+
+[[package]]
+name = "zune-jpeg"
+version = "0.5.19"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "e39092388c778273591853da532df6a144145767ed5e4f7ab7c909e1bd59ca15"
+dependencies = [
+ "zune-core",
+]
 
 [[package]]
 name = "zvariant"
