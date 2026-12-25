@@ -22,6 +22,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
@@ -148,14 +149,16 @@ fun Toggle(on: Boolean, onChange: (Boolean) -> Unit, desc: String, modifier: Mod
 
 /** Hold [Tokens.Motion.DurHold] ms to confirm; fill scales up while held, cancels (and shrinks back) on release. */
 @Composable
-fun HoldButton(icon: Int, desc: String, onConfirm: () -> Unit, modifier: Modifier = Modifier) {
+fun HoldButton(icon: Int, desc: String, onConfirm: () -> Unit, modifier: Modifier = Modifier, onTap: () -> Unit = {}) {
     val fill = remember { Animatable(0f) }
     val scope = rememberCoroutineScope()
     val reduced = rememberReducedMotion()
     val cb = rememberUpdatedState(onConfirm)
-    Box(modifier.size(48.dp).semantics { contentDescription = "$desc (hold)"; role = Role.Button }.clip(CircleShape).background(Deck.bezel)
+    val cb2 = rememberUpdatedState(onTap)
+    // TalkBack activate (no hold possible) confirms via the semantics onClick below.
+    Box(modifier.size(48.dp).semantics { contentDescription = "$desc (hold)"; role = Role.Button; onClick(label = desc) { onConfirm(); true } }.clip(CircleShape).background(Deck.bezel)
         .pointerInput(Unit) {
-            detectTapGestures(onPress = {
+            detectTapGestures(onTap = { cb2.value() }, onPress = {
                 val job = scope.launch {
                     if (reduced) delay(Tokens.Motion.DurHold.toLong()) else fill.animateTo(1f, tween(Tokens.Motion.DurHold, easing = LinearEasing))
                     cb.value()

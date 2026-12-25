@@ -20,11 +20,11 @@ data class Pairing(val name: String, val bt: String, val secret: ByteArray, val 
 }
 
 /** Secret lives in Keystore-backed EncryptedSharedPreferences. */
-class PairingStore(ctx: Context) {
-    private val sp: SharedPreferences = EncryptedSharedPreferences.create(
+class PairingStore(private val sp: SharedPreferences) {
+    constructor(ctx: Context) : this(EncryptedSharedPreferences.create(
         ctx, "pairing", MasterKey.Builder(ctx).setKeyScheme(MasterKey.KeyScheme.AES256_GCM).build(),
         EncryptedSharedPreferences.PrefKeyEncryptionScheme.AES256_SIV,
-        EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM)
+        EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM))
 
     fun load(): Pairing? {
         val s = sp.getString("secret", null) ?: return null
@@ -32,7 +32,7 @@ class PairingStore(ctx: Context) {
     }
     fun save(p: Pairing) = sp.edit().putString("secret", B64.enc(p.secret)).putString("name", p.name)
         .putString("bt", p.bt).putString("tcp", p.tcp).apply()
-    fun clear() = sp.edit().remove("secret").remove("name").remove("bt").remove("tcp").apply() // keeps UI prefs
+    fun clear() = sp.edit().remove("secret").remove("name").remove("bt").remove("tcp").commit() // commit: must be gone before the reconnect loop re-reads; keeps UI prefs
 
     var keepAwake: Boolean
         get() = sp.getBoolean("keepAwake", true)

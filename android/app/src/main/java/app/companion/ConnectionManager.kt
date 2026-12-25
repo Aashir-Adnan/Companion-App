@@ -33,17 +33,15 @@ class ConnectionManager(private val ctx: Context, private val store: PairingStor
     private val _state = MutableStateFlow<LinkState>(if (store.load() == null) LinkState.NotPaired else LinkState.Connecting("..."))
     val state: StateFlow<LinkState> = _state
     private val usb = UsbAccessoryTransport(ctx)
-    private var job: Job? = null
     @Volatile private var session: Session? = null
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
-    fun start() {
-        if (job?.isActive == true) return
-        job = scope.launch { loop() }
-    }
+    private val runner = RestartableJob(scope) { loop() }
+
+    fun start() = runner.startIfIdle()
 
     /** Call after saving a new pairing (or clearing it). */
-    fun restart() { job?.cancel(); session?.close(); _state.value = if (store.load() == null) LinkState.NotPaired else LinkState.Connecting("..."); start() }
+    fun restart() { runner.restart(); session?.close(); _state.value = if (store.load() == null) LinkState.NotPaired else LinkState.Connecting("...") }
 
     private fun btAllowed() = Build.VERSION.SDK_INT < 31 || ctx.checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT) == PackageManager.PERMISSION_GRANTED
 
@@ -70,21 +68,30 @@ class ConnectionManager(private val ctx: Context, private val store: PairingStor
             var wasConnected = false
             for (t in ts) {
                 _state.value = LinkState.Connecting(t.name)
+                var s: Session? = null
                 try {
                     val c = t.open()
                     if (!currentCoroutineContext().isActive) { c.close(); throw CancellationException() }
-                    val s = Session(c, modules)
-                    session = s
-                    s.run(p.secret) { _state.value = LinkState.Connected(t.name, it); wasConnected = true }
+                    val ss = Session(c, modules)
+                    s = ss; session = ss
+                    ss.run(p.secret) { _state.value = LinkState.Connected(t.name, it); wasConnected = true }
                 } catch (e: CancellationException) { throw e }
                 catch (e: AuthFailed) { last = "Pairing rejected. Pair again."; detail = "${t.name}: auth failed"; Log.w("KonBT", detail, e) }
                 catch (e: Exception) { detail = "${t.name}: ${BtErrors.describe(e)}"; Log.w("KonBT", "$detail ($e)") } // try next transport
-                finally { session = null }
+                finally { if (session === s) session = null }
                 if (wasConnected) break
             }
+            currentCoroutineContext().ensureActive() // a restart() during a blocking connect must not overwrite its fresh state
             if (wasConnected) backoff = 1000L
             _state.value = LinkState.Failed(last, detail)
             delay(backoff); backoff = (backoff * 2).coerceAtMost(8000)
         }
     }
+}
+
+/** Cancel-and-relaunch. Always launches on restart: a cancelled-but-still-unwinding job must not block the new one. */
+class RestartableJob(private val scope: CoroutineScope, private val body: suspend () -> Unit) {
+    private var job: Job? = null
+    @Synchronized fun startIfIdle() { if (job?.isActive != true) job = scope.launch { body() } }
+    @Synchronized fun restart() { job?.cancel(); job = scope.launch { body() } }
 }

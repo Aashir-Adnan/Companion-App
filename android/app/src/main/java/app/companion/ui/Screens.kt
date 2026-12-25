@@ -185,6 +185,8 @@ private fun Modifier.pointerInputConsume() = pointerInput(Unit) { detectTapGestu
 
 @Composable fun SettingsScreen(pc: String?, via: String?, keepAwake: Boolean, version: String, onKeep: (Boolean) -> Unit, onBack: () -> Unit, onForget: () -> Unit, onPair: () -> Unit) {
     var gone by remember { mutableStateOf(false) }
+    var hint by remember { mutableStateOf(false) }
+    LaunchedEffect(hint) { if (hint) { delay(2500); hint = false } }
     val reduced = rememberReducedMotion()
     val a = remember { Animatable(1f) }
     LaunchedEffect(gone) { if (gone) { if (!reduced) a.animateTo(0f, tween(Tokens.Motion.DurMed, easing = Tokens.Motion.easeOut)); onForget() } }
@@ -203,8 +205,10 @@ private fun Modifier.pointerInputConsume() = pointerInput(Unit) { detectTapGestu
                 Ic(R.drawable.ic_desktop, tint = Deck.dim); Text(pc, Modifier.weight(1f), color = Deck.text, fontWeight = FontWeight.Medium)
                 Box(Modifier.size(32.dp).clip(RoundedCornerShape(Tokens.Radius.sm)).background(Deck.bezel), Alignment.Center) {
                     Ic(if (via?.contains("USB", true) == true) R.drawable.ic_usb else R.drawable.ic_bluetooth, tint = Tokens.Colors.accentBright, size = 20.dp) }
-                HoldButton(R.drawable.ic_trash, "Forget", { gone = true })
-            } else Box(Modifier.fillMaxWidth().height(120.dp).clip(RoundedCornerShape(Tokens.Radius.md)).background(Deck.panel).pressable(onTap = onPair), Alignment.Center) {
+                HoldButton(R.drawable.ic_trash, "Forget", { gone = true }, onTap = { hint = true })
+            }
+            if (hint) Text("Hold the bin to forget this computer", color = Deck.dim, modifier = Modifier.padding(start = 4.dp))
+            if (pc == null) Box(Modifier.fillMaxWidth().height(120.dp).clip(RoundedCornerShape(Tokens.Radius.md)).background(Deck.panel).pressable(onTap = onPair), Alignment.Center) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) { Ic(R.drawable.ic_desktop, tint = Deck.dim, size = 40.dp); Ic(R.drawable.ic_plus, tint = Deck.dim) } }
         }
         Spacer(Modifier.weight(1f))
