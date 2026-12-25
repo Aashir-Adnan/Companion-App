@@ -60,9 +60,10 @@ class MainActivity : ComponentActivity() {
         var justPaired by remember { mutableStateOf(false) }
         var flash by remember { mutableStateOf(false) }
         var permTick by remember { mutableIntStateOf(0) } // bump to re-check BT permission/adapter
-        val btPerm = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { permTick++ }
+        val btPerm = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { permTick++; link.restart() }
         val btEnable = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { permTick++; link.restart() }
-        LaunchedEffect(Unit) { if (Build.VERSION.SDK_INT >= 31 && store.load() != null) btPerm.launch(Manifest.permission.BLUETOOTH_CONNECT) }
+        // Re-keyed on paired-ness so the prompt appears right after the first QR pairing, before any connect attempt.
+        LaunchedEffect(state is LinkState.NotPaired) { if (state !is LinkState.NotPaired && Build.VERSION.SDK_INT >= 31 && checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT) != android.content.pm.PackageManager.PERMISSION_GRANTED) btPerm.launch(Manifest.permission.BLUETOOTH_CONNECT) }
         val view = LocalView.current
         SideEffect { view.keepScreenOn = keepAwake && state is LinkState.Connected }
         BackHandler(page != Page.Main) { page = Page.Main }
@@ -105,7 +106,7 @@ class MainActivity : ComponentActivity() {
                         when {
                             btMissing -> BtPermScreen({ btPerm.launch(Manifest.permission.BLUETOOTH_CONNECT) }, appSettings, gear)
                             btOff -> BtOffScreen({ btEnable.launch(Intent(BluetoothAdapter.ACTION_REQUEST_ENABLE)) }, gear)
-                            else -> UnreachableScreen(pc, false, { link.restart() }, gear, onRepair = if ((state as LinkState.Failed).reason.startsWith("Pairing rejected")) ({ page = Page.Pair }) else null)
+                            else -> UnreachableScreen(pc, false, { link.restart() }, gear, onRepair = if ((state as LinkState.Failed).reason.startsWith("Pairing rejected")) ({ page = Page.Pair }) else null, detail = (state as LinkState.Failed).detail)
                         }
                     }
                     state is LinkState.Connected -> {

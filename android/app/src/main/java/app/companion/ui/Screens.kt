@@ -73,9 +73,13 @@ fun StatusScreen(title: String, sub: String? = null, onSettings: (() -> Unit)? =
     hero = { Orb(R.drawable.ic_soundboard, ring = true, badge = R.drawable.ic_power) },
     actions = { IconBtn(R.drawable.ic_refresh, "Check again", onRetry) })
 
-@Composable fun UnreachableScreen(pc: String, usbTried: Boolean, onRetry: () -> Unit, onSettings: () -> Unit, onRepair: (() -> Unit)? = null) = StatusScreen(if (onRepair != null) "$pc forgot this phone" else "Can't reach $pc", null, onSettings,
+@Composable fun UnreachableScreen(pc: String, usbTried: Boolean, onRetry: () -> Unit, onSettings: () -> Unit, onRepair: (() -> Unit)? = null, detail: String? = null) = StatusScreen(if (onRepair != null) "$pc forgot this phone" else "Can't reach $pc", null, onSettings,
     hero = { Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(Tokens.Space.lg)) {
-        Chain(R.drawable.ic_phone, R.drawable.ic_desktop, cut = true); Transports(if (usbTried) TxState.Bad else TxState.Idle, TxState.Bad) } },
+        var show by remember { mutableStateOf(false) }
+        val clip = androidx.compose.ui.platform.LocalClipboardManager.current
+        Box(Modifier.pointerInput(detail) { detectTapGestures { show = !show } }) { Chain(R.drawable.ic_phone, R.drawable.ic_desktop, cut = true) } // tap the icon: reveal the real reason
+        Transports(if (usbTried) TxState.Bad else TxState.Idle, TxState.Bad)
+        if (show && detail != null) Text(detail, Modifier.pointerInput(detail) { detectTapGestures { clip.setText(androidx.compose.ui.text.AnnotatedString(detail)) } }, color = Tokens.Colors.warn, fontSize = 13.sp, textAlign = TextAlign.Center) } },
     actions = { IconBtn(R.drawable.ic_refresh, "Retry", onRetry, primary = onRepair == null); onRepair?.let { IconBtn(R.drawable.ic_pair, "Pair again", it, primary = true) } })
 
 @Composable fun BtOffScreen(onEnable: () -> Unit, onSettings: () -> Unit) = StatusScreen("Bluetooth is off", null, onSettings,
@@ -181,6 +185,8 @@ private fun Modifier.pointerInputConsume() = pointerInput(Unit) { detectTapGestu
 
 @Composable fun SettingsScreen(pc: String?, via: String?, keepAwake: Boolean, version: String, onKeep: (Boolean) -> Unit, onBack: () -> Unit, onForget: () -> Unit, onPair: () -> Unit) {
     var gone by remember { mutableStateOf(false) }
+    var hint by remember { mutableStateOf(false) }
+    LaunchedEffect(hint) { if (hint) { delay(2500); hint = false } }
     val reduced = rememberReducedMotion()
     val a = remember { Animatable(1f) }
     LaunchedEffect(gone) { if (gone) { if (!reduced) a.animateTo(0f, tween(Tokens.Motion.DurMed, easing = Tokens.Motion.easeOut)); onForget() } }
@@ -199,8 +205,10 @@ private fun Modifier.pointerInputConsume() = pointerInput(Unit) { detectTapGestu
                 Ic(R.drawable.ic_desktop, tint = Deck.dim); Text(pc, Modifier.weight(1f), color = Deck.text, fontWeight = FontWeight.Medium)
                 Box(Modifier.size(32.dp).clip(RoundedCornerShape(Tokens.Radius.sm)).background(Deck.bezel), Alignment.Center) {
                     Ic(if (via?.contains("USB", true) == true) R.drawable.ic_usb else R.drawable.ic_bluetooth, tint = Tokens.Colors.accentBright, size = 20.dp) }
-                HoldButton(R.drawable.ic_trash, "Forget", { gone = true })
-            } else Box(Modifier.fillMaxWidth().height(120.dp).clip(RoundedCornerShape(Tokens.Radius.md)).background(Deck.panel).pressable(onTap = onPair), Alignment.Center) {
+                HoldButton(R.drawable.ic_trash, "Forget", { gone = true }, onTap = { hint = true })
+            }
+            if (hint) Text("Hold the bin to forget this computer", color = Deck.dim, modifier = Modifier.padding(start = 4.dp))
+            if (pc == null) Box(Modifier.fillMaxWidth().height(120.dp).clip(RoundedCornerShape(Tokens.Radius.md)).background(Deck.panel).pressable(onTap = onPair), Alignment.Center) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) { Ic(R.drawable.ic_desktop, tint = Deck.dim, size = 40.dp); Ic(R.drawable.ic_plus, tint = Deck.dim) } }
         }
         Spacer(Modifier.weight(1f))
