@@ -15,8 +15,8 @@
 ```
 node design/build-tokens.mjs   # android/.../ui/theme/Tokens.kt, desktop/ui/tokens.css
 node design/build-icons.mjs    # android res/drawable/ic_*.xml, desktop/ui/icons.svg
-node design/build-logo.mjs     # all logo SVGs, app-icon.png, Android launcher, desktop tray.png (needs rsvg-convert)
-cd desktop && npx tauri icon ../design/logo/app-icon.png   # Tauri icon set; then delete src-tauri/icons/{android,ios}
+cd desktop && npx tauri icon ../design/logo/app-icon.png && rm -rf src-tauri/icons/{android,ios} && cd ..   # Tauri icon set (overwrites icon.ico)
+node design/build-logo.mjs     # run AFTER tauri icon: logo SVGs, app-icon.png, Android launcher, tray.png, Windows icon.ico (16/32 = K+dot, 48/256 = full)
 ```
 Use icons: Android `painterResource(R.drawable.ic_play)` + `Icon(tint=...)`; desktop `<svg class="i"><use href="icons.svg#i-play"/></svg>` (inline the sprite or serve it same-origin). `desktop/ui/tokens.css` is generated but not yet linked from `index.html`; the screen revamp does that.
 Previews: `design/preview/*.png`.

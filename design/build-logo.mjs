@@ -14,8 +14,8 @@ const png = (svg, out, size, extra = []) => execFileSync('rsvg-convert', [svg, '
 const INK = '#E8E9EC', TEAL = '#3FE0CD';
 const full = {
   tx: 19, k: { w: 46, d: ['M107 135V377', 'M232 135L112 268', 'M160 215L242 377'] },
-  glyph: { w: 20, d: ['M326 224a34 30 0 1 0 68 0a34 30 0 1 0 -68 0', 'M326 362V332', 'M326 332a34 34 0 0 1 68 0V362'] },
-  dots: { r: 11, c: [[345, 162], [375, 162]] },
+  glyph: { w: 20, d: ['M326 224a34 30 0 1 0 68 0a34 30 0 1 0 -68 0', 'M326 362V300', 'M326 334a34 34 0 0 1 68 0V362'] },
+  dots: { r: 10, c: [[341, 162], [379, 162]] },
 };
 const small = { tx: 0, k: { w: 64, d: ['M135 125V387', 'M315 125L147 268', 'M205 219L322 387'] }, glyph: { w: 0, d: [] }, dots: { r: 30, c: [[392, 150]] } };
 const mono = { ...full, k: { ...full.k, w: 52 }, glyph: { ...full.glyph, w: 28 }, dots: { r: 15, c: full.dots.c } };
@@ -35,8 +35,8 @@ writeFileSync(join(L, 'mark-mono-small.svg'), svg(body(monoSmall, '#000', '#000'
 // wordmark: tile + "Kön" drawn horizontally from the same strokes
 const wm = `<g transform="translate(560 0)">${stroke({ w: 46, d: ['M30 135V377', 'M155 135L35 268', 'M83 215L165 377'] }, INK)}` +
   stroke({ w: 34, d: ['M243 300a44 62 0 1 0 88 0a44 62 0 1 0 -88 0', 'M390 377V232', 'M390 274a42 42 0 0 1 84 0V377'] }, INK) +
-  `<circle cx="272" cy="188" r="15" fill="url(#lit)"/><circle cx="302" cy="188" r="15" fill="url(#lit)"/></g>`;
-writeFileSync(join(L, 'wordmark.svg'), svg(defs + tile + body(full, INK, 'url(#lit)') + wm, 1060, 512));
+  `<circle cx="264" cy="188" r="13" fill="url(#lit)"/><circle cx="310" cy="188" r="13" fill="url(#lit)"/></g>`;
+writeFileSync(join(L, 'wordmark.svg'), svg(defs + tile + body(full, INK, 'url(#lit)') + wm, 1140, 512));
 
 png(join(L, 'mark.svg'), join(L, 'app-icon.png'), 1024);
 
@@ -73,4 +73,12 @@ writeFileSync(join(res, 'mipmap-anydpi-v26/ic_launcher_round.xml'), adaptive);
 const tray = join(root, 'desktop/src-tauri/icons/tray.png');
 const tmp = join(L, '.tray.svg'); writeFileSync(tmp, readFileSync(join(L, 'mark-mono-small.svg'), 'utf8').replaceAll('#000', '#fff'));
 png(tmp, tray, 64); execFileSync('rm', [tmp]);
+
+// Windows .ico: 16/32 = small K+dot, 48/256 = full mark (PNG-compressed entries). Run AFTER `tauri icon`, which overwrites it.
+const sizesIco = [[16, 'mark-small.svg'], [32, 'mark-small.svg'], [48, 'mark.svg'], [256, 'mark.svg']];
+const imgs = sizesIco.map(([z, f]) => { const o = join(L, `.ico${z}.png`); png(join(L, f), o, z); const b = readFileSync(o); execFileSync('rm', [o]); return [z, b]; });
+const hdr = Buffer.alloc(6 + 16 * imgs.length); hdr.writeUInt16LE(1, 2); hdr.writeUInt16LE(imgs.length, 4);
+let off = hdr.length;
+imgs.forEach(([z, b], i) => { const e = 6 + 16 * i; hdr[e] = z === 256 ? 0 : z; hdr[e + 1] = z === 256 ? 0 : z; hdr.writeUInt16LE(1, e + 4); hdr.writeUInt16LE(32, e + 6); hdr.writeUInt32LE(b.length, e + 8); hdr.writeUInt32LE(off, e + 12); off += b.length; });
+writeFileSync(join(root, 'desktop/src-tauri/icons/icon.ico'), Buffer.concat([hdr, ...imgs.map(([, b]) => b)]));
 console.log('logo assets built');
