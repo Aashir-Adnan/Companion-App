@@ -67,7 +67,11 @@ class MainActivity : ComponentActivity() {
             val r = object : android.content.BroadcastReceiver() { override fun onReceive(c: android.content.Context?, i: Intent?) { permTick++; if (i?.getIntExtra(BluetoothAdapter.EXTRA_STATE, 0) == BluetoothAdapter.STATE_ON) link.restart() } }
             ctx.registerReceiver(r, android.content.IntentFilter(BluetoothAdapter.ACTION_STATE_CHANGED)); onDispose { ctx.unregisterReceiver(r) }
         }
-        val btPerm = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { permTick++; link.restart() }
+        val btPerm = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
+            permTick++; link.restart()
+            // Denied with no rationale = "don't ask again": Android shows no popup any more, so send them to the app's permission page.
+            if (!ok && !shouldShowRequestPermissionRationale(Manifest.permission.BLUETOOTH_CONNECT)) startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName")))
+        }
         val btEnable = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { permTick++; link.restart() }
         // Re-keyed on paired-ness so the prompt appears right after the first QR pairing, before any connect attempt.
         LaunchedEffect(state is LinkState.NotPaired) { if (state !is LinkState.NotPaired && Build.VERSION.SDK_INT >= 31 && checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT) != android.content.pm.PackageManager.PERMISSION_GRANTED) btPerm.launch(Manifest.permission.BLUETOOTH_CONNECT) }
