@@ -1,0 +1,81 @@
+package app.companion
+
+import android.Manifest
+import android.content.Context
+import android.content.pm.PackageManager
+import android.os.Build
+import app.companion.proto.AuthFailed
+import app.companion.proto.Module
+import app.companion.proto.Ready
+import app.companion.proto.Session
+import app.companion.sounddeck.SoundDeckModule
+import app.companion.transport.BluetoothTransport
+import app.companion.transport.TcpTransport
+import app.companion.transport.Transport
+import app.companion.transport.UsbAccessoryTransport
+import kotlinx.coroutines.*
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+
+sealed interface LinkState {
+    data object NotPaired : LinkState
+    data class Connecting(val via: String) : LinkState
+    data class Connected(val via: String, val ready: Ready) : LinkState
+    data class Failed(val reason: String) : LinkState
+}
+
+/** Keeps one authenticated session alive: USB when attached, else Bluetooth (dev: TCP first if the pairing has one). */
+class ConnectionManager(private val ctx: Context, private val store: PairingStore) {
+    val soundDeck = SoundDeckModule()
+    private val modules: Map<String, Module> = listOf<Module>(soundDeck).associateBy { it.name } // module registry
+    private val _state = MutableStateFlow<LinkState>(if (store.load() == null) LinkState.NotPaired else LinkState.Connecting("..."))
+    val state: StateFlow<LinkState> = _state
+    private val usb = UsbAccessoryTransport(ctx)
+    private var job: Job? = null
+    @Volatile private var session: Session? = null
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
+    fun start() {
+        if (job?.isActive == true) return
+        job = scope.launch { loop() }
+    }
+
+    /** Call after saving a new pairing (or clearing it). */
+    fun restart() { job?.cancel(); session?.close(); _state.value = if (store.load() == null) LinkState.NotPaired else LinkState.Connecting("..."); start() }
+
+    private fun btAllowed() = Build.VERSION.SDK_INT < 31 || ctx.checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT) == PackageManager.PERMISSION_GRANTED
+
+    internal fun candidates(p: Pairing): List<Transport> = buildList {
+        p.tcp?.let { t -> t.substringBefore(':').let { h -> t.substringAfter(':', "").toIntOrNull()?.let { add(TcpTransport(h, it)) } } }
+        if (usb.attached() != null) add(usb)
+        if (p.bt.isNotBlank() && btAllowed()) add(BluetoothTransport(ctx, p.bt))
+    }
+
+    private suspend fun loop() {
+        var backoff = 1000L
+        while (currentCoroutineContext().isActive) {
+            val p = store.load()
+            if (p == null) { _state.value = LinkState.NotPaired; delay(1000); continue }
+            val ts = candidates(p)
+            var last = if (ts.isEmpty()) "No USB, Bluetooth permission or address" else "Can't reach the PC"
+            var wasConnected = false
+            for (t in ts) {
+                _state.value = LinkState.Connecting(t.name)
+                try {
+                    val c = t.open()
+                    if (!currentCoroutineContext().isActive) { c.close(); throw CancellationException() }
+                    val s = Session(c, modules)
+                    session = s
+                    s.run(p.secret) { _state.value = LinkState.Connected(t.name, it); wasConnected = true }
+                } catch (e: CancellationException) { throw e }
+                catch (e: AuthFailed) { last = "Pairing rejected. Pair again."; }
+                catch (e: Exception) { /* try next transport */ }
+                finally { session = null }
+                if (wasConnected) break
+            }
+            if (wasConnected) backoff = 1000L
+            _state.value = LinkState.Failed(last)
+            delay(backoff); backoff = (backoff * 2).coerceAtMost(8000)
+        }
+    }
+}

@@ -1,0 +1,40 @@
+package app.companion
+
+import android.content.Context
+import android.content.SharedPreferences
+import androidx.security.crypto.EncryptedSharedPreferences
+import androidx.security.crypto.MasterKey
+import app.companion.proto.B64
+import org.json.JSONObject
+
+/** Contents of the pairing QR: {"v":1,"name","bt","secret"} (+ optional dev-only "tcp":"host:port"). */
+data class Pairing(val name: String, val bt: String, val secret: ByteArray, val tcp: String? = null) {
+    companion object {
+        fun parse(text: String): Pairing? = runCatching {
+            val j = JSONObject(text)
+            require(j.getInt("v") == 1)
+            Pairing(j.optString("name", "PC"), j.optString("bt"), B64.dec(j.getString("secret")).also { require(it.size >= 16) },
+                j.optString("tcp").ifEmpty { null })
+        }.getOrNull()
+    }
+}
+
+/** Secret lives in Keystore-backed EncryptedSharedPreferences. */
+class PairingStore(ctx: Context) {
+    private val sp: SharedPreferences = EncryptedSharedPreferences.create(
+        ctx, "pairing", MasterKey.Builder(ctx).setKeyScheme(MasterKey.KeyScheme.AES256_GCM).build(),
+        EncryptedSharedPreferences.PrefKeyEncryptionScheme.AES256_SIV,
+        EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM)
+
+    fun load(): Pairing? {
+        val s = sp.getString("secret", null) ?: return null
+        return Pairing(sp.getString("name", "PC")!!, sp.getString("bt", "")!!, B64.dec(s), sp.getString("tcp", null))
+    }
+    fun save(p: Pairing) = sp.edit().putString("secret", B64.enc(p.secret)).putString("name", p.name)
+        .putString("bt", p.bt).putString("tcp", p.tcp).apply()
+    fun clear() = sp.edit().clear().apply()
+
+    var keepAwake: Boolean
+        get() = sp.getBoolean("keepAwake", true)
+        set(v) { sp.edit().putBoolean("keepAwake", v).apply() }
+}
