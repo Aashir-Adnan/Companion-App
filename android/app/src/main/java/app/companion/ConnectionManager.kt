@@ -68,12 +68,12 @@ class ConnectionManager(private val ctx: Context, private val store: PairingStor
             var wasConnected = false
             var failStage = Stage.Computer; var repair = false
             for (t in ts) {
-                _state.value = LinkState.Connecting(t.name)
+                if (_state.value !is LinkState.Failed) _state.value = LinkState.Connecting(t.name) // a silent retry must not flip the checklist to "in progress" and back (blink)
                 var s: Session? = null
                 var reached = Stage.Computer
                 try {
                     val c = t.open()
-                    reached = Stage.SecureLink; _state.value = LinkState.Connecting(t.name, reached)
+                    reached = Stage.SecureLink; if (_state.value !is LinkState.Failed) _state.value = LinkState.Connecting(t.name, reached)
                     if (!currentCoroutineContext().isActive) { c.close(); throw CancellationException() }
                     val ss = Session(c, modules)
                     s = ss; session = ss
