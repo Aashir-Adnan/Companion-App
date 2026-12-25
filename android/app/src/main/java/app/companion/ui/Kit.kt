@@ -22,6 +22,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
@@ -42,6 +43,7 @@ fun Ic(id: Int, modifier: Modifier = Modifier, tint: Color = Deck.text, size: Dp
 @Composable
 fun IconBtn(icon: Int, desc: String, onClick: () -> Unit, modifier: Modifier = Modifier, primary: Boolean = false,
             ghost: Boolean = false, size: Dp = 56.dp, tint: Color? = null) {
+    val size = maxOf(size, 48.dp) // touch target floor
     val bg = if (primary) Deck.accent else if (ghost) Color.Transparent else Deck.bezel
     val fg = tint ?: if (primary) Tokens.Colors.onAccent else if (ghost) Deck.dim else Deck.text
     Box(modifier.size(size).semantics { contentDescription = desc; role = Role.Button }.pressable(onTap = onClick).clip(CircleShape).background(bg),
@@ -137,23 +139,26 @@ fun Spinner(modifier: Modifier = Modifier, color: Color = Tokens.Colors.accentBr
 fun Toggle(on: Boolean, onChange: (Boolean) -> Unit, desc: String, modifier: Modifier = Modifier) {
     val reduced = rememberReducedMotion()
     val x by animateFloatAsState(if (on) 1f else 0f, Motion.spec(reduced, Tokens.Motion.DurMed), label = "tg")
-    Box(modifier.size(48.dp, 28.dp).semantics { contentDescription = desc; role = Role.Switch }.pressable(onTap = { onChange(!on) })
-        .clip(RoundedCornerShape(14.dp)).background(Deck.bezel)) {
-        Box(Modifier.fillMaxSize().graphicsLayer { alpha = x }.background(Deck.accent))
-        Box(Modifier.padding(4.dp).size(20.dp).graphicsLayer { translationX = x * 20.dp.toPx() }.background(if (on) Tokens.Colors.onAccent else Deck.text, CircleShape))
+    Box(modifier.size(48.dp).semantics { contentDescription = desc; role = Role.Switch }.pressable(onTap = { onChange(!on) }), Alignment.Center) { // 48dp touch box around the 48x28 track
+        Box(Modifier.size(48.dp, 28.dp).clip(RoundedCornerShape(14.dp)).background(Deck.bezel)) {
+            Box(Modifier.fillMaxSize().graphicsLayer { alpha = x }.background(Deck.accent))
+            Box(Modifier.padding(4.dp).size(20.dp).graphicsLayer { translationX = x * 20.dp.toPx() }.background(if (on) Tokens.Colors.onAccent else Deck.text, CircleShape))
+        }
     }
 }
 
 /** Hold [Tokens.Motion.DurHold] ms to confirm; fill scales up while held, cancels (and shrinks back) on release. */
 @Composable
-fun HoldButton(icon: Int, desc: String, onConfirm: () -> Unit, modifier: Modifier = Modifier) {
+fun HoldButton(icon: Int, desc: String, onConfirm: () -> Unit, modifier: Modifier = Modifier, onTap: () -> Unit = {}) {
     val fill = remember { Animatable(0f) }
     val scope = rememberCoroutineScope()
     val reduced = rememberReducedMotion()
     val cb = rememberUpdatedState(onConfirm)
-    Box(modifier.size(44.dp).semantics { contentDescription = "$desc (hold)"; role = Role.Button }.clip(CircleShape).background(Deck.bezel)
+    val cb2 = rememberUpdatedState(onTap)
+    // TalkBack activate (no hold possible) confirms via the semantics onClick below.
+    Box(modifier.size(48.dp).semantics { contentDescription = "$desc (hold)"; role = Role.Button; onClick(label = desc) { onConfirm(); true } }.clip(CircleShape).background(Deck.bezel)
         .pointerInput(Unit) {
-            detectTapGestures(onPress = {
+            detectTapGestures(onTap = { cb2.value() }, onPress = {
                 val job = scope.launch {
                     if (reduced) delay(Tokens.Motion.DurHold.toLong()) else fill.animateTo(1f, tween(Tokens.Motion.DurHold, easing = LinearEasing))
                     cb.value()
@@ -171,7 +176,7 @@ fun HoldButton(icon: Int, desc: String, onConfirm: () -> Unit, modifier: Modifie
 fun VolumeTrack(value: Float, onChange: (Float) -> Unit, modifier: Modifier = Modifier) {
     val cb = rememberUpdatedState(onChange)
     var w by remember { mutableFloatStateOf(1f) }
-    Box(modifier.height(44.dp).semantics { contentDescription = "Volume" }.pointerInput(Unit) {
+    Box(modifier.height(48.dp).semantics { contentDescription = "Volume" }.pointerInput(Unit) {
         detectTapGestures(onPress = { o -> cb.value((o.x / w).coerceIn(0f, 1f)) })
     }.pointerInput(Unit) {
         detectHorizontalDragGestures { c, _ -> cb.value((c.position.x / w).coerceIn(0f, 1f)) }

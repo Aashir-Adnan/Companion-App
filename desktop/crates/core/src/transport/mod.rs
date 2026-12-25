@@ -25,6 +25,8 @@ pub enum State {
 }
 /// Report a state change (callable repeatedly; unchanged reports are ignored).
 pub type Report = Arc<dyn Fn(State, &str) + Send + Sync>;
+/// Append a diagnostic line (shown in the UI's Bluetooth detail view and written to the log file).
+pub type Log = Arc<dyn Fn(&str) + Send + Sync>;
 
 /// Return as the `serve` error to say *why* a transport is unavailable. Any other error = `State::Error`.
 #[derive(Debug)]
@@ -41,5 +43,5 @@ pub trait Transport: Send + Sync {
     fn name(&self) -> &'static str;
     /// Listen forever, calling `report`. Returning Err means "unavailable" (no adapter, unsupported OS); the
     /// companion retries after a delay.
-    async fn serve(&self, accept: Accept, report: Report) -> anyhow::Result<()>;
+    async fn serve(&self, accept: Accept, report: Report, log: Log) -> anyhow::Result<()>;
 }

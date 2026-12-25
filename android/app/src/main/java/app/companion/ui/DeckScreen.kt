@@ -52,28 +52,36 @@ fun DeckContent(st: DeckState, a: DeckActions, connected: Boolean = true) {
     Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
         Row(Modifier.fillMaxWidth().height(52.dp).padding(start = Tokens.Space.lg, end = Tokens.Space.sm), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(32.dp)) {
-                Logo(56.dp, Modifier.align(Alignment.Center))
-                Box(Modifier.align(Alignment.BottomEnd).size(10.dp).border(2.dp, Deck.bg, CircleShape).padding(2.dp).background(if (connected) Tokens.Colors.success else Tokens.Colors.warn, CircleShape))
+                Ic(R.drawable.ic_mark_small, Modifier.align(Alignment.Center), Color.Unspecified, 26.dp)
+                // the mark's lit dot already says "live"; a warn dot only when the link is down
+                if (!connected) Box(Modifier.align(Alignment.BottomEnd).size(10.dp).border(2.dp, Deck.bg, CircleShape).padding(2.dp).background(Tokens.Colors.warn, CircleShape))
             }
             LazyRow(Modifier.weight(1f), contentPadding = PaddingValues(horizontal = Tokens.Space.sm), horizontalArrangement = Arrangement.spacedBy(Tokens.Space.sm)) {
                 items(st.boards, key = { it.id }) { b ->
                     val on = b.id == st.active?.id
-                    Box(Modifier.pressable(onTap = { a.board(b.id) }).clip(RoundedCornerShape(Tokens.Radius.md))
-                        .background(if (on) parseColor(b.color, Deck.accent) else Deck.panel).padding(horizontal = 14.dp, vertical = 8.dp)) {
-                        Text(b.name, color = if (on) Deck.bg else Deck.text, maxLines = 1, fontWeight = FontWeight.Medium)
+                    Box(Modifier.heightIn(min = 48.dp).pressable(onTap = { a.board(b.id) }), Alignment.Center) { // 48dp touch box, 40dp chip
+                        Text(b.name, Modifier.clip(RoundedCornerShape(Tokens.Radius.md))
+                            .background(if (on) parseColor(b.color, Deck.accent) else Deck.panel).padding(horizontal = 14.dp, vertical = 9.dp),
+                            color = if (on) Deck.bg else Deck.text, maxLines = 1, overflow = TextOverflow.Ellipsis, fontWeight = FontWeight.Medium)
                     }
                 }
             }
-            IconBtn(R.drawable.ic_settings, "Settings", a.settings, ghost = true, size = 44.dp)
+            IconBtn(R.drawable.ic_settings, "Settings", a.settings, ghost = true, size = 48.dp)
         }
         val b = st.active
         Box(Modifier.weight(1f).fillMaxWidth()) {
             when {
                 st.boards.isEmpty() -> SkeletonGrid()
                 b == null || b.sounds.isEmpty() -> EmptyBoard()
-                else -> LazyVerticalGrid(GridCells.Adaptive(96.dp), Modifier.fillMaxSize().riseInKey(b.id), contentPadding = PaddingValues(start = Tokens.Space.lg, end = Tokens.Space.lg, top = Tokens.Space.sm),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    items(b.sounds, key = { it.id }) { Pad(it, st, a, b.id) }
+                else -> BoxWithConstraints(Modifier.fillMaxSize()) {
+                    // Pads grow to fill the deck (capped); with many sounds fall back to 96dp pads that scroll.
+                    val pad = Tokens.Space.lg; val gap = 10.dp
+                    val fit = fitPads(b.sounds.size, (maxWidth - pad * 2).value, (maxHeight - Tokens.Space.sm * 2).value, gap.value)
+                    LazyVerticalGrid(fit?.let { GridCells.FixedSize(it.second.dp) } ?: GridCells.Adaptive(96.dp), Modifier.fillMaxSize().riseInKey(b.id),
+                        contentPadding = PaddingValues(start = pad, end = pad, top = Tokens.Space.sm, bottom = Tokens.Space.sm),
+                        horizontalArrangement = Arrangement.spacedBy(gap, Alignment.CenterHorizontally), verticalArrangement = Arrangement.spacedBy(gap, if (fit != null) Alignment.CenterVertically else Alignment.Top)) {
+                        items(b.sounds, key = { it.id }) { Pad(it, st, a, b.id) }
+                    }
                 }
             }
         }
@@ -142,7 +150,7 @@ private fun BottomBar(st: DeckState, a: DeckActions) {
     Row(Modifier.fillMaxWidth().padding(horizontal = Tokens.Space.lg).padding(top = Tokens.Space.md, bottom = Tokens.Space.sm).clip(RoundedCornerShape(Tokens.Radius.lg)).background(Deck.panel).padding(Tokens.Space.sm),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Tokens.Space.sm)) {
         IconBtn(R.drawable.ic_stop_all, "Stop all", a.stopAll, size = 48.dp, tint = if (st.voices.isNotEmpty()) Deck.danger else Deck.dim)
-        IconBtn(if (vol == 0f) R.drawable.ic_volume_muted else R.drawable.ic_volume, "Mute", { if (vol > 0f) { last = vol; a.volume(0f) } else a.volume(last) }, ghost = true, size = 44.dp, tint = Deck.text)
+        IconBtn(if (vol == 0f) R.drawable.ic_volume_muted else R.drawable.ic_volume, "Mute", { if (vol > 0f) { last = vol; a.volume(0f) } else a.volume(last) }, ghost = true, size = 48.dp, tint = Deck.text)
         VolumeTrack(vol, a.volume, Modifier.weight(1f).padding(end = Tokens.Space.md))
     }
 }

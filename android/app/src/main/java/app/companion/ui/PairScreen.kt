@@ -89,7 +89,7 @@ private fun ScanScreen(onFound: (Pairing) -> Unit, onBadCode: () -> Unit, onCanc
             if (found == null) { val p = Pairing.parse(t); if (p != null) found = p else { bad = true; onBadCode() } }
         }
         Viewfinder(ok = found != null, bad = bad)
-        IconBtn(R.drawable.ic_close, "Close", onCancel, Modifier.align(Alignment.TopStart).statusBarsPadding().padding(8.dp), ghost = true, size = 44.dp, tint = Color.White)
+        IconBtn(R.drawable.ic_close, "Close", onCancel, Modifier.align(Alignment.TopStart).statusBarsPadding().padding(8.dp), ghost = true, size = 48.dp, tint = Color.White)
         Row(Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 48.dp).background(Color(0xBB000000), androidx.compose.foundation.shape.CircleShape).padding(horizontal = 18.dp, vertical = 10.dp),
             horizontalArrangement = Arrangement.spacedBy(12.dp)) { Ic(R.drawable.ic_desktop); Ic(R.drawable.ic_pair) }
     }

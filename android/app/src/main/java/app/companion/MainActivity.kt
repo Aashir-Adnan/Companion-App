@@ -60,9 +60,10 @@ class MainActivity : ComponentActivity() {
         var justPaired by remember { mutableStateOf(false) }
         var flash by remember { mutableStateOf(false) }
         var permTick by remember { mutableIntStateOf(0) } // bump to re-check BT permission/adapter
-        val btPerm = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { permTick++ }
+        val btPerm = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { permTick++; link.restart() }
         val btEnable = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { permTick++; link.restart() }
-        LaunchedEffect(Unit) { if (Build.VERSION.SDK_INT >= 31 && store.load() != null) btPerm.launch(Manifest.permission.BLUETOOTH_CONNECT) }
+        // Re-keyed on paired-ness so the prompt appears right after the first QR pairing, before any connect attempt.
+        LaunchedEffect(state is LinkState.NotPaired) { if (state !is LinkState.NotPaired && Build.VERSION.SDK_INT >= 31 && checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT) != android.content.pm.PackageManager.PERMISSION_GRANTED) btPerm.launch(Manifest.permission.BLUETOOTH_CONNECT) }
         val view = LocalView.current
         SideEffect { view.keepScreenOn = keepAwake && state is LinkState.Connected }
         BackHandler(page != Page.Main) { page = Page.Main }
@@ -81,7 +82,7 @@ class MainActivity : ComponentActivity() {
                 delay(6 * 3600_000L)
             }
         }
-        val install = { u: UpdateInfo -> dismissed = true; dialog = false; scope.launch(Dispatchers.IO) { runCatching { Updater.downloadAndInstall(ctx, u) } }; Unit }
+        val install = { u: UpdateInfo -> scope.launch { withContext(Dispatchers.IO) { runCatching { Updater.downloadAndInstall(ctx, u) } }; dismissed = true; dialog = false }; Unit } // dialog shows its working sweep until the system installer takes over
         val appSettings = { ctx.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName"))) }
         val pc = store.load()?.name ?: "PC"
         val gear = { page = Page.Settings }
@@ -105,10 +106,9 @@ class MainActivity : ComponentActivity() {
                         when {
                             btMissing -> BtPermScreen({ btPerm.launch(Manifest.permission.BLUETOOTH_CONNECT) }, appSettings, gear)
                             btOff -> BtOffScreen({ btEnable.launch(Intent(BluetoothAdapter.ACTION_REQUEST_ENABLE)) }, gear)
-                            else -> UnreachableScreen(pc, false, { link.restart() }, gear)
+                            else -> UnreachableScreen(pc, false, { link.restart() }, gear, onRepair = if ((state as LinkState.Failed).reason.startsWith("Pairing rejected")) ({ page = Page.Pair }) else null, detail = (state as LinkState.Failed).detail)
                         }
                     }
-                    state is LinkState.Connected && flash -> ConnectedFlash()
                     state is LinkState.Connected -> {
                         val deck by link.soundDeck.state.collectAsState()
                         when (deck.status) {
@@ -124,6 +124,7 @@ class MainActivity : ComponentActivity() {
                         }
                     }
                 }
+                if (flash && state is LinkState.Connected) ConnectedFlash() // overlay: the deck below is live, no input blocked
             }
         }
     }

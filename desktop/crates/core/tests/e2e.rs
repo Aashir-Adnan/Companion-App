@@ -72,10 +72,31 @@ async fn wrong_secret_and_forgotten_phone_are_rejected() {
     let (app, port, secret, _d) = start().await;
     let mut s = TcpStream::connect(("127.0.0.1", port)).await.unwrap();
     assert!(client_handshake(&mut s, &[7u8; 32]).await.is_err());
+    // the failed attempt is visible in the diagnostics the UI shows
+    let tcp = loop {
+        let t = app.state().transports.into_iter().find(|t| t.name == "tcp-dev").unwrap();
+        if t.last_error.is_some() { break t }
+        tokio::time::sleep(Duration::from_millis(50)).await;
+    };
+    assert!(tcp.last_error.unwrap().contains("handshake failed"));
+    assert!(tcp.events.iter().any(|e| e.contains("connection from tcp")));
 
     app.forget("dev").unwrap();
     let mut s = TcpStream::connect(("127.0.0.1", port)).await.unwrap();
     assert!(client_handshake(&mut s, &secret).await.is_err());
+}
+
+#[tokio::test]
+async fn forgetting_a_phone_drops_its_live_connection() {
+    let (app, port, secret, _d) = start().await;
+    let mut s = TcpStream::connect(("127.0.0.1", port)).await.unwrap();
+    client_handshake(&mut s, &secret).await.unwrap();
+    assert!(app.state().phones.iter().any(|p| p.connected));
+    app.forget("dev").unwrap();
+    assert!(app.state().phones.is_empty());
+    // the open connection is closed by the companion (read ends in an error), not left running
+    let end = timeout(Duration::from_secs(3), async { loop { if read_frame(&mut s).await.is_err() { break } } }).await;
+    assert!(end.is_ok(), "connection stayed open after Forget");
 }
 
 #[tokio::test]
@@ -99,6 +120,7 @@ async fn bluetooth_and_usb_report_real_states() {
     }
     let bt = bt.expect("bluetooth never reported a state");
     eprintln!("bluetooth: {:?} {}", bt.state, bt.detail);
+    assert!(!bt.events.is_empty(), "backend logs at least one diagnostic line");
     assert!(!bt.detail.is_empty(), "every state carries an address or a message");
     let usb = app.state().transports.into_iter().find(|t| t.name == "usb").unwrap();
     assert_eq!(usb.state, companion_core::transport::State::Unsupported); // never claim USB works while it is a stub

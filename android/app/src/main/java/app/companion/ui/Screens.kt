@@ -44,7 +44,7 @@ fun Logo(size: androidx.compose.ui.unit.Dp, modifier: Modifier = Modifier) = Ic(
 fun StatusScreen(title: String, sub: String? = null, onSettings: (() -> Unit)? = null, hero: @Composable () -> Unit, actions: @Composable RowScope.() -> Unit) {
     Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
         Row(Modifier.fillMaxWidth().height(52.dp).padding(end = 8.dp), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
-            if (onSettings != null) IconBtn(R.drawable.ic_settings, "Settings", onSettings, ghost = true, size = 44.dp)
+            if (onSettings != null) IconBtn(R.drawable.ic_settings, "Settings", onSettings, ghost = true, size = 48.dp)
         }
         Column(Modifier.weight(1f).fillMaxWidth().padding(horizontal = Gap), Arrangement.Center, Alignment.CenterHorizontally) {
             hero()
@@ -73,10 +73,14 @@ fun StatusScreen(title: String, sub: String? = null, onSettings: (() -> Unit)? =
     hero = { Orb(R.drawable.ic_soundboard, ring = true, badge = R.drawable.ic_power) },
     actions = { IconBtn(R.drawable.ic_refresh, "Check again", onRetry) })
 
-@Composable fun UnreachableScreen(pc: String, usbTried: Boolean, onRetry: () -> Unit, onSettings: () -> Unit) = StatusScreen("Can't reach $pc", null, onSettings,
+@Composable fun UnreachableScreen(pc: String, usbTried: Boolean, onRetry: () -> Unit, onSettings: () -> Unit, onRepair: (() -> Unit)? = null, detail: String? = null) = StatusScreen(if (onRepair != null) "$pc forgot this phone" else "Can't reach $pc", null, onSettings,
     hero = { Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(Tokens.Space.lg)) {
-        Chain(R.drawable.ic_phone, R.drawable.ic_desktop, cut = true); Transports(if (usbTried) TxState.Bad else TxState.Idle, TxState.Bad) } },
-    actions = { IconBtn(R.drawable.ic_refresh, "Retry", onRetry, primary = true) })
+        var show by remember { mutableStateOf(false) }
+        val clip = androidx.compose.ui.platform.LocalClipboardManager.current
+        Box(Modifier.pointerInput(detail) { detectTapGestures { show = !show } }) { Chain(R.drawable.ic_phone, R.drawable.ic_desktop, cut = true) } // tap the icon: reveal the real reason
+        Transports(if (usbTried) TxState.Bad else TxState.Idle, TxState.Bad)
+        if (show && detail != null) Text(detail, Modifier.pointerInput(detail) { detectTapGestures { clip.setText(androidx.compose.ui.text.AnnotatedString(detail)) } }, color = Tokens.Colors.warn, fontSize = 13.sp, textAlign = TextAlign.Center) } },
+    actions = { IconBtn(R.drawable.ic_refresh, "Retry", onRetry, primary = onRepair == null); onRepair?.let { IconBtn(R.drawable.ic_pair, "Pair again", it, primary = true) } })
 
 @Composable fun BtOffScreen(onEnable: () -> Unit, onSettings: () -> Unit) = StatusScreen("Bluetooth is off", null, onSettings,
     hero = { Orb(R.drawable.ic_bluetooth_off, tint = Tokens.Colors.warn) }, actions = { IconBtn(R.drawable.ic_power, "Turn on Bluetooth", onEnable, primary = true) })
@@ -96,14 +100,14 @@ fun StatusScreen(title: String, sub: String? = null, onSettings: (() -> Unit)? =
         Transports(if (via.contains("USB", true)) TxState.Live else TxState.Idle, if (via.contains("Bluetooth", true)) TxState.Live else TxState.Idle) } },
     actions = {})
 
-/** The single hero effect: orb fills, check draws, ring bursts once. */
+/** The single hero effect: check draws, ring bursts once, then the orb fades. Drawn OVER the live deck and takes no input. */
 @Composable fun ConnectedFlash() {
     val reduced = rememberReducedMotion()
     val b = remember { Animatable(0f) }
-    LaunchedEffect(Unit) { if (!reduced) b.animateTo(1f, tween(700, easing = Tokens.Motion.easeOut)) }
+    LaunchedEffect(Unit) { if (!reduced) b.animateTo(1f, tween(900, easing = Tokens.Motion.easeOut)) }
     Box(Modifier.fillMaxSize(), Alignment.Center) {
         Box(Modifier.size(120.dp).graphicsLayer { scaleX = 0.6f + 1.4f * b.value; scaleY = scaleX; alpha = 0.7f * (1f - b.value) }.background(Tokens.Colors.success, CircleShape))
-        Box(Modifier.size(120.dp).clip(CircleShape).background(Tokens.Colors.success), Alignment.Center) { DrawnCheck(size = 56.dp) }
+        Box(Modifier.size(120.dp).graphicsLayer { alpha = if (reduced) 1f else ((1f - b.value) / .35f).coerceIn(0f, 1f) }.clip(CircleShape).background(Tokens.Colors.success), Alignment.Center) { DrawnCheck(size = 56.dp) }
     }
 }
 
@@ -123,7 +127,7 @@ private fun Modifier.pointerLong(f: () -> Unit) = pointerInput(Unit) { detectTap
     val pager = rememberPagerState { 3 }
     val scope = rememberCoroutineScope()
     Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
-        Row(Modifier.fillMaxWidth().height(52.dp).padding(end = 8.dp), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) { IconBtn(R.drawable.ic_close, "Skip", onDone, ghost = true, size = 44.dp) }
+        Row(Modifier.fillMaxWidth().height(52.dp).padding(end = 8.dp), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) { IconBtn(R.drawable.ic_close, "Skip", onDone, ghost = true, size = 48.dp) }
         HorizontalPager(pager, Modifier.weight(1f)) { p ->
             Column(Modifier.fillMaxSize(), Arrangement.Center, Alignment.CenterHorizontally) {
                 when (p) {
@@ -157,24 +161,22 @@ private fun Modifier.pointerLong(f: () -> Unit) = pointerInput(Unit) { detectTap
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         Box(Modifier.size(36.dp).clip(CircleShape).background(Deck.accent.copy(alpha = .25f)), Alignment.Center) { Ic(R.drawable.ic_download, tint = Tokens.Colors.accentBright) }
         Text(version, Modifier.weight(1f), color = Deck.text, fontWeight = FontWeight.SemiBold)
-        IconBtn(R.drawable.ic_download, "Update", onInstall, primary = true, size = 44.dp)
-        IconBtn(R.drawable.ic_close, "Later", onLater, ghost = true, size = 44.dp)
+        IconBtn(R.drawable.ic_download, "Update", onInstall, primary = true, size = 48.dp)
+        IconBtn(R.drawable.ic_close, "Later", onLater, ghost = true, size = 48.dp)
     }
 }
 
 /** Modal over the deck: scrim fades, card rises. Download shows a scaleX bar until the system installer takes over. */
 @Composable fun UpdateDialog(version: String, onInstall: () -> Unit, onLater: () -> Unit) {
     var busy by remember { mutableStateOf(false) }
-    val reduced = rememberReducedMotion()
-    val bar = remember { Animatable(0f) }
-    LaunchedEffect(busy) { if (busy) { if (!reduced) bar.animateTo(1f, tween(2400, easing = androidx.compose.animation.core.LinearEasing)); onInstall() } }
+    val bar = infinite(1200, easing = Tokens.Motion.easeInOut)
     Box(Modifier.fillMaxSize().background(Color(0xAA000000)).pointerInputConsume(), Alignment.Center) {
         Column(Modifier.width(290.dp).riseIn().clip(RoundedCornerShape(Tokens.Radius.lg)).background(Deck.panel).padding(Gap), Arrangement.spacedBy(Tokens.Space.lg), Alignment.CenterHorizontally) {
             Logo(80.dp); Title(version)
             if (!busy) Row(horizontalArrangement = Arrangement.spacedBy(Tokens.Space.lg)) {
-                IconBtn(R.drawable.ic_close, "Later", onLater); IconBtn(R.drawable.ic_download, "Update", { busy = true }, primary = true)
-            } else Box(Modifier.fillMaxWidth().height(6.dp).clip(CircleShape).background(Deck.bezel)) {
-                Box(Modifier.fillMaxSize().graphicsLayer { scaleX = bar.value; transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0f, 0f) }.background(Deck.accent))
+                IconBtn(R.drawable.ic_close, "Later", onLater); IconBtn(R.drawable.ic_download, "Update", { busy = true; onInstall() }, primary = true)
+            } else Box(Modifier.fillMaxWidth().height(6.dp).clip(CircleShape).background(Deck.bezel)) { // install starts at once; an honest "working" sweep, not fake progress
+                Box(Modifier.width(96.dp).fillMaxHeight().graphicsLayer { translationX = (bar.value * 1.4f - 0.4f) * 242.dp.toPx() }.background(Deck.accent))
             }
         }
     }
@@ -183,29 +185,33 @@ private fun Modifier.pointerInputConsume() = pointerInput(Unit) { detectTapGestu
 
 @Composable fun SettingsScreen(pc: String?, via: String?, keepAwake: Boolean, version: String, onKeep: (Boolean) -> Unit, onBack: () -> Unit, onForget: () -> Unit, onPair: () -> Unit) {
     var gone by remember { mutableStateOf(false) }
+    var hint by remember { mutableStateOf(false) }
+    LaunchedEffect(hint) { if (hint) { delay(2500); hint = false } }
     val reduced = rememberReducedMotion()
     val a = remember { Animatable(1f) }
     LaunchedEffect(gone) { if (gone) { if (!reduced) a.animateTo(0f, tween(Tokens.Motion.DurMed, easing = Tokens.Motion.easeOut)); onForget() } }
     Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().riseIn()) {
         Row(Modifier.fillMaxWidth().height(52.dp).padding(horizontal = 8.dp), Arrangement.SpaceBetween, Alignment.CenterVertically) {
-            IconBtn(R.drawable.ic_arrow_right, "Back", onBack, ghost = true, size = 44.dp, modifier = Modifier.graphicsLayer { scaleX = -1f })
-            IconBtn(R.drawable.ic_pair, "Pair a computer", onPair, ghost = true, size = 44.dp)
+            IconBtn(R.drawable.ic_arrow_right, "Back", onBack, ghost = true, size = 48.dp, modifier = Modifier.graphicsLayer { scaleX = -1f })
+            IconBtn(R.drawable.ic_pair, "Pair a computer", onPair, ghost = true, size = 48.dp)
         }
         Column(Modifier.padding(horizontal = Tokens.Space.lg), verticalArrangement = Arrangement.spacedBy(Tokens.Space.sm)) {
             Row(Modifier.fillMaxWidth().heightIn(min = 60.dp).clip(RoundedCornerShape(Tokens.Radius.md)).background(Deck.panel).padding(Tokens.Space.md), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Ic(R.drawable.ic_eye, tint = Deck.dim); Spacer(Modifier.weight(1f)); Toggle(keepAwake, onKeep, "Keep screen on")
             }
-            Row(Modifier.padding(start = 4.dp, top = Tokens.Space.lg, bottom = 4.dp)) { Ic(R.drawable.ic_desktop, tint = Deck.dim, size = 20.dp) }
+            Spacer(Modifier.height(Tokens.Space.sm))
             if (pc != null) Row(Modifier.fillMaxWidth().heightIn(min = 60.dp).graphicsLayer { alpha = a.value; translationX = -(1f - a.value) * 24.dp.toPx() }
                 .clip(RoundedCornerShape(Tokens.Radius.md)).background(Deck.panel).padding(Tokens.Space.md), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Ic(R.drawable.ic_desktop, tint = Deck.dim); Text(pc, Modifier.weight(1f), color = Deck.text, fontWeight = FontWeight.Medium)
                 Box(Modifier.size(32.dp).clip(RoundedCornerShape(Tokens.Radius.sm)).background(Deck.bezel), Alignment.Center) {
                     Ic(if (via?.contains("USB", true) == true) R.drawable.ic_usb else R.drawable.ic_bluetooth, tint = Tokens.Colors.accentBright, size = 20.dp) }
-                HoldButton(R.drawable.ic_trash, "Forget", { gone = true })
-            } else Box(Modifier.fillMaxWidth().height(120.dp).clip(RoundedCornerShape(Tokens.Radius.md)).background(Deck.panel).pressable(onTap = onPair), Alignment.Center) {
+                HoldButton(R.drawable.ic_trash, "Forget", { gone = true }, onTap = { hint = true })
+            }
+            if (hint) Text("Hold the bin to forget this computer", color = Deck.dim, modifier = Modifier.padding(start = 4.dp))
+            if (pc == null) Box(Modifier.fillMaxWidth().height(120.dp).clip(RoundedCornerShape(Tokens.Radius.md)).background(Deck.panel).pressable(onTap = onPair), Alignment.Center) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) { Ic(R.drawable.ic_desktop, tint = Deck.dim, size = 40.dp); Ic(R.drawable.ic_plus, tint = Deck.dim) } }
         }
         Spacer(Modifier.weight(1f))
-        Row(Modifier.fillMaxWidth().padding(Tokens.Space.lg), Arrangement.Center, Alignment.CenterVertically) { Ic(R.drawable.ic_refresh, tint = Deck.dim); Spacer(Modifier.width(8.dp)); Text(version, color = Deck.dim) }
+        Row(Modifier.fillMaxWidth().padding(Tokens.Space.lg), Arrangement.Center, Alignment.CenterVertically) { Text("v$version", color = Deck.dim) }
     }
 }
