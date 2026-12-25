@@ -85,8 +85,9 @@ class MainActivity : ComponentActivity() {
         var dialog by remember { mutableStateOf(false) }
         LaunchedEffect(Unit) {
             while (true) {
-                withContext(Dispatchers.IO) { Updater.check(BuildConfig.GITHUB_REPO, BuildConfig.VERSION_NAME) }?.let { update = it }
-                delay(6 * 3600_000L)
+                val u = withContext(Dispatchers.IO) { Updater.check(BuildConfig.GITHUB_REPO, BuildConfig.VERSION_NAME) }
+                if (u != null) update = u
+                delay(if (update == null) 5 * 60_000L else 6 * 3600_000L) // no result (offline/rate-limited/none newer): retry in 5 min
             }
         }
         val install = { u: UpdateInfo -> scope.launch { withContext(Dispatchers.IO) { runCatching { Updater.downloadAndInstall(ctx, u) } }; dismissed = true; dialog = false }; Unit } // dialog shows its working sweep until the system installer takes over
@@ -128,11 +129,12 @@ class MainActivity : ComponentActivity() {
                     rows.any { it.status != StageStatus.Ok } -> ChecklistScreen(pc, rows, onFix, gear)
                     else -> Box {
                         DeckScreen(link.soundDeck, gear, pc, via)
-                        update?.takeIf { !dismissed }?.let { u ->
-                            UpdateBanner(u.version, { dialog = true }, { dismissed = true }, Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(start = 12.dp, end = 12.dp, top = 56.dp))
-                            if (dialog) UpdateDialog(u.version, { install(u) }, { dialog = false })
-                        }
                     }
+                }
+                // On every screen, not only the deck: an update must be reachable while disconnected too.
+                update?.takeIf { !dismissed }?.let { u ->
+                    UpdateBanner(u.version, { dialog = true }, { dismissed = true }, Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(start = 12.dp, end = 12.dp, top = 8.dp))
+                    if (dialog) UpdateDialog(u.version, { install(u) }, { dialog = false })
                 }
                 if (flash && state is LinkState.Connected) ConnectedFlash() // overlay: the deck below is live, no input blocked
             }
