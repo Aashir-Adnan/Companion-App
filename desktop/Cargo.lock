@@ -519,7 +519,7 @@ dependencies = [
 
 [[package]]
 name = "companion-core"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "anyhow",
  "async-trait",
@@ -546,7 +546,7 @@ dependencies = [
 
 [[package]]
 name = "companion-desktop"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "companion-core",
  "serde",
@@ -2741,7 +2741,7 @@ dependencies = [
 
 [[package]]
 name = "pairing"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "anyhow",
  "protocol",
@@ -2995,7 +2995,7 @@ dependencies = [
 
 [[package]]
 name = "protocol"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "base64 0.22.1",
  "hmac",
@@ -3680,7 +3680,7 @@ dependencies = [
 
 [[package]]
 name = "sounddeck"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "dirs 6.0.0",
  "futures-util",
