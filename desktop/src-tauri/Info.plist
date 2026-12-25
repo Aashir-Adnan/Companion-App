@@ -3,6 +3,6 @@
 <plist version="1.0">
 <dict>
   <key>NSBluetoothAlwaysUsageDescription</key>
-  <string>Companion App uses Bluetooth so your phone can connect to this computer.</string>
+  <string>Kön uses Bluetooth so your phone can connect to this computer.</string>
 </dict>
 </plist>
