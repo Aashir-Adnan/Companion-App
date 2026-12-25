@@ -1,6 +1,8 @@
 package app.companion.ui
 
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
@@ -152,8 +154,11 @@ private fun Modifier.pointerInputConsume() = pointerInput(Unit) { detectTapGestu
         }
         Spacer(Modifier.weight(1f))
         Row(Modifier.fillMaxWidth().padding(Tokens.Space.lg), Arrangement.Center, Alignment.CenterVertically) {
+            Spacer(Modifier.width(28.dp)) // mirrors the check slot so the version stays centred
             Text("v$version", color = Deck.dim)
-            if (upToDate) Ic(R.drawable.ic_check, tint = Tokens.Colors.accentBright, size = 20.dp, modifier = Modifier.padding(start = 8.dp))
+            // Slot is always reserved so the version text never shifts; only opacity/scale animate.
+            val ck by animateFloatAsState(if (upToDate) 1f else 0f, if (reduced) snap() else tween(Tokens.Motion.DurMed, easing = Tokens.Motion.easeOut), label = "ck")
+            Box(Modifier.padding(start = 8.dp).size(20.dp).graphicsLayer { alpha = ck; scaleX = .6f + .4f * ck; scaleY = scaleX }) { Ic(R.drawable.ic_check, tint = Tokens.Colors.accentBright, size = 20.dp) }
             IconBtn(R.drawable.ic_refresh, "Check for updates", { if (!checking) onCheck() }, ghost = true, size = 48.dp)
         }
     }
