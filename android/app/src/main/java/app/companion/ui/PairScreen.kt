@@ -47,14 +47,14 @@ fun PairScreen(onPaired: (Pairing) -> Unit) {
     if (scanning) {
         QrScanner(onText = { t ->
             val p = Pairing.parse(t)
-            if (p != null) { scanning = false; onPaired(p) } else error = "That QR is not a Companion pairing code."
+            if (p != null) { scanning = false; onPaired(p) } else error = "That QR is not a Kön pairing code."
         }, onCancel = { scanning = false })
         return
     }
     Column(Modifier.fillMaxSize().padding(32.dp), Arrangement.Center, Alignment.CenterHorizontally) {
         BigButton("Pair") { error = null; scanning = true }
         Spacer(Modifier.height(24.dp))
-        Text("Open Companion on your PC and scan the code it shows.", color = Deck.dim)
+        Text("Open Kön on your PC and scan the code it shows.", color = Deck.dim)
         error?.let { Text(it, color = Deck.danger, modifier = Modifier.padding(top = 12.dp)) }
         TextButton({ dev = true }, Modifier.padding(top = 32.dp)) { Text("Developer connect", color = Deck.dim) }
     }

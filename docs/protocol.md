@@ -1,4 +1,4 @@
-# Phone <-> Desktop Companion wire protocol v1
+# Phone <-> Desktop Kön wire protocol v1
 
 Transports (byte streams): USB (Android Open Accessory bulk pipe) and Bluetooth Classic RFCOMM. Same protocol on both. A mock TCP listener (dev only) may carry it too.
 
@@ -12,12 +12,12 @@ Transports (byte streams): USB (Android Open Accessory bulk pipe) and Bluetooth 
 - Future modules use their own `module` name; the app must ignore unknown modules.
 
 ## Pairing (QR)
-Companion shows QR with JSON: `{"v":1,"name":"<pc name>","bt":"<BT MAC>","secret":"<32 random bytes base64url>"}`. Phone stores it (Keystore). The secret never crosses the wire.
+Kön shows QR with JSON: `{"v":1,"name":"<pc name>","bt":"<BT MAC>","secret":"<32 random bytes base64url>"}`. Phone stores it (Keystore). The secret never crosses the wire.
 
 ## Handshake (every connection)
-1. Companion -> `{"module":"core","type":"challenge","nonce":"<b64url 16B>"}`
+1. Kön -> `{"module":"core","type":"challenge","nonce":"<b64url 16B>"}`
 2. Phone -> `{"module":"core","type":"auth","nonce":"<phone nonce>","mac":"<b64url HMAC-SHA256(secret, companionNonce)>"}`
-3. Companion -> `{"module":"core","type":"ready","mac":"<HMAC-SHA256(secret, phoneNonce)>","modules":["sounddeck"],"sounddeck":{"status":"connected|disabled|not-running"}}`
+3. Kön -> `{"module":"core","type":"ready","mac":"<HMAC-SHA256(secret, phoneNonce)>","modules":["sounddeck"],"sounddeck":{"status":"connected|disabled|not-running"}}`
 Phone verifies the mac; mismatch => close. Wrong auth => companion closes (no detail). `sounddeck.status:"disabled"` means External control is off in SoundDeck: phone shows "turn on External control in SoundDeck settings".
 Auto-reconnect: phone retries known transports; USB preferred when attached, else Bluetooth.
 

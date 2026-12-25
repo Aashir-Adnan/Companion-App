@@ -1,4 +1,4 @@
-# Companion App
+# Kön
 
 A desk companion: a phone app + desktop app that turns your phone into a visual surface for desktop things. First (and for now only) module: **SoundDeck** (phone = pad deck for the desktop Sound Deck Studio soundboard). Future modules (Claude task status, Spotify visual, ...) plug in later; do not build them now.
 

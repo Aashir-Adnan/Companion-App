@@ -11,7 +11,7 @@ use std::{
 use tokio::{net::TcpStream, sync::{mpsc, watch}, time::{sleep, timeout}};
 use tokio_tungstenite::{tungstenite::{protocol::WebSocketConfig, Message}, MaybeTlsStream, WebSocketStream};
 
-pub const CLIENT_NAME: &str = "Companion App";
+pub const CLIENT_NAME: &str = "Kön";
 const SD_MAX_MSG: usize = 64 * 1024;
 type Ws = WebSocketStream<MaybeTlsStream<TcpStream>>;
 
@@ -40,7 +40,7 @@ impl SoundDeck {
     }
 
     /// While no phone is attached, learn the status without a hello (a hello would show up as a
-    /// flickering "Companion App" client in SoundDeck): file says enabled + port accepts TCP.
+    /// flickering "Kön" client in SoundDeck): file says enabled + port accepts TCP.
     async fn probe_loop(self: Arc<Self>) {
         loop {
             if self.sessions.load(Ordering::Relaxed) == 0 {

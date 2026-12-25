@@ -119,10 +119,10 @@ fn main() {
                 }
             });
 
-            let menu = Menu::with_items(app, &[&MenuItem::with_id(app, "open", "Open Companion", true, None::<&str>)?, &MenuItem::with_id(app, "quit", "Quit", true, None::<&str>)?])?;
+            let menu = Menu::with_items(app, &[&MenuItem::with_id(app, "open", "Open Kön", true, None::<&str>)?, &MenuItem::with_id(app, "quit", "Quit", true, None::<&str>)?])?;
             TrayIconBuilder::new()
                 .icon(tauri::image::Image::from_bytes(include_bytes!("../icons/tray.png"))?)
-                .tooltip("Companion App")
+                .tooltip("Kön")
                 .menu(&menu)
                 .show_menu_on_left_click(false)
                 .on_menu_event(|app, e| match e.id.as_ref() {
@@ -141,5 +141,5 @@ fn main() {
             Ok(())
         })
         .run(tauri::generate_context!())
-        .expect("error while running Companion App");
+        .expect("error while running Kön");
 }

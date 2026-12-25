@@ -23,6 +23,6 @@ jobs:
         run: |
           VERSION="${GITHUB_REF_NAME#v}"
           ./gradlew assembleRelease -PversionName="$VERSION" -PversionCode="$GITHUB_RUN_NUMBER"
-          cp app/build/outputs/apk/release/app-release.apk "../Companion-$VERSION.apk"
+          cp app/build/outputs/apk/release/app-release.apk "../Kon-$VERSION.apk"
       - uses: softprops/action-gh-release@v2
-        with: { files: 'Companion-*.apk' }
+        with: { files: 'Kon-*.apk' }

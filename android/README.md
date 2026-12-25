@@ -1,4 +1,4 @@
-# Companion (Android)
+# Kön (Android)
 
 Kotlin + Jetpack Compose, minSdk 26. First module: SoundDeck. Wire protocol: `../docs/protocol.md`.
 

@@ -19,7 +19,7 @@ impl Transport for BluetoothTransport {
         let mut h: ProfileHandle = session
             .register_profile(Profile {
                 uuid: protocol::SERVICE_UUID.parse::<uuid::Uuid>()?.into(),
-                name: Some("Companion App".into()),
+                name: Some("Kön".into()),
                 role: Some(Role::Server),
                 require_authentication: Some(false), // our HMAC handshake authenticates; avoids a second PIN prompt
                 require_authorization: Some(false),

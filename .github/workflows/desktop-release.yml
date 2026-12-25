@@ -40,7 +40,7 @@ jobs:
         with:
           projectPath: desktop
           tagName: ${{ github.ref_name }}
-          releaseName: "Companion App ${{ github.ref_name }}"
+          releaseName: "Kon ${{ github.ref_name }}"
           releaseDraft: false
           # Uploads latest.json (the updater manifest) to the release.
           uploadUpdaterJson: true

@@ -1,4 +1,4 @@
-# Companion desktop
+# Kön desktop
 
 Tauri v2 app (tray + small window) with a Rust core. It bridges the phone (Bluetooth RFCOMM, USB, or dev TCP) to Sound Deck Studio's External control API on `127.0.0.1`. Wire protocol: `docs/protocol.md`.
 

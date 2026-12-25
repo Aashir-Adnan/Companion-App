@@ -2,7 +2,7 @@
 name = "companion-desktop"
 version.workspace = true
 edition.workspace = true
-description = "Companion App desktop bridge"
+description = "Kön desktop bridge"
 
 [build-dependencies]
 tauri-build = { version = "2", features = [] }
