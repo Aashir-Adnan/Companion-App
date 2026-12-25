@@ -10,6 +10,7 @@ import app.companion.proto.AuthFailed
 import app.companion.proto.Module
 import app.companion.proto.Ready
 import app.companion.proto.Session
+import app.companion.media.MediaModule
 import app.companion.sounddeck.SoundDeckModule
 import app.companion.transport.BluetoothTransport
 import app.companion.transport.TcpTransport
@@ -29,7 +30,8 @@ sealed interface LinkState {
 /** Keeps one authenticated session alive: USB when attached, else Bluetooth (dev: TCP first if the pairing has one). */
 class ConnectionManager(private val ctx: Context, private val store: PairingStore) {
     val soundDeck = SoundDeckModule()
-    private val modules: Map<String, Module> = listOf<Module>(soundDeck).associateBy { it.name } // module registry
+    val media = MediaModule()
+    private val modules: Map<String, Module> = listOf<Module>(soundDeck, media).associateBy { it.name } // module registry
     private val _state = MutableStateFlow<LinkState>(if (store.load() == null) LinkState.NotPaired else LinkState.Connecting("..."))
     val state: StateFlow<LinkState> = _state
     private val usb = UsbAccessoryTransport(ctx)
