@@ -1,0 +1,440 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Kön scenery preview</title>
+<meta name="claude:search" content="Interactive medium-fidelity preview of a phone app redesign: three swipeable scenery pages (a DJ club with a pad deck, a living room with a TV showing music controls and a colour-matched glow, and a garage workshop holding the settings), each in portrait and landscape, with a white icon navigation bar. Swipe or tap the nav, press pads, change tracks, drag the volume tower, toggle orientation.">
+<style>
+/* Tokens mirror design/tokens.json. Layout: stage with a phone frame, notes on the side. */
+:root{
+  --bg:#0E0F12;--surface:#1A1C21;--raised:#2A2D34;--text:#E8E9EC;--dim:#8A8F99;
+  --accent:#1DB7A6;--accent2:#3FE0CD;--onAccent:#04201C;--error:#E0524D;
+  --dur-fast:120ms;--dur-med:240ms;--ease:cubic-bezier(.2,0,0,1);--ease-io:cubic-bezier(.4,0,.2,1);
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--text);font:14px/1.45 Roboto,system-ui,sans-serif;color-scheme:dark}
+body{padding:20px 16px 48px;display:flex;flex-direction:column;align-items:center;gap:16px}
+h1{font-size:18px;margin:0;font-weight:600}
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:center}
+.bar button,.bar label{background:var(--surface);color:var(--text);border:1px solid var(--raised);border-radius:999px;padding:7px 14px;font:inherit;cursor:pointer;display:inline-flex;gap:6px;align-items:center}
+.bar button[aria-pressed=true]{background:var(--accent);color:var(--onAccent);border-color:var(--accent)}
+.bar button:focus-visible,.bar label:focus-within{outline:2px solid var(--accent2);outline-offset:2px}
+.wrap{display:flex;flex-wrap:wrap;gap:28px;justify-content:center;align-items:flex-start;width:100%;max-width:1100px}
+#holder{flex:0 0 auto}
+#phone{position:relative;border-radius:34px;background:#000;padding:0;box-shadow:0 0 0 7px #17181c,0 0 0 8px #2a2d34,0 24px 60px #0008;overflow:hidden;transform-origin:0 0}
+.pager{position:absolute;left:0;top:0;right:0;display:flex;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;overscroll-behavior-x:contain}
+.pager::-webkit-scrollbar{display:none}
+.page{position:relative;flex:0 0 100%;scroll-snap-align:start;scroll-snap-stop:always;overflow:hidden}
+.page svg{display:block;position:absolute;inset:0;font-family:Roboto,system-ui,sans-serif;user-select:none;-webkit-user-select:none}
+[data-act],[data-hold]{cursor:pointer}
+/* nav */
+.nav{position:absolute;left:0;right:0;bottom:0;background:#fff;display:flex;align-items:stretch;box-shadow:0 -1px 0 #0002}
+.nav button{flex:1;border:0;background:none;display:grid;place-items:center;color:#9aa0a8;cursor:pointer;position:relative;transition:color var(--dur-med) var(--ease)}
+.nav button[aria-current=true]{color:#0E0F12}
+.nav button:focus-visible{outline:2px solid var(--accent);outline-offset:-4px}
+.nav svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.nav .ind{position:absolute;bottom:5px;left:0;height:4px;width:4px;border-radius:2px;background:var(--accent);pointer-events:none}
+/* update banner: overlays every page */
+.banner{position:absolute;left:12px;right:12px;top:12px;z-index:5;display:flex;align-items:center;gap:10px;padding:8px 8px 8px 12px;border-radius:12px;background:#1A1C21ee;border:1px solid var(--raised);backdrop-filter:blur(6px);opacity:0;transform:translateY(-12px);pointer-events:none;transition:opacity var(--dur-med) var(--ease),transform var(--dur-med) var(--ease)}
+.banner.on{opacity:1;transform:none;pointer-events:auto}
+.banner b{flex:1;font-weight:600;font-size:13px}
+.banner .c{width:30px;height:30px;border-radius:50%;background:#1DB7A640;display:grid;place-items:center;color:var(--accent2)}
+.banner button{width:34px;height:34px;border-radius:50%;border:0;display:grid;place-items:center;cursor:pointer;background:var(--accent);color:var(--onAccent)}
+.banner button.g{background:none;color:var(--dim)}
+.banner svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.notes{flex:1 1 320px;max-width:440px;color:var(--dim)}
+.notes h2{font-size:14px;color:var(--text);margin:18px 0 6px;font-weight:600}
+.notes h2:first-child{margin-top:0}
+.notes ul{margin:0;padding-left:18px}.notes li{margin:3px 0}
+.notes b{color:var(--text);font-weight:500}
+/* scenery motion. transform/opacity only, except the club hue (a colour shift the owner asked for) */
+@keyframes bob{0%,100%{transform:translateY(0)}50%{transform:translateY(-4px)}}
+@keyframes sway{0%,100%{transform:rotate(-4deg)}50%{transform:rotate(4deg)}}
+@keyframes hue{from{filter:hue-rotate(0deg)}to{filter:hue-rotate(360deg)}}
+@keyframes spin{to{transform:rotate(360deg)}}
+@keyframes eq{0%,100%{transform:scaleY(.3)}50%{transform:scaleY(1)}}
+@keyframes breathe{0%,100%{opacity:1}50%{opacity:.72}}
+@keyframes twinkle{0%,100%{opacity:.9}50%{opacity:.15}}
+@keyframes prog{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+@keyframes burst{from{transform:scale(1);opacity:.8}to{transform:scale(2.4);opacity:0}}
+@keyframes flick{0%,100%{opacity:1}47%{opacity:.9}50%{opacity:.78}53%{opacity:.95}}
+.bob{animation:bob 1.2s var(--ease-io) infinite}
+.sway{animation:sway 7s var(--ease-io) infinite}
+.hue{animation:hue 30s linear infinite}
+.spin{animation:spin 7s linear infinite}
+.spin.slow{animation-duration:40s}
+.eq{transform-box:fill-box;transform-origin:50% 100%;animation:eq 1.1s var(--ease-io) infinite}
+.breathe{animation:breathe 6s var(--ease-io) infinite}
+.tw{animation:twinkle 4s var(--ease-io) infinite}
+.flick{animation:flick 5s linear infinite}
+.prog{transform-box:fill-box;transform-origin:0 50%;animation:prog 60s linear infinite}
+.lay{transform:translateX(calc(var(--o,0)*var(--d,0px)))}
+.idle *,.rm *{animation-play-state:paused!important}
+.rm .pager{scroll-behavior:auto}
+.burst{transform-box:fill-box;transform-origin:50% 50%;animation:burst 480ms var(--ease) forwards;pointer-events:none}
+.pad{transition:transform var(--dur-fast) var(--ease)}
+.pad .pf{transition:opacity var(--dur-med) var(--ease)}
+.pad.hit{transform:scale(.93)}
+.pad.hit .pf{opacity:1;transition-duration:0s}
+.pause .prog{animation-play-state:paused}
+.amb{transition:opacity var(--dur-med) var(--ease)}
+.pause .amb{opacity:.45}
+.ic-play{opacity:0;transition:opacity var(--dur-fast)}.pause .ic-play{opacity:1}
+.ic-pause{transition:opacity var(--dur-fast)}.pause .ic-pause{opacity:0}
+.lampon{opacity:0;transition:opacity var(--dur-med) var(--ease)}.keep .lampon{opacity:1}
+.knob{transition:transform var(--dur-med) var(--ease)}.keep .knob{transform:translateX(20px)}
+.track{transition:fill var(--dur-med) var(--ease)}.keep .track{fill:var(--accent)}
+.pc-off{opacity:0;transition:opacity var(--dur-med)}.unpaired .pc-off{opacity:1}
+.pc-on{transition:opacity var(--dur-med)}.unpaired .pc-on{opacity:0}
+.forgetcap{transition:opacity var(--dur-med)}.unpaired .forgetcap{opacity:.25}
+.chk{opacity:0;transition:opacity var(--dur-med),transform var(--dur-med) var(--ease);transform:scale(.6);transform-box:fill-box;transform-origin:center}
+.uptodate .chk{opacity:1;transform:none}.uptodate .rf{opacity:0}
+.rf{transition:opacity var(--dur-med)}
+.checking .rfspin{animation:spin 1s linear infinite}
+.rfspin{transform-box:fill-box;transform-origin:center}
+.holdring{stroke-dasharray:var(--c);stroke-dashoffset:var(--c);transition:stroke-dashoffset 0ms}
+.holding .holdring{stroke-dashoffset:0;transition:stroke-dashoffset 600ms linear}
+@media (prefers-reduced-motion:reduce){.pager{scroll-behavior:auto}}
+</style>
+</head>
+<body>
+<h1>Kön · scenery redesign · phase 1 preview</h1>
+<div class="bar" role="toolbar" aria-label="Preview controls">
+  <button id="bP" aria-pressed="true">Portrait</button>
+  <button id="bL" aria-pressed="false">Landscape</button>
+  <label><input type="checkbox" id="cRM"> Reduced motion</label>
+  <label><input type="checkbox" id="cUp"> Update banner</label>
+</div>
+<div class="wrap">
+  <div id="holder"><div id="phone"></div></div>
+  <aside class="notes">
+    <h2>Try it</h2>
+    <ul>
+      <li>Swipe the phone sideways, or tap the white nav. Settings is the last page.</li>
+      <li><b>Club:</b> tap pads (they flash and ring). Lights shift hue slowly, the crowd bobs, platters spin. No volume or stop controls.</li>
+      <li><b>Living room:</b> prev / play / next on the TV. The glow behind the TV follows the cover colour. Drag the tower speaker for volume.</li>
+      <li><b>Garage:</b> work-lamp switch = Keep screen on, clipboard = Guide, number plate + arrow = version / check for updates, red button = Forget (hold 0.6 s), plug box = pair.</li>
+      <li>Rotate with the toolbar: each scene is re-laid out, not stretched.</li>
+    </ul>
+    <h2>How it maps to Android</h2>
+    <ul>
+      <li>HorizontalPager (androidx.compose.foundation, Apache-2.0) with a custom white bar. Material3 NavigationBar is the reference, not used as is.</li>
+      <li>Every layer is a Compose Canvas draw. Crowd bob and platter spin are draw-phase transforms. Hue shift is a draw-phase colour on the beams only. Animation stops off-screen and with reduced motion.</li>
+      <li>TV glow colour: androidx.palette (Apache-2.0) dominant swatch of the cover, animated with the shared tokens.</li>
+      <li>Parallax: far layers drift a few dp as you swipe.</li>
+    </ul>
+    <h2>Open for your call</h2>
+    <ul>
+      <li>Portrait TV is 4:3-ish so it can be large next to the volume tower. Landscape TV is 16:9.</li>
+      <li>New nav icon (music note) and a Guide icon will be added to the icon set. Guide keeps the play icon for now.</li>
+    </ul>
+  </aside>
+</div>
+<script>
+const K={coral:'#F2735B',amber:'#F0B23E',lime:'#9BD84E',sky:'#4FA8F0',violet:'#9B7BF0',pink:'#E86AA8',acc:'#1DB7A6',acc2:'#3FE0CD',dim:'#8A8F99',raised:'#2A2D34',surface:'#1A1C21',bg:'#0E0F12',text:'#E8E9EC',err:'#E0524D'};
+const PADC=[K.coral,K.amber,K.lime,K.sky,K.violet,K.pink];
+const IC={
+ soundboard:'<path d="M6 3.5V11M6 17v3.5M12 3.5v2M12 11v9.5M18 3.5v9M18 18v2.5"/><rect x="3.5" y="11" width="5" height="6" rx="1.5"/><rect x="9.5" y="6" width="5" height="5" rx="1.5"/><rect x="15.5" y="12.5" width="5" height="5.5" rx="1.5"/>',
+ music:'<path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/>',
+ settings:'<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/>',
+ eye:'<path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="3"/>',
+ bt:'<path d="M7 7.5l10 9-5 4.5V3l5 4.5-10 9"/>',
+ pair:'<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><path d="M14 14h3M14 18v3M18 18h3M21 14v1M21 21h.01"/>',
+ trash:'<path d="M4 7h16M9 7V4.5h6V7M6.5 7l1 13h9l1-13M10 11v5M14 11v5"/>',
+ refresh:'<path d="M20 12a8 8 0 1 1-2.5-5.8M20 4v5h-5"/>',
+ play:'<path d="M7 4.5v15l12-7.5z"/>',
+ pause:'<path d="M8 5v14M16 5v14"/>',
+ prev:'<path d="M7 5v14M19 5.5v13L9 12z"/>',
+ next:'<path d="M17 5v14M5 5.5v13L15 12z"/>',
+ check:'<path d="M5 12.5l4.5 4.5L19 7.5"/>',
+ volume:'<path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a8 8 0 0 1 0 11"/>',
+ plus:'<path d="M12 5v14M5 12h14"/>',
+ download:'<path d="M12 4v11M7.5 10.5L12 15l4.5-4.5M5 20h14"/>',
+ close:'<path d="M6 6l12 12M18 6L6 18"/>',
+ desktop:'<rect x="2.5" y="4" width="19" height="12.5" rx="2"/><path d="M8 20.5h8M12 16.5v4"/>',
+ chevL:'<path d="M15 5l-7 7 7 7"/>',chevR:'<path d="M9 5l7 7-7 7"/>'
+};
+const ico=(n,x,y,s,c,ex='')=>`<g transform="translate(${x} ${y}) scale(${s/24})" fill="none" stroke="${c}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" ${ex}>${IC[n]}</g>`;
+const svgIc=(n)=>`<svg viewBox="0 0 24 24">${IC[n]}</svg>`;
+const rng=s=>()=>(s=(s*16807)%2147483647)/2147483647;
+const TRACKS=[
+ {t:'Neon Tides',a:'Aria Vale',g:'#E86AA8',b:'#4FA8F0'},
+ {t:'Paper Lanterns',a:'The Low Hours',g:'#F0B23E',b:'#F2735B'},
+ {t:'Static Bloom',a:'Mono Fern',g:'#3FE0CD',b:'#9BD84E'}];
+const S={orient:'p',page:0,track:0,play:true,vol:.6,keep:true,paired:true,rm:false};
+const NAVH=()=>S.orient==='p'?56:48;
+
+/* ---------- CLUB ---------- */
+function club(W,h,L){
+  const r=rng(11);
+  const cols=L?6:4,rows=L?2:3,tile=L?54:70,gap=8;
+  const gw=cols*tile+(cols-1)*gap,gh=rows*tile+(rows-1)*gap;
+  const pw=gw+32,ph=gh+(L?58:64),px=(W-pw)/2,py=h-ph;
+  let o=`<svg viewBox="0 0 ${W} ${h}" width="${W}" height="${h}"><defs>
+   <linearGradient id="c-bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#07080b"/><stop offset="1" stop-color="#15101f"/></linearGradient>
+   <linearGradient id="c-beam" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".75"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>
+   <linearGradient id="c-haze" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#9B7BF0" stop-opacity="0"/><stop offset="1" stop-color="#9B7BF0" stop-opacity=".35"/></linearGradient>
+   <radialGradient id="c-ball" cx=".35" cy=".3" r=".8"><stop offset="0" stop-color="#f4f6fa"/><stop offset="1" stop-color="#555b66"/></radialGradient>
+   <linearGradient id="c-panel" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#24272e"/><stop offset="1" stop-color="#16181d"/></linearGradient>
+   <pattern id="c-facet" width="6" height="6" patternUnits="userSpaceOnUse"><path d="M0 0H6M0 0V6" stroke="#0E0F12" stroke-opacity=".45" stroke-width=".8"/></pattern>
+  </defs><rect width="${W}" height="${h}" fill="url(#c-bg)"/>`;
+  // LED wall (far, slow parallax)
+  const wallBase=L?88:py-100,wallH=L?52:150,bw=10,bs=16;
+  o+=`<g class="lay" style="--d:10px">`;
+  for(let x=8,i=0;x<W;x+=bs,i++){const bh=wallH*(.45+r()*.55);
+    o+=`<rect class="eq" x="${x}" y="${wallBase-bh}" width="${bw}" height="${bh}" rx="2" fill="${PADC[i%6]}" opacity=".28" style="animation-delay:-${(r()*1.4).toFixed(2)}s;animation-duration:${(.8+r()*.7).toFixed(2)}s"/>`;}
+  o+=`</g>`;
+  // beams (hue shifts slowly, sway)
+  const lamps=L?[90,260,460,630]:[45,135,225,315];
+  o+=`<g class="lay" style="--d:18px"><g class="hue" style="mix-blend-mode:screen">`;
+  lamps.forEach((lx,i)=>{const dir=i%2?1:-1,tx=lx+dir*(L?50:40),fy=py+34,sp=L?58:62;
+    o+=`<g class="sway" style="transform-origin:${lx}px 14px;animation-delay:-${i*1.7}s;animation-duration:${6+i}s"><polygon points="${lx-5},14 ${lx+5},14 ${tx+sp},${fy} ${tx-sp},${fy}" fill="url(#c-beam)" style="fill:${PADC[(i*2+1)%6]}" opacity=".26"/></g>`;});
+  o+=`<rect x="0" y="${py-90}" width="${W}" height="100" fill="url(#c-haze)"/></g></g>`;
+  // truss + lamp cans + disco ball
+  o+=`<rect x="0" y="0" width="${W}" height="14" fill="#15161b"/><path d="M0 14H${W}" stroke="#2A2D34" stroke-width="2"/>`;
+  lamps.forEach(lx=>o+=`<rect x="${lx-8}" y="8" width="16" height="12" rx="3" fill="#0E0F12" stroke="#2A2D34"/>`);
+  const bx=W/2,by=L?44:70,br=L?15:22;
+  o+=`<g class="lay" style="--d:6px"><path d="M${bx} 14V${by-br}" stroke="#2A2D34" stroke-width="2"/><circle cx="${bx}" cy="${by}" r="${br}" fill="url(#c-ball)"/><circle cx="${bx}" cy="${by}" r="${br}" fill="url(#c-facet)"/>`;
+  [[-1,-1],[1,-.6],[-.7,1],[1.2,.9]].forEach(([dx,dy],i)=>o+=`<path class="tw" d="M${bx+dx*br*1.5} ${by+dy*br*1.4-4}v8M${bx+dx*br*1.5-4} ${by+dy*br*1.4}h8" stroke="#fff" stroke-width="1.5" style="animation-delay:-${i*.9}s"/>`);
+  o+=`</g>`;
+  // crowd: 3 rows, bobbing
+  const person=(x,b,s,f)=>{const arm=r()>.72,d=(r()*1.2).toFixed(2),du=(.9+r()*.5).toFixed(2);
+    return `<g class="bob" style="animation-duration:${du}s;animation-delay:-${d}s"><circle cx="${x}" cy="${b-34*s}" r="${9*s}" fill="${f}"/><path d="M${x-17*s} ${b+30}V${b-16*s}Q${x-17*s} ${b-26*s} ${x} ${b-26*s}Q${x+17*s} ${b-26*s} ${x+17*s} ${b-16*s}V${b+30}Z" fill="${f}"/>${arm?`<path d="M${x+12*s} ${b-20*s}L${x+20*s} ${b-50*s}" stroke="${f}" stroke-width="${6*s}" stroke-linecap="round"/>`:''}</g>`;};
+  const R=L?[{b:py-34,s:.5,st:34,f:'#12111a',d:8},{b:py-12,s:.68,st:48,f:'#0b0a12',d:14},{b:py+8,s:.9,st:62,f:'#050508',d:26}]:
+           [{b:py-72,s:.6,st:40,f:'#12111a',d:8},{b:py-36,s:.82,st:52,f:'#0b0a12',d:16},{b:py+2,s:1.05,st:66,f:'#050508',d:30}];
+  R.forEach((row,ri)=>{o+=`<g class="lay" style="--d:${(ri+1)*7}px">`;for(let x=row.d-row.st;x<W+row.st;x+=row.st)o+=person(x+(r()*10-5),row.b,row.s,row.f);o+=`</g>`;});
+  // desk
+  o+=`<rect x="0" y="${py+(L?18:10)}" width="${W}" height="${h}" fill="#101116"/><path d="M0 ${py+(L?18:10)}H${W}" stroke="#2A2D34" stroke-width="2"/>`;
+  const plat=L?[[px-62,py+78,44],[px+pw+62,py+78,44]]:[[72,py+4,52],[288,py+4,52]];
+  plat.forEach(([cx,cy,rr],i)=>{o+=`<circle cx="${cx}" cy="${cy}" r="${rr+4}" fill="#1A1C21" stroke="#2A2D34" stroke-width="2"/><g class="spin" style="transform-origin:${cx}px ${cy}px;animation-duration:${i?8:6.5}s"><circle cx="${cx}" cy="${cy}" r="${rr}" fill="#07080a"/><circle cx="${cx}" cy="${cy}" r="${rr*.78}" fill="none" stroke="#1A1C21" stroke-width="1.5"/><circle cx="${cx}" cy="${cy}" r="${rr*.58}" fill="none" stroke="#1A1C21" stroke-width="1.5"/><circle cx="${cx}" cy="${cy}" r="${rr*.3}" fill="${PADC[i?3:5]}"/><path d="M${cx} ${cy-rr*.3}V${cy-rr+4}" stroke="#E8E9EC" stroke-opacity=".5" stroke-width="2" stroke-linecap="round"/></g>`;});
+  o+=`<rect x="${px}" y="${py}" width="${pw}" height="${ph+30}" rx="16" fill="url(#c-panel)" stroke="#2A2D34" stroke-width="2"/>`;
+  [[px+10,py+10],[px+pw-10,py+10]].forEach(([sx,sy])=>o+=`<circle cx="${sx}" cy="${sy}" r="2.5" fill="#0E0F12"/>`);
+  // board chip (prev / dots / next)
+  const cy0=py+26;
+  o+=`<g data-act="board">${ico('chevL',W/2-52,cy0-9,18,K.dim)}${ico('chevR',W/2+34,cy0-9,18,K.dim)}<circle cx="${W/2-12}" cy="${cy0}" r="3" fill="#2A2D34"/><circle cx="${W/2}" cy="${cy0}" r="4" fill="${K.acc2}"/><circle cx="${W/2+12}" cy="${cy0}" r="3" fill="#2A2D34"/><rect x="${W/2-60}" y="${cy0-14}" width="120" height="28" fill="transparent"/></g>`;
+  // pads
+  const gx=px+16,gy=py+(L?44:48);
+  o+=`<g id="fx"></g>`;
+  for(let i=0;i<cols*rows;i++){const c=i%cols,rw=(i/cols)|0,x=gx+c*(tile+gap),y=gy+rw*(tile+gap),col=PADC[(i+rw*2)%6],cx=x+tile/2,cy=y+tile/2;
+    o+=`<g class="pad" data-act="pad" data-c="${col}" data-cx="${cx}" data-cy="${cy}" style="transform-origin:${cx}px ${cy}px"><rect x="${x}" y="${y}" width="${tile}" height="${tile}" rx="10" fill="#0E0F12"/><rect class="pf" x="${x}" y="${y}" width="${tile}" height="${tile}" rx="10" fill="${col}" opacity=".55"/><rect x="${x+3}" y="${y+3}" width="${tile-6}" height="${tile*.4}" rx="8" fill="#fff" opacity=".08"/>${[2,7].includes(i)?`<rect class="tw" x="${x+2}" y="${y+2}" width="${tile-4}" height="${tile-4}" rx="9" fill="none" stroke="#fff" stroke-width="2" opacity=".8"/>`:''}</g>`;}
+  // connection dot belongs to this page
+  o+=`<circle cx="${W-20}" cy="${L?30:34}" r="5" fill="${K.acc2}"/><circle cx="${W-20}" cy="${L?30:34}" r="9" fill="none" stroke="${K.acc2}" stroke-opacity=".35"/>`;
+  return o+`</svg>`;
+}
+
+/* ---------- LIVING ROOM ---------- */
+function living(W,h,L){
+  const T=L?{w:300,h:169,x:(W-300)/2,y:18}:{w:272,h:170,x:16,y:128};
+  const conY=T.y+T.h+(L?20:30),conH=L?30:40,floorY=conY+conH;
+  const tw=L?{x:T.x+T.w+36,y:50,h:floorY-50}:{x:306,y:150,h:floorY-150},twW=38;
+  const sx=T.x+8,sy=T.y+8,sw=T.w-16,sh=T.h-16,cover=Math.round(sh*.47),cx=T.x+T.w/2;
+  let o=`<svg viewBox="0 0 ${W} ${h}" width="${W}" height="${h}"><defs>
+   <linearGradient id="l-wall" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#181b23"/><stop offset="1" stop-color="#11131a"/></linearGradient>
+   <linearGradient id="l-floor" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#17181d"/><stop offset="1" stop-color="#0c0d10"/></linearGradient>
+   <linearGradient id="l-sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0e1a33"/><stop offset="1" stop-color="#22385c"/></linearGradient>
+   <radialGradient id="l-wash"><stop offset="0" style="stop-color:var(--glow);transition:stop-color 1.2s var(--ease)" stop-opacity=".5"/><stop offset="1" style="stop-color:var(--glow)" stop-opacity="0"/></radialGradient>
+   <radialGradient id="l-warm"><stop offset="0" stop-color="#F0B23E" stop-opacity=".35"/><stop offset="1" stop-color="#F0B23E" stop-opacity="0"/></radialGradient>
+   <linearGradient id="l-cv" x1="0" y1="0" x2="1" y2="1"><stop offset="0" style="stop-color:var(--ca)"/><stop offset="1" style="stop-color:var(--cb)"/></linearGradient>
+   <filter id="l-b1" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="14"/></filter>
+   <filter id="l-b2" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="34"/></filter>
+   <clipPath id="l-clip"><rect x="${sx}" y="${sy}" width="${sw}" height="${sh}" rx="6"/></clipPath>
+  </defs><rect width="${W}" height="${h}" fill="url(#l-wall)"/>
+  <g class="lay" style="--d:8px"><path d="${Array.from({length:Math.ceil(W/24)},(_,i)=>`M${i*24+12} 0V${floorY}`).join('')}" stroke="#fff" stroke-opacity=".025" stroke-width="10"/></g>`;
+  // window (far layer)
+  const wd=L?{x:44,y:34,w:104,h:110}:{x:22,y:26,w:100,h:72};
+  o+=`<g class="lay" style="--d:14px"><rect x="${wd.x-5}" y="${wd.y-5}" width="${wd.w+10}" height="${wd.h+10}" rx="4" fill="#0b0c10" stroke="#2A2D34" stroke-width="2"/><rect x="${wd.x}" y="${wd.y}" width="${wd.w}" height="${wd.h}" fill="url(#l-sky)"/><circle cx="${wd.x+wd.w*.74}" cy="${wd.y+wd.h*.28}" r="9" fill="#E8E9EC" opacity=".85"/>`;
+  [[.2,.2],[.45,.12],[.3,.55],[.62,.5],[.85,.7]].forEach(([a,b],i)=>o+=`<circle class="tw" cx="${wd.x+wd.w*a}" cy="${wd.y+wd.h*b}" r="1.4" fill="#fff" style="animation-delay:-${i*.8}s"/>`);
+  o+=`<path d="M${wd.x+wd.w/2} ${wd.y}V${wd.y+wd.h}M${wd.x} ${wd.y+wd.h*.55}H${wd.x+wd.w}" stroke="#0b0c10" stroke-width="3"/><path d="M${wd.x-10} ${wd.y-8}V${wd.y+wd.h+8}h16V${wd.y-8}ZM${wd.x+wd.w-6} ${wd.y-8}V${wd.y+wd.h+8}h16V${wd.y-8}Z" fill="#0d0f14" opacity=".9"/></g>`;
+  // floor, rug
+  o+=`<rect x="0" y="${floorY}" width="${W}" height="${h-floorY}" fill="url(#l-floor)"/><path d="M0 ${floorY}H${W}" stroke="#2A2D34" stroke-width="2"/>`;
+  o+=`<path d="${Array.from({length:6},(_,i)=>`M0 ${floorY+14+i*((h-floorY)/6)}H${W}`).join('')}" stroke="#fff" stroke-opacity=".03"/>`;
+  const rugY=L?floorY+34:floorY+96;
+  o+=`<g class="lay" style="--d:-6px"><ellipse cx="${W/2}" cy="${rugY}" rx="${L?170:158}" ry="${L?22:34}" fill="#1c1e25"/><ellipse cx="${W/2}" cy="${rugY}" rx="${L?150:140}" ry="${L?16:26}" fill="none" stroke="#2A2D34" stroke-width="2"/></g>`;
+  // ambilight (behind TV): outer wash, mid halo, tight halo, floor spill
+  o+=`<g class="amb breathe"><ellipse cx="${cx}" cy="${T.y+T.h/2}" rx="${T.w*.95}" ry="${T.h*1.05}" fill="url(#l-wash)"/>
+   <g filter="url(#l-b2)"><rect x="${T.x-26}" y="${T.y-26}" width="${T.w+52}" height="${T.h+52}" rx="30" style="fill:var(--glow);transition:fill 1.2s var(--ease)" opacity=".55"/></g>
+   <g filter="url(#l-b1)"><rect x="${T.x-8}" y="${T.y-8}" width="${T.w+16}" height="${T.h+16}" rx="16" style="fill:var(--glow);transition:fill 1.2s var(--ease)" opacity=".9"/></g>
+   <ellipse cx="${cx}" cy="${floorY+8}" rx="${T.w*.55}" ry="14" filter="url(#l-b1)" style="fill:var(--glow);transition:fill 1.2s var(--ease)" opacity=".5"/></g>`;
+  // TV
+  o+=`<path d="M${cx-24} ${T.y+T.h}L${cx-34} ${conY}H${cx+34}L${cx+24} ${T.y+T.h}Z" fill="#0b0c0f"/>
+   <rect x="${T.x-12}" y="${conY}" width="${T.w+24}" height="${conH}" rx="8" fill="#14161b" stroke="#2A2D34" stroke-width="2"/>
+   <path d="M${T.x-12+(T.w+24)/2} ${conY+4}V${conY+conH-4}" stroke="#2A2D34"/><circle cx="${cx-26}" cy="${conY+conH/2}" r="2.5" fill="#8A8F99"/><circle cx="${cx+26}" cy="${conY+conH/2}" r="2.5" fill="#8A8F99"/>
+   <rect x="${T.x}" y="${T.y}" width="${T.w}" height="${T.h}" rx="12" fill="#0b0c0f" stroke="#2A2D34" stroke-width="2"/>
+   <rect x="${sx}" y="${sy}" width="${sw}" height="${sh}" rx="6" fill="#0d1016"/>
+   <rect x="${sx}" y="${sy}" width="${sw}" height="${sh}" rx="6" style="fill:var(--glow);transition:fill 1.2s var(--ease)" opacity=".13"/>
+   <g clip-path="url(#l-clip)"><path d="M${sx} ${sy+sh*.8}L${sx+sw*.55} ${sy}H${sx+sw*.75}L${sx+sw*.2} ${sy+sh}H${sx}Z" fill="#fff" opacity=".035"/></g>`;
+  const cvx=sx+12,cvy=sy+10;
+  o+=`<rect x="${cvx}" y="${cvy}" width="${cover}" height="${cover}" rx="7" fill="url(#l-cv)"/><circle cx="${cvx+cover*.62}" cy="${cvy+cover*.42}" r="${cover*.26}" fill="#fff" opacity=".22"/><circle cx="${cvx+cover*.3}" cy="${cvy+cover*.74}" r="${cover*.14}" fill="#000" opacity=".25"/>
+   <text class="t-title" x="${cvx+cover+12}" y="${cvy+cover*.42}" font-size="15" font-weight="600" fill="${K.text}">${TRACKS[S.track].t}</text>
+   <text class="t-art" x="${cvx+cover+12}" y="${cvy+cover*.42+19}" font-size="12" fill="${K.dim}">${TRACKS[S.track].a}</text>
+   <rect x="${sx+12}" y="${cvy+cover+14}" width="${sw-24}" height="3" rx="1.5" fill="#2A2D34"/><rect id="prog" class="prog" x="${sx+12}" y="${cvy+cover+14}" width="${sw-24}" height="3" rx="1.5" fill="${K.acc2}"/>`;
+  const cyc=sy+sh-24;
+  o+=`<g data-act="prev"><circle cx="${cx-54}" cy="${cyc}" r="18" fill="transparent"/>${ico('prev',cx-54-11,cyc-11,22,K.text)}</g>
+   <g data-act="play"><circle cx="${cx}" cy="${cyc}" r="18" fill="${K.acc}"/><g class="ic-pause">${ico('pause',cx-10,cyc-10,20,K.bg)}</g><g class="ic-play">${ico('play',cx-9,cyc-10,20,K.bg,'fill="'+K.bg+'"')}</g></g>
+   <g data-act="next"><circle cx="${cx+54}" cy="${cyc}" r="18" fill="transparent"/>${ico('next',cx+54-11,cyc-11,22,K.text)}</g>
+   <circle cx="${T.x+T.w/2}" cy="${T.y+T.h-3.5}" r="1.6" fill="${K.acc2}"/>`;
+  // volume tower
+  const n=10,sg=(tw.h-52)/n;
+  o+=`<g data-act="vol" id="tower"><rect x="${tw.x}" y="${tw.y}" width="${twW}" height="${tw.h}" rx="10" fill="#0f1013" stroke="#2A2D34" stroke-width="2"/>${ico('volume',tw.x+9,tw.y+8,20,K.dim)}`;
+  for(let i=0;i<n;i++)o+=`<rect class="seg" data-i="${n-1-i}" x="${tw.x+8}" y="${tw.y+38+i*sg}" width="${twW-16}" height="${sg-4}" rx="3" fill="${K.raised}"/>`;
+  o+=`<circle cx="${tw.x+twW/2}" cy="${tw.y+tw.h-8}" r="3" fill="#1A1C21"/><rect x="${tw.x-6}" y="${tw.y-6}" width="${twW+12}" height="${tw.h+12}" fill="transparent"/></g>`;
+  o+=`<data id="towerdim" value="${tw.x},${tw.y},${tw.h}"></data>`;
+  if(L){ // landscape: floor lamp (right), plant (left of TV)
+    o+=`<g class="lay" style="--d:-10px"><path d="M650 ${floorY+4}V90" stroke="#0b0c0f" stroke-width="4"/><ellipse cx="650" cy="90" rx="30" ry="48" fill="url(#l-warm)" class="flick"/><path d="M630 96L638 70H662L670 96Z" fill="#2A2D34"/><ellipse cx="650" cy="${floorY+6}" rx="16" ry="4" fill="#0b0c0f"/>
+     <g class="sway" style="transform-origin:190px ${floorY}px"><path d="M190 ${floorY}C178 ${floorY-30} 168 ${floorY-50} 160 ${floorY-70}M190 ${floorY}C192 ${floorY-34} 196 ${floorY-60} 208 ${floorY-84}M190 ${floorY}C204 ${floorY-26} 220 ${floorY-40} 232 ${floorY-52}" stroke="#14301f" stroke-width="7" stroke-linecap="round" fill="none"/></g><path d="M174 ${floorY-14}h32l-4 22h-24Z" fill="#2A2D34"/></g>`;
+  }else{ // portrait: pendant light, sofa
+    o+=`<g class="sway" style="transform-origin:214px 0px"><path d="M214 0V44" stroke="#2A2D34" stroke-width="2"/><path d="M200 60L206 44H222L228 60Z" fill="#2A2D34"/><circle cx="214" cy="62" r="5" fill="#F0B23E"/><ellipse cx="214" cy="70" rx="38" ry="30" fill="url(#l-warm)" class="flick"/></g>`;
+    o+=`<g class="lay" style="--d:-12px"><rect x="10" y="${h-150}" width="340" height="86" rx="26" fill="#13151a" stroke="#22252c" stroke-width="2"/><rect x="2" y="${h-110}" width="48" height="110" rx="18" fill="#171920" stroke="#22252c" stroke-width="2"/><rect x="310" y="${h-110}" width="48" height="110" rx="18" fill="#171920" stroke="#22252c" stroke-width="2"/><rect x="40" y="${h-96}" width="280" height="60" rx="16" fill="#191b22" stroke="#22252c" stroke-width="2"/><path d="M180 ${h-96}V${h-36}" stroke="#1A1C21" stroke-width="2"/><rect x="62" y="${h-122}" width="46" height="40" rx="12" fill="#9B7BF0" opacity=".3" transform="rotate(-8 85 ${h-102})"/></g>`;
+  }
+  o+=`<circle cx="${W-20}" cy="${L?30:34}" r="5" fill="${K.acc2}"/><circle cx="${W-20}" cy="${L?30:34}" r="9" fill="none" stroke="${K.acc2}" stroke-opacity=".35"/>`;
+  return o+`</svg>`;
+}
+
+/* ---------- GARAGE ---------- */
+function garage(W,h,L){
+  const benchY=L?208:430,floorY=L?282:540;
+  let o=`<svg viewBox="0 0 ${W} ${h}" width="${W}" height="${h}"><defs>
+   <linearGradient id="g-wall" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1a1c22"/><stop offset="1" stop-color="#14161a"/></linearGradient>
+   <linearGradient id="g-floor" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#15161a"/><stop offset="1" stop-color="#0b0c0e"/></linearGradient>
+   <linearGradient id="g-cone" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#F0B23E" stop-opacity=".34"/><stop offset="1" stop-color="#F0B23E" stop-opacity="0"/></linearGradient>
+   <pattern id="g-peg" width="14" height="14" patternUnits="userSpaceOnUse"><circle cx="7" cy="7" r="1.3" fill="#0E0F12"/></pattern>
+  </defs><rect width="${W}" height="${h}" fill="url(#g-wall)"/>
+  <g class="lay" style="--d:8px"><path d="${Array.from({length:Math.ceil(floorY/12)},(_,i)=>`M0 ${i*12+6}H${W}`).join('')}" stroke="#000" stroke-opacity=".18" stroke-width="2"/></g>`;
+  // roller door
+  const dh=L?44:118;
+  o+=`<g class="lay" style="--d:12px"><rect x="-20" y="0" width="${W+40}" height="${dh}" fill="#1c1e24"/>${Array.from({length:Math.floor(dh/12)},(_,i)=>`<path d="M-20 ${12+i*12}H${W+20}" stroke="#0E0F12" stroke-width="2"/>`).join('')}<rect x="-20" y="${dh}" width="${W+40}" height="6" fill="#2A2D34"/><path d="M${W*.5-26} ${dh+3}h52" stroke="#8A8F99" stroke-width="3" stroke-linecap="round"/></g>`;
+  // big slow gear on wall (decor)
+  const gx=L?W-60:W-58,gy=L?dh+44:dh+54;
+  o+=`<g class="lay" style="--d:10px"><g class="spin slow" style="transform-origin:${gx}px ${gy}px">${ico('settings',gx-34,gy-34,68,'#2A2D34')}</g></g>`;
+  // pendant work light
+  const pxl=L?W*.5:W*.5,pyl=dh+6;
+  o+=`<g class="sway" style="transform-origin:${pxl}px ${dh}px;animation-duration:9s"><path d="M${pxl} ${dh}V${pyl+30}" stroke="#0b0c0f" stroke-width="2"/><path d="M${pxl-18} ${pyl+52}L${pxl-10} ${pyl+30}H${pxl+10}L${pxl+18} ${pyl+52}Z" fill="#2A2D34"/><circle cx="${pxl}" cy="${pyl+54}" r="5" fill="#F0B23E"/><polygon points="${pxl-5},${pyl+58} ${pxl+5},${pyl+58} ${pxl+(L?90:110)},${benchY} ${pxl-(L?90:110)},${benchY}" fill="url(#g-cone)" class="flick"/></g>`;
+  // pegboard: tools, guide clipboard, number plate + update check
+  const pb=L?{x:16,y:dh+14,w:244,h:140}:{x:16,y:dh+22,w:328,h:150};
+  o+=`<g class="lay" style="--d:4px"><rect x="${pb.x}" y="${pb.y}" width="${pb.w}" height="${pb.h}" rx="10" fill="#1d2026" stroke="#2A2D34" stroke-width="2"/><rect x="${pb.x}" y="${pb.y}" width="${pb.w}" height="${pb.h}" rx="10" fill="url(#g-peg)"/>`;
+  const tx=pb.x+16,ty=pb.y+14;
+  o+=`<g fill="#0b0c0f" stroke="#33373f" stroke-width="2" stroke-linejoin="round"><path d="M${tx+8} ${ty}a9 9 0 1 1 2 15l-1 55a4 4 0 0 1-8 0l1-55a9 9 0 0 1 6-15z"/><path d="M${tx+34} ${ty+8}h26a4 4 0 0 1 4 4v10h-34zM${tx+45} ${ty+32}h8v40a4 4 0 0 1-8 0z"/><path d="M${tx+78} ${ty}l8 36l-6 36h-4l-6-36z"/></g>`;
+  const gdx=L?pb.x+118:pb.x+158,gdy=pb.y+12;
+  o+=`<g data-act="guide"><rect x="${gdx}" y="${gdy}" width="58" height="${L?92:116}" rx="7" fill="#2A2D34"/><rect x="${gdx+7}" y="${gdy+12}" width="44" height="${L?74:98}" rx="3" fill="#E8E9EC" opacity=".92"/><rect x="${gdx+18}" y="${gdy+4}" width="22" height="12" rx="3" fill="#8A8F99"/><circle cx="${gdx+29}" cy="${gdy+(L?46:58)}" r="16" fill="${K.acc}"/>${ico('play',gdx+21,gdy+(L?38:50),16,K.bg,'fill="'+K.bg+'"')}<path d="M${gdx+14} ${gdy+(L?74:86)}h30" stroke="#8A8F99" stroke-width="2" stroke-linecap="round"/></g>`;
+  const plx=L?pb.x+pb.w-70:pb.x+pb.w-86,ply=pb.y+14;
+  o+=`<g id="plate"><circle cx="${plx+4}" cy="${ply+2}" r="2.5" fill="#8A8F99"/><circle cx="${plx+(L?50:70)}" cy="${ply+2}" r="2.5" fill="#8A8F99"/><rect x="${plx-4}" y="${ply+4}" width="${L?64:84}" height="34" rx="5" fill="#E8E9EC"/><rect x="${plx-1}" y="${ply+7}" width="${L?58:78}" height="28" rx="3" fill="none" stroke="#0E0F12" stroke-width="1.5"/><text x="${plx+(L?29:39)}" y="${ply+27}" font-size="15" font-weight="700" text-anchor="middle" fill="#0E0F12" font-family="ui-monospace,Consolas,monospace">v0.3.3</text></g>`;
+  const rbx=plx+(L?29:39),rby=ply+(L?64:70);
+  o+=`<g data-act="check" class="chkwrap"><circle cx="${rbx}" cy="${rby}" r="18" fill="#0E0F12" stroke="#33373f" stroke-width="2"/><g class="rf rfspin">${ico('refresh',rbx-10,rby-10,20,K.text)}</g><g class="chk">${ico('check',rbx-10,rby-10,20,K.acc2)}</g></g></g>`;
+  // floor
+  o+=`<rect x="0" y="${floorY}" width="${W}" height="${h-floorY}" fill="url(#g-floor)"/><path d="M0 ${floorY}H${W}" stroke="#2A2D34" stroke-width="2"/><path d="M0 ${floorY+6}H${W}" stroke="${K.amber}" stroke-opacity=".35" stroke-width="2" stroke-dasharray="14 10"/>`;
+  // tyres, drum
+  const tyY=floorY+(L?12:52),tyX=L?72:304;
+  o+=`<g class="lay" style="--d:-8px">`;
+  [0,1,2].forEach(i=>o+=`<ellipse cx="${tyX}" cy="${tyY-i*16}" rx="40" ry="11" fill="#08090b" stroke="#2A2D34" stroke-width="2"/><ellipse cx="${tyX}" cy="${tyY-i*16-2}" rx="22" ry="5" fill="#1A1C21"/>`);
+  o+=`<rect x="${tyX-40}" y="${tyY-34}" width="80" height="34" fill="#08090b" opacity="0"/>`;
+  if(!L)o+=`<rect x="26" y="${floorY+12}" width="46" height="62" rx="6" fill="#16181d" stroke="#2A2D34" stroke-width="2"/><path d="M26 ${floorY+28}H72M26 ${floorY+58}H72" stroke="#2A2D34" stroke-width="2"/><rect x="40" y="${floorY+34}" width="18" height="18" rx="4" fill="${K.coral}" opacity=".5"/>`;
+  else o+=`<rect x="150" y="${floorY-48}" width="46" height="62" rx="6" fill="#16181d" stroke="#2A2D34" stroke-width="2"/><path d="M150 ${floorY-32}H196M150 ${floorY-2}H196" stroke="#2A2D34" stroke-width="2"/><rect x="164" y="${floorY-26}" width="18" height="18" rx="4" fill="${K.coral}" opacity=".5"/>`;
+  o+=`</g>`;
+  // workbench
+  const bx=L?274:0,bw=W-bx;
+  o+=`<rect x="${bx}" y="${benchY}" width="${bw}" height="${floorY-benchY}" fill="#16181d" stroke="#2A2D34" stroke-width="2"/><rect x="${bx-2}" y="${benchY-10}" width="${bw+4}" height="14" rx="3" fill="#2A2D34"/><rect x="${bx}" y="${benchY-10}" width="${bw}" height="3" fill="#fff" opacity=".06"/>`;
+  // drawer fronts
+  const dy=benchY+14;
+  o+=`<path d="M${bx+bw/2} ${dy}V${floorY}" stroke="#2A2D34" stroke-width="2"/>`;
+  // monitor = paired computer
+  const mx=L?bx+22:28,my=benchY-(L?92:108),mw=L?136:150,mh=L?74:90;
+  o+=`<g><rect x="${mx+mw/2-6}" y="${my+mh}" width="12" height="${benchY-10-my-mh}" fill="#0b0c0f"/><rect x="${mx+mw/2-26}" y="${benchY-14}" width="52" height="6" rx="3" fill="#0b0c0f"/><rect x="${mx}" y="${my}" width="${mw}" height="${mh}" rx="8" fill="#0b0c0f" stroke="#33373f" stroke-width="2"/><rect x="${mx+6}" y="${my+6}" width="${mw-12}" height="${mh-12}" rx="4" fill="#0d1016"/>
+   <g class="pc-on">${ico('desktop',mx+mw/2-14,my+mh/2-30,28,K.text)}<text x="${mx+mw/2}" y="${my+mh/2+10}" font-size="12" font-weight="600" text-anchor="middle" fill="${K.text}">Aashir-PC</text>${ico('bt',mx+mw/2-8,my+mh/2+16,16,K.acc2)}</g>
+   <g class="pc-off">${ico('desktop',mx+mw/2-14,my+mh/2-16,28,K.dim)}${ico('plus',mx+mw/2+8,my+mh/2-20,14,K.dim)}</g></g>`;
+  // pair box
+  const qx=L?mx+mw+22:mx+mw+22,qy=benchY-46;
+  o+=`<g data-act="pair"><rect x="${qx}" y="${qy}" width="46" height="46" rx="8" fill="#1d2026" stroke="#33373f" stroke-width="2"/>${ico('pair',qx+11,qy+11,24,K.text)}</g>`;
+  // work lamp: Keep screen on
+  const lx=L?bx+bw-120:W-92,ly=benchY-10;
+  o+=`<g><path d="M${lx+30} ${ly}L${lx+20} ${ly-46}L${lx-10} ${ly-70}" stroke="#33373f" stroke-width="5" stroke-linecap="round" fill="none"/><ellipse cx="${lx+30}" cy="${ly}" rx="22" ry="5" fill="#0b0c0f"/>
+    <path d="M${lx-26} ${ly-62}L${lx-4} ${ly-84}L${lx+8} ${ly-56}Z" fill="#2A2D34" stroke="#33373f" stroke-width="2" stroke-linejoin="round"/>
+    <g class="lampon"><polygon points="${lx-20},${ly-60} ${lx+2},${ly-56} ${lx+60},${ly+4} ${lx-60},${ly+4}" fill="url(#g-cone)"/><circle cx="${lx-10}" cy="${ly-62}" r="5" fill="#F0B23E"/></g></g>`;
+  // switch panel on drawer front (eye + toggle)
+  const sx=L?bx+bw-130:W-124,sy=dy+(L?14:22);
+  o+=`<g data-act="keep"><rect x="${sx}" y="${sy}" width="106" height="${L?44:50}" rx="10" fill="#0E0F12" stroke="#33373f" stroke-width="2"/>${ico('eye',sx+10,sy+(L?10:13),24,K.dim)}<rect class="track" x="${sx+44}" y="${sy+(L?11:14)}" width="50" height="22" rx="11" fill="${K.raised}"/><circle class="knob" cx="${sx+55}" cy="${sy+(L?22:25)}" r="8" fill="#E8E9EC"/></g>`;
+  // forget: emergency stop with hold ring
+  const fx=L?bx+110:80,fy=dy+(L?32:56),fr=L?20:24,circ=(2*Math.PI*(fr+7)).toFixed(1);
+  o+=`<g data-hold="forget" id="forget" style="--c:${circ}"><rect x="${fx-fr-14}" y="${fy-fr-14}" width="${2*fr+28}" height="${2*fr+28}" rx="12" fill="#2A2D34" stroke="#33373f" stroke-width="2"/><circle cx="${fx}" cy="${fy}" r="${fr+7}" fill="none" stroke="#0b0c0f" stroke-width="3"/><circle class="holdring" cx="${fx}" cy="${fy}" r="${fr+7}" fill="none" stroke="${K.err}" stroke-width="3" stroke-linecap="round" transform="rotate(-90 ${fx} ${fy})"/><g class="forgetcap"><circle cx="${fx}" cy="${fy}" r="${fr}" fill="${K.err}"/><circle cx="${fx-fr*.3}" cy="${fy-fr*.35}" r="${fr*.45}" fill="#fff" opacity=".18"/>${ico('trash',fx-10,fy-10,20,'#fff')}</g></g>`;
+  return o+`</svg>`;
+}
+
+/* ---------- shell ---------- */
+const $=s=>document.querySelector(s);
+const phone=$('#phone'),holder=$('#holder');
+let pager,navBtns=[],ind;
+function build(){
+  const L=S.orient==='l',W=L?720:360,H=L?360:720,N=NAVH(),PH=H-N;
+  phone.style.width=W+'px';phone.style.height=H+'px';
+  phone.innerHTML=`<div class="pager" style="height:${PH}px">
+   <div class="page" id="pg0" style="height:${PH}px">${club(W,PH,L)}</div>
+   <div class="page" id="pg1" style="height:${PH}px">${living(W,PH,L)}</div>
+   <div class="page" id="pg2" style="height:${PH}px">${garage(W,PH,L)}</div></div>
+   <nav class="nav" style="height:${N}px" aria-label="Pages">
+    <button aria-label="Soundboard">${svgIc('soundboard')}</button><button aria-label="Spotify">${svgIc('music')}</button><button aria-label="Settings">${svgIc('settings')}</button><span class="ind"></span></nav>
+   <div class="banner" id="banner" role="status"><span class="c">${svgIc('download')}</span><b>v0.4.0</b><button aria-label="Update">${svgIc('download')}</button><button class="g" aria-label="Later" id="later">${svgIc('close')}</button></div>`;
+  pager=phone.querySelector('.pager');navBtns=[...phone.querySelectorAll('.nav button')];ind=phone.querySelector('.ind');
+  fit();pager.scrollLeft=S.page*W;onScroll();applyState();
+  pager.addEventListener('scroll',onScroll,{passive:true});
+  navBtns.forEach((b,i)=>b.addEventListener('click',()=>pager.scrollTo({left:i*W,behavior:S.rm?'auto':'smooth'})));
+  $('#later').addEventListener('click',()=>{$('#cUp').checked=false;showBanner()});
+  bind();
+}
+function fit(){
+  const L=S.orient==='l',W=L?720:360,H=L?360:720,avail=Math.min(innerWidth-32,L?720:360),s=Math.min(1,avail/W);
+  phone.style.transform=`scale(${s})`;holder.style.width=W*s+'px';holder.style.height=H*s+'px';
+}
+function onScroll(){
+  const W=pager.clientWidth,p=pager.scrollLeft/W,cell=W/3;
+  [0,1,2].forEach(i=>{const pg=$('#pg'+i),o=Math.max(-1,Math.min(1,i-p));pg.style.setProperty('--o',o.toFixed(3));pg.classList.toggle('idle',Math.abs(o)>=.99)});
+  const cur=Math.round(p);S.page=cur;
+  navBtns.forEach((b,i)=>b.setAttribute('aria-current',i===cur));
+  ind.style.transform=`translateX(${p*cell+cell/2-2}px)`;
+}
+function showBanner(){$('#banner').classList.toggle('on',$('#cUp').checked)}
+function applyState(){
+  const t=TRACKS[S.track],pg=$('#pg1'),g=$('#pg2');
+  pg.style.setProperty('--glow',t.g);pg.style.setProperty('--ca',t.g);pg.style.setProperty('--cb',t.b);
+  pg.classList.toggle('pause',!S.play);g.classList.toggle('keep',S.keep);g.classList.toggle('unpaired',!S.paired);
+  pg.querySelectorAll('.t-title').forEach(e=>e.textContent=t.t);pg.querySelectorAll('.t-art').forEach(e=>e.textContent=t.a);
+  setVol(S.vol,true);showBanner();phone.classList.toggle('rm',S.rm);
+}
+function setVol(v,quiet){
+  S.vol=Math.max(0,Math.min(1,v));
+  phone.querySelectorAll('.seg').forEach(s=>s.setAttribute('fill',(+s.dataset.i)<Math.round(S.vol*10)?K.acc:K.raised));
+}
+function setTrack(d){
+  S.track=(S.track+d+TRACKS.length)%TRACKS.length;S.play=true;applyState();
+  const p=$('#prog');p.style.animation='none';p.getBoundingClientRect();p.style.animation='';
+}
+phone.addEventListener('click',e=>{
+    const a=e.target.closest('[data-act]');if(!a)return;const act=a.dataset.act;
+    if(act==='pad'&&!S.rm||act==='pad'){a.classList.add('hit');setTimeout(()=>a.classList.remove('hit'),160);
+      if(!S.rm){const f=$('#fx'),c=document.createElementNS('http://www.w3.org/2000/svg','circle');c.setAttribute('cx',a.dataset.cx);c.setAttribute('cy',a.dataset.cy);c.setAttribute('r',34);c.setAttribute('fill','none');c.setAttribute('stroke',a.dataset.c);c.setAttribute('stroke-width',3);c.setAttribute('class','burst');f.appendChild(c);setTimeout(()=>c.remove(),500);}}
+    if(act==='prev')setTrack(-1);if(act==='next')setTrack(1);
+    if(act==='play'){S.play=!S.play;applyState()}
+    if(act==='keep'){S.keep=!S.keep;applyState()}
+    if(act==='pair'){S.paired=true;applyState()}
+    if(act==='check'){const g=$('#pg2');if(g.classList.contains('checking')||g.classList.contains('uptodate'))return;g.classList.add('checking');setTimeout(()=>{g.classList.remove('checking');g.classList.add('uptodate');setTimeout(()=>g.classList.remove('uptodate'),2600)},1100)}
+  });
+function bind(){
+  // volume tower drag
+  const tw=$('#tower'),d=$('#towerdim').getAttribute('value').split(',').map(Number);
+  const vf=e=>{const r=tw.querySelector('rect').getBoundingClientRect();setVol(1-(e.clientY-(r.top+r.height*(38/d[2])))/(r.height*((d[2]-52)/d[2])))};
+  tw.addEventListener('pointerdown',e=>{tw.setPointerCapture(e.pointerId);vf(e);tw.onpointermove=vf});
+  tw.addEventListener('pointerup',()=>tw.onpointermove=null);
+  // hold to forget (600 ms, cancels on release)
+  const fg=$('#forget');let ht;
+  const stop=()=>{clearTimeout(ht);fg.classList.remove('holding')};
+  fg.addEventListener('pointerdown',e=>{fg.setPointerCapture(e.pointerId);fg.classList.add('holding');ht=setTimeout(()=>{fg.classList.remove('holding');S.paired=false;applyState()},600)});
+  ['pointerup','pointercancel','pointerleave'].forEach(ev=>fg.addEventListener(ev,stop));
+}
+$('#bP').onclick=()=>setOrient('p');$('#bL').onclick=()=>setOrient('l');
+function setOrient(o){S.orient=o;$('#bP').setAttribute('aria-pressed',o==='p');$('#bL').setAttribute('aria-pressed',o==='l');build()}
+$('#cRM').onchange=e=>{S.rm=e.target.checked;phone.classList.toggle('rm',S.rm)};
+$('#cUp').onchange=showBanner;
+addEventListener('resize',fit);
+build();
+</script>
+</body>
+</html>
