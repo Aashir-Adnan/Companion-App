@@ -90,6 +90,11 @@ class MainActivity : ComponentActivity() {
                 delay(if (update == null) 5 * 60_000L else 6 * 3600_000L) // no result (offline/rate-limited/none newer): retry in 5 min
             }
         }
+        var checking by remember { mutableStateOf(false) }
+        var upToDate by remember { mutableStateOf(false) }
+        val checkNow = { scope.launch { checking = true; upToDate = false
+            val u = withContext(Dispatchers.IO) { Updater.check(BuildConfig.GITHUB_REPO, BuildConfig.VERSION_NAME) }
+            checking = false; if (u != null) { update = u; dismissed = false; dialog = true } else upToDate = true }; Unit }
         val install = { u: UpdateInfo -> scope.launch { withContext(Dispatchers.IO) { runCatching { Updater.downloadAndInstall(ctx, u) } }; dismissed = true; dialog = false }; Unit } // dialog shows its working sweep until the system installer takes over
         val appSettings = { ctx.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName"))) }
         val pc = store.load()?.name ?: "PC"
@@ -122,7 +127,7 @@ class MainActivity : ComponentActivity() {
                     page == Page.Pair -> PairFlow({ store.save(it); justPaired = true; page = Page.Main; link.restart() }, startScanning = true, onClose = { page = Page.Main })
                     page == Page.Guide -> guide({ page = Page.Pair }, { page = Page.Main })
                     page == Page.Settings -> SettingsScreen(store.load()?.name, (state as? LinkState.Connected)?.via, keepAwake, BuildConfig.VERSION_NAME,
-                        { keepAwake = it; store.keepAwake = it }, { page = Page.Main }, { store.clear(); link.restart(); page = Page.Main }, { page = Page.Pair }, { page = Page.Guide })
+                        { keepAwake = it; store.keepAwake = it }, { page = Page.Main }, { store.clear(); link.restart(); page = Page.Main }, { page = Page.Pair }, { page = Page.Guide }, upToDate, checking, checkNow)
                     state is LinkState.NotPaired && !onboarded -> guide({ store.onboarded = true; onboarded = true; scanNow = true }, { store.onboarded = true; onboarded = true })
                     state is LinkState.NotPaired -> PairFlow({ store.save(it); justPaired = true; link.restart() }, startScanning = scanNow)
                     state is LinkState.Connecting && justPaired && rows.none { it.status == StageStatus.Bad } -> PairingWaitScreen(pc) { store.clear(); justPaired = false; link.restart() }

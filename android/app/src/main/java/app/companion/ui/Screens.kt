@@ -119,7 +119,7 @@ private fun Modifier.pointerLong(f: () -> Unit) = pointerInput(Unit) { detectTap
 }
 private fun Modifier.pointerInputConsume() = pointerInput(Unit) { detectTapGestures {} }
 
-@Composable fun SettingsScreen(pc: String?, via: String?, keepAwake: Boolean, version: String, onKeep: (Boolean) -> Unit, onBack: () -> Unit, onForget: () -> Unit, onPair: () -> Unit, onGuide: () -> Unit = {}) {
+@Composable fun SettingsScreen(pc: String?, via: String?, keepAwake: Boolean, version: String, onKeep: (Boolean) -> Unit, onBack: () -> Unit, onForget: () -> Unit, onPair: () -> Unit, onGuide: () -> Unit = {}, upToDate: Boolean = false, checking: Boolean = false, onCheck: () -> Unit = {}) {
     var gone by remember { mutableStateOf(false) }
     var hint by remember { mutableStateOf(false) }
     LaunchedEffect(hint) { if (hint) { delay(2500); hint = false } }
@@ -151,6 +151,10 @@ private fun Modifier.pointerInputConsume() = pointerInput(Unit) { detectTapGestu
                 Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) { Ic(R.drawable.ic_desktop, tint = Deck.dim, size = 40.dp); Ic(R.drawable.ic_plus, tint = Deck.dim) } }
         }
         Spacer(Modifier.weight(1f))
-        Row(Modifier.fillMaxWidth().padding(Tokens.Space.lg), Arrangement.Center, Alignment.CenterVertically) { Text("v$version", color = Deck.dim) }
+        Row(Modifier.fillMaxWidth().padding(Tokens.Space.lg), Arrangement.Center, Alignment.CenterVertically) {
+            Text("v$version", color = Deck.dim)
+            if (upToDate) Ic(R.drawable.ic_check, tint = Tokens.Colors.accentBright, size = 20.dp, modifier = Modifier.padding(start = 8.dp))
+            IconBtn(R.drawable.ic_refresh, "Check for updates", { if (!checking) onCheck() }, ghost = true, size = 48.dp)
+        }
     }
 }
