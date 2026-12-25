@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<base href="../../desktop/ui/">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Kön</title>
+<link rel="stylesheet" href="tokens.css">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<script>(()=>{
+// Harness: stubs the Tauri bridge so the REAL desktop/ui renders in a plain browser. State from #hash.
+const P=new URLSearchParams(location.hash.slice(1));
+const phones=[{id:"1",label:"Phone 1",lastSeenMs:Date.now(),connected:true},{id:"2",label:"Phone 2",lastSeenMs:Date.now()-7200000,connected:false}].slice(0,+(P.get("phones")??2));
+const st=P.get("bt")||"ready";
+const S={version:"0.1.0",pcName:"PC",mock:P.get("mock")==="1",sounddeck:P.get("sd")||"connected",phones,transports:[{name:"bluetooth",ok:st==="ready",state:st,detail:st==="ready"?"A4:C3:F0:12:9E:7B":st==="error"?"RFCOMM listener failed: access denied (0x80070005)":""},{name:"usb",ok:false,state:"unsupported",detail:"not implemented yet"}]};
+const L={};
+if(P.get("still")!=="0")document.head.insertAdjacentHTML("beforeend","<style>*,*::before,*::after{animation-duration:1ms!important;animation-delay:0s!important}.draw path{stroke-dashoffset:0!important}</style>");
+window.__TAURI__={core:{invoke:async(c,a)=>({get_state:()=>S,get_autostart:()=>true,start_pairing:()=>({svg:document.getElementById("qrsrc").innerHTML,bt_ready:true}),forget_phone:()=>{S.phones=S.phones.filter(p=>p.id!==a.id);L.state?.({payload:S})},check_update_now:()=>null,set_autostart:()=>0,install_update:()=>{throw 1}})[c]()},event:{listen:(n,f)=>{L[n]=f;if(n==="update"&&P.get("upd"))setTimeout(()=>f({payload:{version:"0.2.0"}}),0)}}};
+if(P.get("seen")!=="0")localStorage.setItem("kon_seen","1");else localStorage.removeItem("kon_seen");
+window.addEventListener("load",()=>setTimeout(()=>{
+ const go=P.get("go");if(go)document.querySelector(`[data-go=${go}]`)?.click();
+ if(P.get("pair")==="success")setTimeout(()=>{S.phones=[...S.phones,{id:"3",label:"Phone 3",lastSeenMs:Date.now(),connected:true}];L.state({payload:S})},300);
+ if(P.get("pair")==="expired")setTimeout(()=>{pair.st="expired";render();},0);
+},400));
+})()</script>
+<div id="qrsrc" hidden><svg viewBox="0 0 29 29" shape-rendering="crispEdges"><path d="M0 0h7v7H0zM22 0h7v7h-7zM0 22h7v7H0zM9 2h3v3H9zM13 9h5v2h-5zM9 14h4v4H9zM16 15h6v3h-6zM22 20h4v6h-4zM12 22h5v4h-5z" fill="#0E0F12"/></svg></div>
+
+<!-- local icons not (yet) in the shared sprite; ids prefixed l- so they never clash with icons.svg -->
+<svg xmlns="http://www.w3.org/2000/svg" style="display:none">
+<symbol id="l-x" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 6l12 12M18 6L6 18"/></symbol>
+<symbol id="l-back" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></symbol>
+</svg>
+<div id="view" class="view"></div>
+<script src="app.js"></script>
+</body>
+</html>

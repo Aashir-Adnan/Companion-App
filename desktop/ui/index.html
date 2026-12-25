@@ -4,44 +4,16 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Kön</title>
+<link rel="stylesheet" href="tokens.css">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
-<header><h1>Kön</h1><span id="ver" class="muted"></span></header>
-
-<div id="banner" class="banner" hidden>
-  <span id="banner-text"></span>
-  <span class="actions"><button id="upd-install" class="btn small primary">Install</button><button id="upd-later" class="btn small">Later</button></span>
-</div>
-
-<section class="card" id="sd">
-  <div class="row">
-    <span class="dot" id="sd-dot"></span>
-    <div><strong>SoundDeck</strong> <span id="sd-word" class="muted"></span></div>
-  </div>
-  <p id="sd-help" class="help" hidden></p>
-</section>
-
-<button id="pair" class="btn primary big">Pair phone</button>
-
-<section id="qr-panel" class="card qr" hidden>
-  <div id="qr"></div>
-  <p id="qr-hint" class="muted">Open Kön on your phone and scan this code.</p>
-  <p id="qr-warn" class="help" hidden>Bluetooth isn't available on this computer right now. USB will still work.</p>
-  <div id="paired-ok" class="ok" hidden><svg viewBox="0 0 24 24" width="28" height="28"><path d="M5 13l4 4 10-10" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" pathLength="1"/></svg> Phone paired</div>
-  <button id="qr-close" class="btn small">Done</button>
-</section>
-
-<section>
-  <h2>Paired phones</h2>
-  <ul id="phones" class="list"></ul>
-  <p id="phones-empty" class="muted">No phones paired yet.</p>
-</section>
-
-<footer>
-  <label class="toggle"><input type="checkbox" id="autostart"> Start on login</label>
-  <div id="transports" class="muted tiny"></div>
-</footer>
+<!-- local icons not (yet) in the shared sprite; ids prefixed l- so they never clash with icons.svg -->
+<svg xmlns="http://www.w3.org/2000/svg" style="display:none">
+<symbol id="l-x" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 6l12 12M18 6L6 18"/></symbol>
+<symbol id="l-back" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></symbol>
+</svg>
+<div id="view" class="view"></div>
 <script src="app.js"></script>
 </body>
 </html>

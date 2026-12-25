@@ -3,7 +3,7 @@ use companion_core::{Companion, Config};
 use serde::Serialize;
 use std::sync::{Arc, Mutex};
 use tauri::{
-    menu::{Menu, MenuItem},
+    menu::{Menu, MenuItem, PredefinedMenuItem},
     tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent},
     AppHandle, Emitter, Manager, State,
 };
@@ -57,14 +57,51 @@ async fn install_update(app: AppHandle, s: State<'_, App>) -> Result<(), String>
     app.restart()
 }
 
-async fn check_update(app: &AppHandle) -> Result<(), Box<dyn std::error::Error>> {
+/// Returns the new version if one is available (also emits "update" so the banner shows).
+async fn check_update(app: &AppHandle) -> Result<Option<String>, Box<dyn std::error::Error>> {
     let url = format!("https://github.com/{REPO}/releases/latest/download/latest.json").parse()?;
     if let Some(u) = app.updater_builder().endpoints(vec![url])?.build()?.check().await? {
         let info = UpdateInfo { version: u.version.clone() };
         *app.state::<App>().update.lock().unwrap() = Some(u);
-        app.emit("update", info)?;
+        app.emit("update", info.clone())?;
+        refresh_tray(app);
+        return Ok(Some(info.version));
     }
-    Ok(())
+    Ok(None)
+}
+#[tauri::command]
+async fn check_update_now(app: AppHandle) -> Result<Option<String>, String> {
+    check_update(&app).await.map_err(err)
+}
+
+struct Tray {
+    sd: MenuItem<tauri::Wry>,
+    bt: MenuItem<tauri::Wry>,
+    phones: MenuItem<tauri::Wry>,
+    update: MenuItem<tauri::Wry>,
+}
+fn refresh_tray(app: &AppHandle) {
+    let (Some(a), Some(t)) = (app.try_state::<App>(), app.try_state::<Tray>()) else { return };
+    let s = a.core.state();
+    let _ = t.sd.set_text(match s.sounddeck.as_str() {
+        "connected" => "SoundDeck: connected",
+        "disabled" => "SoundDeck: External control is off",
+        _ => "SoundDeck: not running",
+    });
+    let bt = s.transports.iter().find(|x| x.name == "bluetooth");
+    let _ = t.bt.set_text(match bt.map(|x| x.state) {
+        Some(companion_core::transport::State::Ready) => "Bluetooth ready",
+        Some(companion_core::transport::State::Off) => "Bluetooth is off",
+        Some(companion_core::transport::State::NoAdapter) => "No Bluetooth adapter",
+        Some(companion_core::transport::State::Unsupported) => "Bluetooth not supported",
+        Some(companion_core::transport::State::Error) => "Bluetooth error",
+        None => "Bluetooth starting…",
+    });
+    let on = s.phones.iter().filter(|p| p.connected).count();
+    let _ = t.phones.set_text(format!("{} paired · {} connected", s.phones.len(), on));
+    let v = a.update.lock().unwrap().as_ref().map(|u| u.version.clone());
+    let _ = t.update.set_enabled(v.is_some());
+    let _ = t.update.set_text(v.map(|v| format!("Update to v{v}")).unwrap_or_else(|| "No update".into()));
 }
 
 fn show(app: &AppHandle) {
@@ -86,7 +123,7 @@ fn main() {
         .plugin(tauri_plugin_single_instance::init(|app, _, _| show(app)))
         .plugin(tauri_plugin_autostart::init(MacosLauncher::LaunchAgent, Some(vec!["--minimized"])))
         .plugin(tauri_plugin_updater::Builder::new().build())
-        .invoke_handler(tauri::generate_handler![get_state, start_pairing, forget_phone, get_autostart, set_autostart, install_update])
+        .invoke_handler(tauri::generate_handler![get_state, start_pairing, forget_phone, get_autostart, set_autostart, install_update, check_update_now])
         .on_window_event(|w, e| {
             // close = hide to tray; Quit lives in the tray menu
             if let tauri::WindowEvent::CloseRequested { api, .. } = e {
@@ -107,6 +144,7 @@ fn main() {
             tauri::async_runtime::spawn(async move {
                 while rx.changed().await.is_ok() {
                     let _ = h.emit("state", core.state());
+                    refresh_tray(&h);
                 }
             });
             let h = app.handle().clone();
@@ -119,7 +157,14 @@ fn main() {
                 }
             });
 
-            let menu = Menu::with_items(app, &[&MenuItem::with_id(app, "open", "Open Kön", true, None::<&str>)?, &MenuItem::with_id(app, "quit", "Quit", true, None::<&str>)?])?;
+            let st = |id: &str, t: &str, on: bool| MenuItem::with_id(app, id, t, on, None::<&str>);
+            let tray = Tray { sd: st("sd", "SoundDeck", false)?, bt: st("bt", "Bluetooth", false)?, phones: st("phones", "0 paired", false)?, update: st("update", "No update", false)? };
+            let menu = Menu::with_items(
+                app,
+                &[&st("open", "Open Kön", true)?, &st("pair", "Pair phone", true)?, &PredefinedMenuItem::separator(app)?, &tray.sd, &tray.bt, &tray.phones, &PredefinedMenuItem::separator(app)?, &tray.update, &PredefinedMenuItem::separator(app)?, &st("quit", "Quit", true)?],
+            )?;
+            app.manage(tray);
+            refresh_tray(app.handle());
             TrayIconBuilder::new()
                 .icon(tauri::image::Image::from_bytes(include_bytes!("../icons/tray.png"))?)
                 .tooltip("Kön")
@@ -127,6 +172,13 @@ fn main() {
                 .show_menu_on_left_click(false)
                 .on_menu_event(|app, e| match e.id.as_ref() {
                     "open" => show(app),
+                    "pair" => {
+                        show(app);
+                        let _ = app.emit("open-pair", ());
+                    }
+                    "update" => {
+                        show(app); // banner is already up
+                    }
                     _ => app.exit(0),
                 })
                 .on_tray_icon_event(|t, e| {
