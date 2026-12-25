@@ -122,6 +122,43 @@ html.rm .prog::after{animation:none;width:100%}
 .row{display:flex;align-items:center;gap:var(--space-md);background:var(--c-surface);border-radius:var(--radius-md);padding:var(--space-md);min-height:60px}.row b{flex:1;font-weight:500}
 .welcome .nodes{display:flex;align-items:center;width:100%;padding:0 var(--space-md)}
 .welcome .wire::after{animation-delay:calc(var(--n)*var(--dur-med)*3 + var(--dur-med))}
+/* chain (connection checklist) */
+.chain{display:flex;align-items:center;background:var(--c-surface);border-radius:var(--radius-lg);padding:var(--space-lg)}
+.cn{width:44px;height:44px;border-radius:var(--radius-md);background:var(--c-raised);display:grid;place-items:center;position:relative;flex:none;color:var(--c-dim);transition:transform var(--dur-fast) var(--ease-out)}
+.cn:active{transform:scale(.94)}.cn:focus-visible,.tile:focus-visible,.ibtn:focus-visible{outline:2px solid var(--c-accent);outline-offset:2px}
+.cn.ok{color:var(--c-accent);background:color-mix(in srgb,var(--c-accent) 18%,var(--c-raised))}
+.cn.fail{color:var(--c-error);background:color-mix(in srgb,var(--c-error) 18%,var(--c-raised))}
+.cn.pend{color:var(--c-accent-bright)}.cn.idle{opacity:.55}
+.cn .badge{width:18px;height:18px;right:-5px;bottom:-5px}.cn .badge .i{width:12px;height:12px}
+.cn.pend::before,.cn.pend::after{content:"";position:absolute;inset:-5px;border-radius:16px;border:2px solid var(--c-accent);opacity:0;pointer-events:none;animation:breath calc(var(--dur-med)*10) var(--ease-in-out) infinite}.cn.pend::after{animation-delay:calc(var(--dur-med)*5)}html.rm .cn.pend::before,html.rm .cn.pend::after{animation:none}
+.steps li.cw{flex:1;width:auto;height:2px;border-radius:0;background:var(--c-raised);margin:0 6px;display:block}
+.cw{flex:1;height:2px;background:var(--c-raised);position:relative;margin:0 4px;min-width:6px}
+.cw.ok::after{content:"";position:absolute;inset:0;background:var(--c-accent);transform-origin:left;animation:fillw var(--dur-med) var(--ease-out) both}
+.failline{display:flex;align-items:center;gap:var(--space-sm);background:color-mix(in srgb,var(--c-error) 14%,var(--c-surface));border-radius:var(--radius-md);padding:var(--space-sm) var(--space-sm) var(--space-sm) var(--space-md);color:var(--c-text)}
+.failline span{flex:1;min-width:0;font-size:13px}
+.failline.warn{background:color-mix(in srgb,var(--c-warn) 14%,var(--c-surface))}
+/* popover (positioned by Floating UI) */
+.pop{position:absolute;left:0;top:0;z-index:20;width:244px;background:#23252b;border:1px solid #3a3d45;border-radius:var(--radius-md);padding:var(--space-md);box-shadow:0 8px 24px #0009;animation:rise var(--dur-fast) var(--ease-out) both;font-size:13px;line-height:1.45}
+.pop p{margin:0}.pop .acts{display:flex;gap:var(--space-sm);margin-top:var(--space-sm);flex-wrap:wrap}
+.pact{display:flex;align-items:center;gap:6px;padding:6px 10px;border-radius:var(--radius-sm);background:var(--c-raised);font-size:12px;transition:transform var(--dur-fast) var(--ease-out)}.pact:active{transform:scale(.97)}.pact.acc{background:var(--c-accent);color:var(--c-on-accent);font-weight:600}.pact .i{width:16px;height:16px}
+/* guide: stepper (ol, aria-current) */
+.steps{display:flex;align-items:center;list-style:none;margin:0;padding:0 var(--space-sm)}
+.steps li{width:32px;height:32px;border-radius:50%;background:var(--c-raised);color:var(--c-dim);display:grid;place-items:center;font-size:13px;font-weight:600;flex:none;position:relative;transition:background var(--dur-med)}
+.steps li[aria-current=step]{box-shadow:0 0 0 2px var(--c-accent);color:var(--c-text)}
+.steps li.done{background:var(--c-accent);color:var(--c-on-accent)}
+.steps li svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:3;stroke-linecap:round;stroke-linejoin:round}
+.steps .cw.ok::after{animation-duration:var(--dur-med)}
+.skip{font-size:13px;color:var(--c-dim);padding:8px 12px;border-radius:var(--radius-sm)}.skip:hover{color:var(--c-text);background:var(--c-surface)}
+.gbody{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:var(--space-lg);text-align:center;min-height:0}
+.gbody .line{font-size:16px;font-weight:600}
+.gqr{width:176px;height:176px;background:#fff;border-radius:var(--radius-md);padding:10px}.gqr svg{width:100%;height:100%;display:block}
+.pads{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;width:132px;padding:14px;border-radius:24px;background:var(--c-surface);border:2px solid var(--c-raised)}
+.pads i{aspect-ratio:1;border-radius:8px;background:var(--c-raised);display:block;position:relative}
+.pads i:nth-child(5){background:color-mix(in srgb,var(--c-accent) 35%,var(--c-raised))}
+.pads i:nth-child(5)::after{content:"";position:absolute;inset:-6px;border-radius:12px;border:2px solid var(--c-accent);opacity:0;animation:breath calc(var(--dur-med)*8) var(--ease-in-out) infinite}
+.pads.hit i:nth-child(5){background:var(--c-accent-bright)}.pads.hit i:nth-child(5)::after{animation:none}
+html.rm .pads i::after{animation:none}
+.row.tap{cursor:pointer}
 /* ---------- side panel + references ---------- */
 .side{width:340px;display:flex;flex-direction:column;gap:var(--space-lg)}
 .side h2{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--c-dim);margin:0 0 var(--space-sm);font-weight:600}
@@ -146,9 +183,11 @@ body.only-ref .stage,body.only-ref .side{display:none}
 <svg xmlns="http://www.w3.org/2000/svg" style="display:none"><!-- proposed additions (not yet in design/icons): x, back, minus -->
 <symbol id="i-x" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 6l12 12M18 6L6 18"/></symbol>
 <symbol id="i-back" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></symbol>
+<symbol id="i-next" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></symbol>
+<symbol id="i-folder" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7.5A2.5 2.5 0 0 1 5.5 5H9l2 2.5h7.5A2.5 2.5 0 0 1 21 10v7.5a2.5 2.5 0 0 1-2.5 2.5h-13A2.5 2.5 0 0 1 3 17.5z"/></symbol>
 <symbol id="i-min" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 12h14"/></symbol></svg>
 
-<div class="stage"><div class="win"><div class="native"><img src="data:image/svg+xml;base64,{{MARKSMALL}}" alt=""><span>Kön</span><span class="sp"></span><svg class="i"><use href="#i-min"/></svg><svg class="i"><use href="#i-x"/></svg></div><div id="view" class="view"></div></div>
+<div class="stage"><div class="win" id="win"><div class="native"><img src="data:image/svg+xml;base64,{{MARKSMALL}}" alt=""><span>Kön</span><span class="sp"></span><svg class="i"><use href="#i-min"/></svg><svg class="i"><use href="#i-x"/></svg></div><div id="view" class="view"></div><div id="pop" class="pop" role="tooltip" hidden></div></div>
 <div class="cap">Window 420×640 (native title bar is the OS's; only the area below is ours)</div></div>
 
 <div class="side">
@@ -156,6 +195,8 @@ body.only-ref .stage,body.only-ref .side{display:none}
  <div><h2>SoundDeck</h2><div class="chips" data-k="sd"></div></div>
  <div><h2>Bluetooth</h2><div class="chips" data-k="bt"></div></div>
  <div><h2>Phones</h2><div class="chips" data-k="phones"></div></div>
+ <div><h2>Link (phone → SoundDeck)</h2><div class="chips" data-k="link"></div></div>
+ <div><h2>Guide step</h2><div class="chips" data-k="gstep"></div></div>
  <div><h2>Pairing</h2><div class="chips" data-k="pair"></div></div>
  <div><h2>Update</h2><div class="chips" data-k="upd"></div></div>
  <div><h2>Motion</h2><div class="chips" data-k="rm"></div></div>
@@ -167,17 +208,20 @@ body.only-ref .stage,body.only-ref .side{display:none}
  <div><h2 style="font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--c-dim);margin:0 0 8px">Tray (live with state)</h2><div class="ref" id="trayref"></div></div>
 </div>
 
+<script>/*FUI*/</script>
 <script>
 const $=s=>document.querySelector(s);
 const ic=(n,c='')=>`<svg class="i ${c}"><use href="#i-${n}"/></svg>`;
-const W={screen:'home',sd:'connected',bt:'ready',phones:2,pair:'waiting',upd:'none',rm:'0'};
+const W={link:'ok',gstep:'1',pad:'0',screen:'home',sd:'connected',bt:'ready',phones:2,pair:'waiting',upd:'none',rm:'0'};
 const OPT={
- screen:[['welcome','Welcome'],['home','Home'],['pair','Pair'],['bt','Bluetooth'],['settings','Settings']],
+ screen:[['welcome','Welcome'],['guide','Guide'],['home','Home'],['pair','Pair'],['bt','Bluetooth'],['settings','Settings']],
  sd:[['connected','Connected'],['off','External control off'],['down','Not running']],
  bt:[['ready','Ready'],['off','Radio off'],['none','No adapter'],['unsupported','Unsupported'],['error','Error']],
  phones:[['0','None'],['1','One'],['2','Two']],
  pair:[['waiting','Waiting'],['success','Paired ✓'],['expired','Expired']],
  upd:[['none','None'],['avail','Available'],['busy','Installing'],['fail','Failed']],
+ link:[['ok','All good'],['waiting','Waiting for phone'],['secure-fail','Secure link failed']],
+ gstep:[['1','1 App'],['2','2 SoundDeck'],['3','3 Pair'],['4','4 Try it'],['5','4 Pad pressed']],
  rm:[['0','Full motion'],['1','Reduced']]};
 let PH=[{id:'1',n:'Phone 1',seen:'now',c:true},{id:'2',n:'Phone 2',seen:'2 h ago',c:false}];
 const BT={
@@ -190,14 +234,14 @@ const SD={connected:{c:'ok',b:'check',t:'Connected'},off:{c:'warn',b:'power',t:'
 const col=c=>({ok:'st-ok',warn:'st-warn',err:'st-err',dim:'st-dim'})[c];
 const tint=c=>({ok:'tint-ok',warn:'tint-warn',err:'tint-err',dim:''})[c];
 // deterministic placeholder QR (the real one comes from Rust: PairingView.svg)
-function qr(){let s=7,r=()=>(s=(s*16807)%2147483647)/2147483647,N=29,p='';
+function qr(seed){let s=seed||7,r=()=>(s=(s*16807)%2147483647)/2147483647,N=29,p='';
  const fin=(x,y)=>x<8&&y<8||x>=N-8&&y<8||x<8&&y>=N-8;
  for(let y=0;y<N;y++)for(let x=0;x<N;x++){let on;
   if(fin(x,y)){const lx=x%(N-7)%N,ly=y>=N-8?y-(N-7):y,fx=x>=N-8?x-(N-7):x,d=Math.max(Math.abs(fx-3),Math.abs(ly-3));on=d!=2&&d<4;if(x%(N-7)==7||y%(N-7)==7)on=false}
   else on=r()>.52;
   if(on)p+=`M${x} ${y}h1v1h-1z`}
  return `<svg viewBox="-1 -1 ${N+2} ${N+2}" shape-rendering="crispEdges"><path d="${p}" fill="#0E0F12"/></svg>`}
-const QR=qr();
+const QR=qr(),QR2=qr(42);
 
 const btVis=(s,big)=>{const b=BT[s];return `<div class="tile ${tint(b.c)} ${col(b.c)}" style="${big?'width:96px;height:96px;border-radius:28px':''}">${ic('bluetooth',big?'s48':'')}${b.slash?'<i class="slash"></i>':''}<span class="badge ${col(b.c)}">${ic(b.badge)}</span></div>`};
 const bar=(left,right='')=>`<div class="bar">${left}<span style="display:flex;gap:4px">${right}</span></div>`;
@@ -205,24 +249,87 @@ const back=`<button class="ibtn" data-go="home" aria-label="Back">${ic('back')}<
 const sdTile=()=>{const s=SD[W.sd];
  const guide=W.sd==='off'?`<div class="guide" id="guide" title="Replay"><div class="node" style="--n:0">${ic('soundboard')}</div><div class="wire" style="--n:0"></div><div class="node" style="--n:1">${ic('settings')}</div><div class="wire" style="--n:1"></div><div class="node" style="--n:2"><div class="sw"></div></div></div>`:
  W.sd==='down'?`<div class="guide"><div class="node">${ic('desktop')}</div><div class="wire"></div><div class="node shim">${ic('soundboard')}</div></div>`:'';
- return `<div class="card"><div class="hero"><div class="tile ${tint(s.c)} " style="${W.sd==='down'?'opacity:.8':''}">${ic('soundboard','s32')}<span class="badge ${col(s.c)}">${ic(s.b)}</span></div><b>${s.t}</b></div>${guide}${W.sd==='off'?'<div class="dim" style="margin-top:12px;font-size:12px;display:flex;gap:6px;align-items:center">'+ic('settings','s20')+' Settings ▸ External control</div>':''}</div>`};
+ return `<div class="card"><div class="hero"><button class="tile ${tint(s.c)}" data-pop="sd" aria-label="SoundDeck: ${s.t}" style="${W.sd==='down'?'opacity:.8':''}">${ic('soundboard','s32')}<span class="badge ${col(s.c)}">${ic(s.b)}</span></button><b>${s.t}</b></div>${guide}${W.sd==='off'?'<div class="dim" style="margin-top:12px;font-size:12px;display:flex;gap:6px;align-items:center">'+ic('settings','s20')+' Settings ▸ External control</div>':''}</div>`};
 const banner=()=>{const u=W.upd;if(u==='none')return '';
  if(u==='avail')return `<div class="banner arrive"><span class="tile sm tint-ok st-ok">${ic('download')}</span><b>v0.2.0</b><button class="ibtn acc sm" data-upd="busy" aria-label="Install">${ic('download','s20')}</button><button class="ibtn sm" data-upd="none" aria-label="Later">${ic('x','s20')}</button></div>`;
  if(u==='busy')return `<div class="banner arrive"><span class="tile sm tint-ok st-ok">${ic('download')}</span><b>v0.2.0</b><span class="dim mono">…</span><i class="prog"></i></div>`;
  return `<div class="banner err arrive"><span class="tile sm tint-err st-err">${ic('warning')}</span><b>Update failed</b><button class="ibtn sm" data-upd="busy" aria-label="Retry">${ic('refresh','s20')}</button><button class="ibtn sm" data-upd="none" aria-label="Dismiss">${ic('x','s20')}</button></div>`};
 const phoneRows=()=>PH.slice(0,+W.phones).map(p=>`<div class="phone" data-id="${p.id}"><div class="tile sm">${ic('phone')}${p.c?'<i class="dot"></i>':''}</div><div class="nm">${p.n}<small>${p.c?'connected':p.seen}</small></div><button class="ibtn sm forget" data-forget="${p.id}" aria-label="Hold to forget">${ic('trash','s20')}</button></div>`).join('');
 
+
+const CHAIN=[['adapter','bluetooth','Bluetooth adapter'],['listen','wifi','Listening'],['phone','phone','Phone'],['secure','link','Secure link'],['sd','soundboard','SoundDeck']];
+const ACT={bts:['settings','Open Bluetooth settings'],log:['folder','Open log folder'],retry:['refresh','Retry'],pair:['pair','Show pairing code'],again:['pair','Pair again'],guide:['settings','Show me how'],details:['bluetooth','Details']};
+function chain(){
+ const onPair=W.screen==='pair'||(W.screen==='guide'&&W.gstep==='3');
+ const link=onPair?(W.pair==='success'?'ok':'waiting'):(W.link==='ok'&&+W.phones===0?'waiting':W.link);
+ const st=Object.fromEntries(CHAIN.map(c=>[c[0],'idle']));
+ if(W.bt==='ready'){st.adapter='ok';st.listen='ok'}else if(W.bt==='error'){st.adapter='ok';st.listen='fail'}else st.adapter='fail';
+ if(st.listen==='ok'){
+  if(link==='waiting')st.phone='pend';
+  else{st.phone='ok';if(link==='secure-fail')st.secure='fail';else{st.secure='ok';st.sd=W.sd==='connected'?'ok':'fail'}}}
+ return st}
+function fail(st){
+ const k=['adapter','listen','secure','sd'].find(k=>st[k]==='fail');if(!k)return null;
+ return {k,r:{adapter:{off:'Bluetooth is off',none:'No Bluetooth adapter',unsupported:'Bluetooth not supported'}[W.bt],listen:'Couldn’t start Bluetooth service',secure:'Phone code didn’t match',sd:W.sd==='off'?'External control is off':'SoundDeck isn’t running'}[k],
+  a:{adapter:W.bt==='off'?['bts']:[],listen:['log','retry'],secure:['again'],sd:W.sd==='off'?['guide']:[]}[k]}}
+function popInfo(k){
+ if(k==='usb')return {t:'USB isn’t available yet. Use Bluetooth for now.',a:[]};
+ const st=chain(),f=fail(st);
+ if(k==='sd'){const d=W.sd;return {t:d==='connected'?'SoundDeck is connected. Pads on your phone will play.':d==='off'?'SoundDeck is running, but External control is off. Turn it on in its settings.':'SoundDeck isn’t running. Start it on this PC.',a:d==='off'&&W.screen!=='guide'?['guide']:[]}}
+ const s=st[k];
+ const T={adapter:{ok:'Bluetooth is on. Phones can find this PC.',fail:{off:'Bluetooth is switched off, so phones can’t find this PC. Turn it on.',none:'This PC has no Bluetooth adapter, so phones can’t pair over Bluetooth.',unsupported:'Bluetooth isn’t supported on this system.'}[W.bt]},
+  listen:{ok:'Kön is advertising its service, so your phone can connect.',fail:'Kön couldn’t start its Bluetooth service. The log has the details.'},
+  phone:{ok:'A phone is connected.',pend:'Waiting for a phone. Open Kön on it and scan the code.'},
+  secure:{ok:'The link is encrypted and the phone is verified.',fail:'The phone’s code didn’t match this PC. Pair it again.'},
+  sd:{ok:'SoundDeck is connected. Pads will play.',fail:W.sd==='off'?'External control is off in SoundDeck.':'SoundDeck isn’t running. Start it on this PC.'}}[k];
+ let a=s==='fail'&&f&&f.k===k?[...f.a]:[];
+ if(k==='phone'&&s==='pend'&&W.screen!=='pair'&&W.screen!=='guide')a=['pair'];
+ if((k==='adapter'||k==='listen')&&s!=='idle')a.push('details');
+ return {t:T[s]||'Waiting for the earlier steps.',a}}
+const chainCard=()=>{const st=chain(),f=fail(st);
+ let h='<div class="chain" role="list" aria-label="Connection steps">';
+ CHAIN.forEach(([k,i,l],n)=>{if(n)h+=`<i class="cw ${st[k]==='ok'?'ok':''}"></i>`;
+  h+=`<button class="cn ${st[k]}" role="listitem" data-pop="${k}" aria-label="${l}: ${({ok:'ok',fail:'failed',pend:'waiting',idle:'not started'})[st[k]]}">${ic(i)}${st[k]==='ok'?`<span class="badge st-ok">${ic('check')}</span>`:st[k]==='fail'?`<span class="badge st-err">${ic('warning')}</span>`:''}</button>`});
+ h+='</div>';
+ if(f)h+=`<div class="failline">${ic('warning','s20 st-err')}<span>${f.r}</span>${f.a[0]?`<button class="ibtn acc sm" data-act="${f.a[0]}" aria-label="${ACT[f.a[0]][1]}" title="${ACT[f.a[0]][1]}">${ic(ACT[f.a[0]][0],'s20')}</button>`:''}</div>`;
+ return h};
+// popover: Floating UI positions; click pins, hover/focus peek, Esc/outside closes
+let popKey=null,pinned=false,hoverT=0;
+function openPop(key,pin){const ref=document.querySelector(`[data-pop="${key}"]`),el=$('#pop');if(!ref)return closePop();
+ document.querySelectorAll('[data-pop][aria-describedby]').forEach(r=>{r.removeAttribute('aria-describedby');r.removeAttribute('aria-expanded')});
+ popKey=key;pinned=pinned||!!pin;const i=popInfo(key);
+ el.innerHTML=`<p>${i.t}</p>${i.a.length?`<div class="acts">${i.a.map((x,n)=>`<button class="pact ${n?'':'acc'}" data-act="${x}">${ic(ACT[x][0])}${ACT[x][1]}</button>`).join('')}</div>`:''}`;
+ el.hidden=false;ref.setAttribute('aria-describedby','pop');ref.setAttribute('aria-expanded','true');
+ const F=FloatingUIDOM;F.computePosition(ref,el,{placement:ref.classList.contains('cn')?'top':'bottom',middleware:[F.offset(10),F.flip(),F.shift({padding:12})]}).then(({x,y})=>{el.style.left=x+'px';el.style.top=y+'px'})}
+function closePop(){popKey=null;pinned=false;clearTimeout(hoverT);$('#pop').hidden=true;document.querySelectorAll('[data-pop][aria-describedby]').forEach(r=>{r.removeAttribute('aria-describedby');r.removeAttribute('aria-expanded')})}
+document.addEventListener('mouseover',e=>{const r=e.target.closest('[data-pop]');if(r&&!pinned){clearTimeout(hoverT);hoverT=setTimeout(()=>openPop(r.dataset.pop),250)}});
+document.addEventListener('mouseout',e=>{const r=e.target.closest('[data-pop]');if(r&&!pinned&&!(e.relatedTarget&&e.relatedTarget.closest&&e.relatedTarget.closest('#pop'))){clearTimeout(hoverT);closePop()}});
+$('#pop').addEventListener('mouseleave',()=>{if(!pinned)closePop()});
+document.addEventListener('focusin',e=>{const r=e.target.closest&&e.target.closest('[data-pop]');if(r&&!pinned)openPop(r.dataset.pop)});
+document.addEventListener('focusout',e=>{if(!pinned&&!(e.relatedTarget&&e.relatedTarget.closest&&(e.relatedTarget.closest('#pop')||e.relatedTarget.closest('[data-pop]'))))closePop()});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&popKey){const r=document.querySelector(`[data-pop="${popKey}"]`);closePop();r&&r.focus()}});
+document.addEventListener('pointerdown',e=>{if(popKey&&!e.target.closest('#pop,[data-pop]'))closePop()});
 const V={
- welcome:()=>`<div class="center welcome"><img src="data:image/svg+xml;base64,{{MARK}}" width="112" height="112" alt="Kön"><div class="nodes"><div class="node" style="--n:0">${ic('soundboard')}${W.sd==='connected'?`<span class="badge st-ok">${ic('check')}</span>`:''}</div><div class="wire" style="--n:0"></div><div class="node" style="--n:1">${ic('desktop')}</div><div class="wire" style="--n:1"></div><div class="node" style="--n:2">${ic('phone')}</div></div></div><div class="dock"><button class="ibtn acc fab" data-go="pair" aria-label="Pair phone">${ic('pair','s32')}</button></div>`,
- home:()=>`${bar(`<img class="logo" src="data:image/svg+xml;base64,{{MARKSMALL}}" alt="Kön">`,`<button class="ibtn" data-go="settings" aria-label="Settings">${ic('settings')}</button>`)}${banner()}<div class="scroll">${sdTile()}<div class="links"><button class="link" data-go="bt"><div class="tile sm ${tint(BT[W.bt].c)} ${col(BT[W.bt].c)}" style="position:relative">${ic('bluetooth')}${BT[W.bt].slash?'<i class="slash" style="width:24px"></i>':''}<i class="dot ${BT[W.bt].c==='ok'?'':BT[W.bt].c}"></i></div><span><small class="${col(BT[W.bt].c)}" style="font-size:12px;max-width:110px">${BT[W.bt].c==='ok'?BT[W.bt].d:BT[W.bt].t}</small></span></button><div class="link off"><div class="tile sm">${ic('usb')}</div><span class="pill">soon</span></div></div>${+W.phones?`<div class="phones" id="plist">${phoneRows()}</div>`:`<div class="empty"><button class="ghost" data-go="pair" aria-label="Pair phone">${ic('phone','s32')}</button></div>`}</div><div class="dock"><button class="ibtn acc fab" data-go="pair" aria-label="Pair phone">${ic('pair','s32')}${W.bt!=='ready'?`<span class="badge ${col(BT[W.bt].c)}">${ic('warning')}</span>`:''}</button></div>`,
+ welcome:()=>`<div class="center welcome"><img src="data:image/svg+xml;base64,{{MARK}}" width="112" height="112" alt="Kön"><div class="nodes"><div class="node" style="--n:0">${ic('soundboard')}${W.sd==='connected'?`<span class="badge st-ok">${ic('check')}</span>`:''}</div><div class="wire" style="--n:0"></div><div class="node" style="--n:1">${ic('desktop')}</div><div class="wire" style="--n:1"></div><div class="node" style="--n:2">${ic('phone')}</div></div></div><div class="dock" style="flex-direction:column;align-items:center;gap:8px"><button class="ibtn acc fab" data-go="guide" aria-label="Start guide">${ic('play','s32')}</button><button class="skip" data-go="home">Skip</button></div>`,
+ home:()=>`${bar(`<img class="logo" src="data:image/svg+xml;base64,{{MARKSMALL}}" alt="Kön">`,`<button class="ibtn" data-pop="usb" style="opacity:.5" aria-label="USB: coming soon">${ic('usb')}</button><button class="ibtn" data-go="settings" aria-label="Settings">${ic('settings')}</button>`)}${banner()}<div class="scroll">${sdTile()}${chainCard()}${+W.phones?`<div class="phones" id="plist">${phoneRows()}</div>`:`<div class="empty"><button class="ghost" data-go="pair" aria-label="Pair phone">${ic('phone','s32')}</button></div>`}</div><div class="dock"><button class="ibtn acc fab" data-go="pair" aria-label="Pair phone">${ic('pair','s32')}${W.bt!=='ready'?`<span class="badge ${col(BT[W.bt].c)}">${ic('warning')}</span>`:''}</button></div>`,
  pair:()=>{
-  const top=bar(`<button class="ibtn" data-go="home" aria-label="Close">${ic('x')}</button>`,`<button class="link" style="min-height:0;padding:4px 10px;border-radius:99px;gap:8px" data-go="bt"><span class="${col(BT[W.bt].c)}" style="position:relative">${ic('bluetooth','s20')}<i class="dot ${BT[W.bt].c==='ok'?'':BT[W.bt].c}" style="width:8px;height:8px;right:-4px;top:-3px"></i></span></button>`);
+  const top=bar(`<button class="ibtn" data-go="home" aria-label="Close">${ic('x')}</button>`,`<button class="link" style="min-height:0;padding:4px 10px;border-radius:99px;gap:8px" data-pop="adapter" aria-label="Bluetooth"><span class="${col(BT[W.bt].c)}" style="position:relative">${ic('bluetooth','s20')}<i class="dot ${BT[W.bt].c==='ok'?'':BT[W.bt].c}" style="width:8px;height:8px;right:-4px;top:-3px"></i></span></button>`);
   if(W.bt!=='ready')return top+`<div class="center">${btVis(W.bt,1)}<div class="t">${BT[W.bt].t}</div>${BT[W.bt].d?`<div class="${W.bt==='error'?'codechip mono':'dim d'}">${BT[W.bt].d}</div>`:''}${W.bt==='error'||W.bt==='off'?`<button class="ibtn acc" data-go="pair" aria-label="Retry">${ic('refresh')}</button>`:''}</div>`;
   if(W.pair==='success')return top+`<div class="center"><div class="big-ok draw"><svg viewBox="0 0 24 24"><path pathLength="1" d="M5 12.5l4.5 4.5L19 7.5"/></svg></div><div class="t arrive" style="animation-delay:calc(var(--dur-med)*2)">Phone 3</div><button class="ibtn acc" data-go="home" aria-label="Done">${ic('check')}</button></div>`;
   const exp=W.pair==='expired';
-  return top+`<div class="center" style="gap:0"><div class="qrwrap"><div class="${exp?'':'breath'} qr-b" style="border-radius:var(--radius-lg)"><div class="qr ${exp?'stale':''}" id="qrcard">${QR}${exp?`<button class="ibtn acc" data-pair="waiting" aria-label="New code">${ic('refresh','s32')}</button>`:''}</div></div></div><div class="expiry" ${exp?'style="opacity:.4"':''}>${exp?'':'<i id="exp"></i>'}</div></div><div class="xfer" style="padding:var(--space-lg) 0">${ic('desktop')}${exp?'':'<span class="dots"><i></i><i></i><i></i></span>'}${ic('phone')}</div>`},
+  return top+`<div class="center" style="gap:0"><div class="qrwrap"><div class="${exp?'':'breath'} qr-b" style="border-radius:var(--radius-lg)"><div class="qr ${exp?'stale':''}" id="qrcard">${QR}${exp?`<button class="ibtn acc" data-pair="waiting" aria-label="New code">${ic('refresh','s32')}</button>`:''}</div></div></div><div class="expiry" ${exp?'style="opacity:.4"':''}>${exp?'':'<i id="exp"></i>'}</div></div><div style="padding-bottom:var(--space-sm)">${chainCard()}</div>`},
+ guide:()=>{const g=Math.min(+W.gstep,4),hit=W.gstep==='5';
+  const dn=i=>i<g||(i===g&&[0,false,W.sd==='connected',W.pair==='success',hit][i]);
+  const steps='<ol class="steps" aria-label="Setup steps">'+[1,2,3,4].map(i=>(i>1?`<li class="cw ${dn(i-1)?'ok':''}" role="presentation"></li>`:'')+`<li class="${dn(i)?'done':''}" ${i===g?'aria-current="step"':''} aria-label="Step ${i}${dn(i)?' done':''}">${dn(i)?'<svg viewBox="0 0 24 24" class="draw"><path pathLength="1" d="M5 12.5l4.5 4.5L19 7.5"/></svg>':i}</li>`).join('')+'</ol>';
+  const body=[0,
+   `<div class="gqr">${QR2}</div><div class="xfer">${ic('download')}${ic('phone')}</div><div class="line">Get Kön on your phone</div>`,
+   `<div style="width:100%">${sdTile()}</div><div class="line">${W.sd==='connected'?'SoundDeck is connected':'Turn on External control'}</div>`,
+   W.pair==='success'?`<div class="big-ok draw"><svg viewBox="0 0 24 24"><path pathLength="1" d="M5 12.5l4.5 4.5L19 7.5"/></svg></div><div class="line">Phone 3</div>`:`<div class="breath" style="border-radius:var(--radius-lg)"><div class="qr" style="width:196px;height:196px">${QR}</div></div><div class="xfer">${W.pair==='expired'?'':'<span class="dots"><i></i><i></i><i></i></span>'}</div><div class="line">Scan with Kön</div>`,
+   `<div style="position:relative"><div class="pads ${hit?'hit':''}">${'<i></i>'.repeat(9)}</div>${hit?`<span class="badge st-ok draw" style="width:40px;height:40px;right:-14px;bottom:-14px;background:var(--c-bg);box-shadow:0 0 0 3px var(--c-bg)"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path pathLength="1" d="M5 12.5l4.5 4.5L19 7.5"/></svg></span>`:''}</div><div class="line">${hit?'It works':'Tap a pad on your phone'}</div>`][g];
+  const ok=g===1||dn(g),dis=ok?'':'disabled style="opacity:.35;pointer-events:none"';
+  return bar(g>1?`<button class="ibtn" data-gprev aria-label="Back">${ic('back')}</button>`:'<span class="ibtn"></span>',`<button class="skip" data-go="home">Skip</button>`)+steps+`<div class="gbody">${body}</div><div class="dock">${g<4?`<button class="ibtn acc fab" data-gnext aria-label="Next" ${dis}>${ic('next','s32')}</button>`:`<button class="ibtn acc fab" data-go="home" aria-label="Finish" ${dis}>${ic('check','s32')}</button>`}</div>`},
  bt:()=>bar(back)+`<div class="center">${btVis(W.bt,1)}<div class="t">${BT[W.bt].t}</div>${BT[W.bt].d?`<div class="${W.bt==='error'?'codechip mono':W.bt==='ready'?'dim mono':'dim d'}">${BT[W.bt].d}</div>`:''}${W.bt==='error'||W.bt==='off'?`<button class="ibtn acc" data-bt="ready" aria-label="Check again">${ic('refresh')}</button>`:''}${W.bt==='off'?'<span class="dots shim"><i></i><i></i><i></i></span>':''}</div>`,
- settings:()=>bar(back)+`<div class="row">${ic('power')}<b>Start on login</b><label class="toggle"><input type="checkbox" id="auto" checked><i></i></label></div><div class="row">${ic('refresh')}<b>v0.1.0</b><button class="ibtn sm" data-upd="avail" aria-label="Check for updates">${ic('download','s20')}</button></div>`
+ settings:()=>bar(back)+`<div class="row">${ic('power')}<b>Start on login</b><label class="toggle"><input type="checkbox" id="auto" checked><i></i></label></div><button class="row tap" data-go="guide" style="width:100%;text-align:left">${ic('play')}<b>Guide</b>${ic('next','dim')}</button><div class="row">${ic('refresh')}<b>v0.1.0</b><button class="ibtn sm" data-upd="avail" aria-label="Check for updates">${ic('download','s20')}</button></div>`
 };
 let prev=null,tm=0;
 function render(){
@@ -236,6 +343,7 @@ function render(){
  const g=$('#guide');if(g)g.onclick=()=>{const c=g.cloneNode(true);g.replaceWith(c);c.onclick=g.onclick};
  const e=$('#exp');if(e)e.addEventListener('animationend',()=>{W.pair='expired';render()});
  document.querySelectorAll('.forget').forEach(b=>hold(b,()=>forget(b.dataset.forget)));
+ if(popKey)openPop(popKey);
  // references
  $('#btgal').innerHTML=Object.keys(BT).map(k=>`<div>${btVis(k)}${{ready:'ready',off:'off',none:'no adapter',unsupported:'unsupported',error:'error'}[k]}</div>`).join('');
  const sd=SD[W.sd],bt=BT[W.bt],upd=W.upd!=='none',warn=W.sd!=='connected'||W.bt!=='ready';
@@ -255,10 +363,13 @@ function forget(id){const row=document.querySelector(`.phone[data-id="${id}"]`);
   for(const c of list.children){const dy=tops.get(c)-c.getBoundingClientRect().top;if(dy)c.animate([{transform:`translateY(${dy}px)`},{transform:'none'}],{duration:240,easing:'cubic-bezier(.2,0,0,1)'})}
   chipsOnly()},W.rm==='1'?0:120)}
 function chipsOnly(){document.querySelector('[data-k="phones"]').innerHTML=OPT.phones.map(([v,l])=>`<button class="chip ${String(W.phones)===v?'on':''}" data-k="phones" data-v="${v}">${l}</button>`).join('')}
-document.addEventListener('click',e=>{const t=e.target.closest('[data-k],[data-go],[data-upd],[data-pair],[data-bt]');if(!t)return;
- const d=t.dataset;
+document.addEventListener('click',e=>{const pp=e.target.closest('[data-pop]');if(pp&&!e.target.closest('#pop')){pinned=false;if(popKey===pp.dataset.pop&&!$('#pop').hidden){closePop()}else openPop(pp.dataset.pop,true);return}
+ const t=e.target.closest('[data-k],[data-go],[data-upd],[data-pair],[data-bt],[data-act],[data-gnext],[data-gprev]');if(!t)return;
+ const d=t.dataset;if(d.act!==undefined){const a=d.act;closePop();if(a==='pair'||a==='again'){W.screen='pair';W.pair='waiting'}else if(a==='guide'){W.screen='guide';W.gstep='2'}else if(a==='details')W.screen='bt';else if(a==='retry')W.link='ok';render();return}
+ if(d.gnext!==undefined){W.gstep=String(Math.min(4,Math.min(+W.gstep,4)+1));if(W.gstep==='3')W.pair='waiting';render();return}
+ if(d.gprev!==undefined){W.gstep=String(Math.max(1,+W.gstep-1));render();return}
  if(d.k){if(d.k==='phones'&&+d.v>PH.length)PH=[{id:'1',n:'Phone 1',seen:'now',c:true},{id:'2',n:'Phone 2',seen:'2 h ago',c:false}];W[d.k]=d.v;if(d.k==='pair'||d.k==='bt')W.screen=d.k==='bt'?(W.screen==='pair'?'pair':'bt'):'pair'}
- else if(d.go){W.screen=d.go;if(d.go==='pair'&&W.pair!=='expired')W.pair='waiting'}
+ else if(d.go){W.screen=d.go;if(d.go==='guide'){W.gstep='1';W.pair='waiting'}closePop();if(d.go==='pair'&&W.pair!=='expired')W.pair='waiting'}
  else if(d.upd)W.upd=d.upd; else if(d.pair)W.pair=d.pair; else if(d.bt)W.bt=d.bt;
  render()});
 // demo: tapping QR = the phone scanned it
@@ -267,4 +378,6 @@ document.addEventListener('dblclick',e=>{if(e.target.closest('#qrcard')){W.pair=
 new URLSearchParams(location.hash.slice(1)).forEach((v,k)=>{if(k==='frame')document.body.classList.add('only-frame');else if(k==='only')document.body.classList.add('only-'+v);else W[k]=v});
 if(W.phones==0)PH=[];else if(W.phones==1)PH=PH.slice(0,1);
 render();
+if(W.pop){document.head.insertAdjacentHTML("beforeend","<style>.pop{animation:none!important}</style>")}
+if(W.pop)setTimeout(()=>openPop(W.pop,true),150);
 </script></body></html>
