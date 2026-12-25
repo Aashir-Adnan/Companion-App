@@ -10,9 +10,9 @@ impl Transport for TcpTransport {
     fn name(&self) -> &'static str {
         "tcp-dev"
     }
-    async fn serve(&self, accept: Accept, ready: Ready) -> anyhow::Result<()> {
+    async fn serve(&self, accept: Accept, report: Report) -> anyhow::Result<()> {
         let l = TcpListener::bind(("127.0.0.1", self.0)).await?;
-        ready(&l.local_addr()?.to_string());
+        report(State::Ready, &l.local_addr()?.to_string());
         loop {
             let (s, peer) = l.accept().await?;
             accept(Box::new(s), format!("tcp {peer}"));

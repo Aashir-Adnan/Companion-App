@@ -87,3 +87,21 @@ async fn qr_payload_has_name_bt_and_secret() {
     assert!(v.svg.contains("<svg"));
     assert!(app.state().phones.iter().all(|p| p.id != "")); // pending pairing is not listed until used
 }
+
+#[tokio::test]
+async fn bluetooth_and_usb_report_real_states() {
+    let (app, _p, _s, _d) = start().await;
+    let mut bt = None;
+    for _ in 0..100 {
+        bt = app.state().transports.into_iter().find(|t| t.name == "bluetooth");
+        if bt.is_some() { break }
+        tokio::time::sleep(Duration::from_millis(100)).await;
+    }
+    let bt = bt.expect("bluetooth never reported a state");
+    eprintln!("bluetooth: {:?} {}", bt.state, bt.detail);
+    assert!(!bt.detail.is_empty(), "every state carries an address or a message");
+    let usb = app.state().transports.into_iter().find(|t| t.name == "usb").unwrap();
+    assert_eq!(usb.state, companion_core::transport::State::Unsupported); // never claim USB works while it is a stub
+    let v = app.begin_pairing().unwrap();
+    assert_eq!(v.bt_ready, bt.ok);
+}
