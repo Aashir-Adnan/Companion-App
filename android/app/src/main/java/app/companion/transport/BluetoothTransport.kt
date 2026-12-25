@@ -26,7 +26,6 @@ class BluetoothTransport(private val ctx: Context, private val mac: String) : Tr
         val addr = BtErrors.normalizeMac(mac) ?: throw IOException("bad Bluetooth address '$mac'")
         val dev = adapter.getRemoteDevice(addr)
         Log.i(TAG, "connect $addr uuid=$SERVICE_UUID bond=${dev.bondState}")
-        adapter.cancelDiscovery()
         val t0 = System.currentTimeMillis()
         val sock = try {
             connect(insecure = true) { dev.createInsecureRfcommSocketToServiceRecord(SERVICE_UUID) }
