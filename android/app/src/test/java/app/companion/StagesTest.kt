@@ -66,4 +66,10 @@ class StagesTest {
         val c = LinkState.Connected("wifi", Ready(emptyList(), null, null, null, org.json.JSONObject()))
         assertTrue(rows(c, bt = false, perm = false, sd = "connected", btRequired = false).all { it.status == OK })
     }
+
+    @Test fun wifiFailureShowsEvenWithBluetoothOff() {
+        val r = buildChecklist("PC", true, false, true, LinkState.Failed("x", "wifi: refused", Stage.Computer, wifi = app.companion.transport.NetFail.Kind.Refused), null)
+        val bad = r.single { it.status == StageStatus.Bad }
+        assertEquals(Stage.Computer, bad.stage); assertTrue(bad.reason!!.contains("firewall"))
+    }
 }
