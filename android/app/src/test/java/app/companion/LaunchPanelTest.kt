@@ -12,9 +12,8 @@ class LaunchPanelTest {
         assertNotEquals(launchIcon("app"), launchIcon("spotify"))
     }
     @Test fun statusLines() {
-        assertEquals("Starting…", launchStatus(ItemState.Launching, null))
-        assertEquals("nope", launchStatus(ItemState.Failed, "nope"))
-        assertEquals("Couldn't start", launchStatus(ItemState.Failed, null))
-        assertEquals("", launchStatus(null, null))
+        assertEquals(R.string.launch_starting, launchStatus(ItemState.Launching))
+        assertEquals(R.string.launch_failed, launchStatus(ItemState.Failed))
+        assertNull(launchStatus(null))
     }
 }
