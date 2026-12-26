@@ -122,7 +122,7 @@ private fun Pad(s: Sound, st: DeckState, a: DeckActions, boardId: String) {
             Box(Modifier.align(Alignment.TopStart).fillMaxWidth().height(5.dp).graphicsLayer { scaleX = progress(); transformOrigin = TransformOrigin(0f, 0f) }.background(Tokens.Greek.flame))
             if (voice.loop) EngIc(R.drawable.ic_refresh, face, Modifier.align(Alignment.TopEnd).padding(top = 10.dp, end = 6.dp), 14.dp)
         }
-        Engraved(s.title, face, Modifier.align(if (img != null) Alignment.BottomCenter else Alignment.Center).fillMaxWidth().padding(horizontal = 6.dp, vertical = 6.dp), size = 12.sp, maxLines = 2)
+        Engraved(s.title, face, Modifier.align(if (img != null) Alignment.BottomCenter else Alignment.Center).fillMaxWidth().padding(horizontal = 4.dp, vertical = 6.dp), size = 11.sp) // one line: a long single word would split mid-word on two
     }
 }
 

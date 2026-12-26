@@ -108,6 +108,7 @@ private fun Modifier.androidx_top() = this.then(Modifier.padding(top = 56.dp, st
 
 private val stageRows = { link: LinkState, bt: Boolean, perm: Boolean, sd: String? -> buildChecklist("Studio-PC", true, bt, perm, link, sd) }
 private val conn = LinkState.Connected("bluetooth", app.companion.proto.Ready(emptyList(), null, null, null, org.json.JSONObject()))
+@Preview(device = SPEC) @Composable fun PvCredits() = P { CreditsScreen {} }
 @Preview(device = SPEC) @Composable fun PvChecklistConnecting() = P { ChecklistScreen("Studio-PC", stageRows(LinkState.Connecting("bluetooth"), true, true, null), {}, {}) }
 @Preview(device = SPEC) @Composable fun PvChecklistBtOff() = P { ChecklistScreen("Studio-PC", stageRows(LinkState.Connecting("bluetooth"), false, true, null), {}, {}) }
 @Preview(device = SPEC) @Composable fun PvChecklistPerm() = P { ChecklistScreen("Studio-PC", stageRows(LinkState.Connecting("bluetooth"), true, false, null), {}, {}) }
@@ -119,6 +120,7 @@ private val conn = LinkState.Connected("bluetooth", app.companion.proto.Ready(em
 @Preview(device = SPEC) @Composable fun PvGuidePerms() = P { GuideScreen(true, false, {}, {}, {}, {}) }
 
 val PREVIEWS: Map<String, @Composable () -> Unit> = mapOf<String, @Composable () -> Unit>(
+    "PvCredits" to { PvCredits() },
     "PvNotPaired" to { PvNotPaired() },
     "PvGarageMany" to { PvGarageMany() },
     "PvCameraPerm" to { PvCameraPerm() },
