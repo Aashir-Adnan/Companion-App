@@ -30,6 +30,7 @@ class HomePage(val id: String, @androidx.annotation.StringRes val title: Int, va
 val HomePages: List<HomePage> = listOf(
     HomePage("club", R.string.page_soundboard, R.drawable.ic_soundboard) { h, active -> ClubPage(h.deck, h.deckActions, active) },
     HomePage("living", R.string.page_spotify, R.drawable.ic_music) { h, active -> LivingPage(h.media, h.mediaActions, active) },
+    HomePage("clock", R.string.page_clock, R.drawable.ic_clock) { _, active -> ClockPage(active) },
     HomePage("garage", R.string.page_settings, R.drawable.ic_settings, required = true) { h, active -> GaragePage(h.garage, h.garageActions, active) },
 )
 
