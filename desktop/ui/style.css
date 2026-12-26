@@ -1,5 +1,10 @@
 /* Kön desktop: ancient Greek kit (marble blocks, cast bronze, terracotta, olive). Colours/fonts/textures: greek-tokens.css; motion/space: tokens.css.
    Text is always carved into the face of its component (engraved shadow); there are no free-standing bars behind text. */
+/* desktop-only wall decoration (not in the shared design/web export): soft weathering blotches, meander frieze; static */
+:root{
+  --g-weather:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='520' height='760'%3E%3Cfilter id='w'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.012 .03' numOctaves='3' seed='7' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .42 0 0 0 0 .34 0 0 0 0 .24 0 0 0 -1.4 .54'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23w)'/%3E%3C/svg%3E");
+  --g-meander:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='10'%3E%3Cpath d='M0 9h12V1H4v5h5V4' fill='none' stroke='%23c2643c' stroke-width='1.6'/%3E%3C/svg%3E");
+}
 *{box-sizing:border-box}
 body{margin:0;background:var(--g-weather) center/cover no-repeat,var(--g-tex-marble),var(--g-wall);color:var(--g-ink);font:15px/1.35 var(--g-font-body);overflow:hidden;user-select:none;-webkit-user-select:none;position:relative}
 /* frieze: a terracotta meander along the top edge (decoration only, never under text) */
