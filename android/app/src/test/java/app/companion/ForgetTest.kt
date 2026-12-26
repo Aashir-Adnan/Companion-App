@@ -37,12 +37,12 @@ private fun fakePrefs(): SharedPreferences {
 class ForgetTest {
     @Test fun clearRemovesPairingKeepsUiPrefs() {
         val st = PairingStore(fakePrefs())
-        st.keepAwake = false
+        st.disabledPages = setOf("living")
         st.save(Pairing("PC", "AA:BB:CC:DD:EE:FF", ByteArray(32) { 1 }))
         assertNotNull(st.load())
         st.clear()
         assertNull(st.load())
-        assertFalse(st.keepAwake)
+        assertEquals(setOf("living"), st.disabledPages)
     }
 
     /** The old guard (`if job.isActive return`) dropped the relaunch while the cancelled loop was still unwinding. */

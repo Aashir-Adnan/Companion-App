@@ -33,11 +33,7 @@ import app.companion.R
 import app.companion.sounddeck.DeckState
 import app.companion.sounddeck.Sound
 import app.companion.sounddeck.SoundDeckModule
-import app.companion.scenery.SceneData
-import app.companion.scenery.SceneView
-import app.companion.scenery.hueRotate
-import app.companion.scenery.rememberSceneClock
-import app.companion.scenery.wave
+import app.companion.scenery.*
 import app.companion.ui.theme.Tokens
 
 private val PadPalette = with(Tokens.Colors) { listOf(padCoral, padAmber, padLime, padSky, padViolet, padPink) }
@@ -49,28 +45,18 @@ class DeckActions(val press: (Sound, String) -> Unit = { _, _ -> }, val release:
     constructor(m: SoundDeckModule) : this({ s, b -> m.press(s.id, b) }, m::release, m::activateBoard)
 }
 
-/** Soundboard page: a club. The pads live on the DJ controller (anchor "pads"); boards switch from chips on top. */
+/** Soundboard page: an amphitheatre in the ruins. The pads fill the stone tablet (kit anchor "focal"); boards switch from chips on top. */
 @Composable
 fun ClubPage(st: DeckState, a: DeckActions, active: Boolean) {
-    val t = rememberSceneClock(active)
-    SceneView(SceneData.club, fx = { l, s ->
-        if (l.name.startsWith("crowd")) { // six crowd layers bob out of step
-            val i = l.name.last() - '0'; val ms = Tokens.Motion.LoopBob + i * 80
-            dy = -wave(t.value, ms, (i * 420 + if (l.name.contains("front")) 200 else 0) / ms.toFloat()) * 0.0055f * s.h
-        } else if (l.name == "beams") {
-            filter = hueRotate((t.value % Tokens.Motion.LoopHue) * 360f / Tokens.Motion.LoopHue)
-            alpha = 1f - .3f * wave(t.value, Tokens.Motion.LoopBreathe)
-        }
-    }) { sc ->
-        val navTop = sc.h - WindowInsets.navigationBars.getBottom(LocalDensity.current) - with(LocalDensity.current) { 52.dp.toPx() }
-        with(sc) { Box(Modifier.anchor("pads", maxBottom = navTop)) { PadArea(st, a) } }
-        if (st.boards.size > 1) BoardChips(st, a, Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(top = 6.dp))
-    }
+    KitScene(SceneData.soundboard, active, overlay = { sc ->
+        with(sc) { Box(Modifier.anchor("focal")) { PadArea(st, a) } }
+        if (st.boards.size > 1) BoardChips(st, a, Modifier.align(Alignment.TopStart).statusBarsPadding().padding(top = 6.dp))
+    })
 }
 
 @Composable
 private fun BoardChips(st: DeckState, a: DeckActions, modifier: Modifier) =
-    LazyRow(modifier.fillMaxWidth(), contentPadding = PaddingValues(horizontal = Tokens.Space.md), horizontalArrangement = Arrangement.spacedBy(Tokens.Space.sm, Alignment.CenterHorizontally)) {
+    LazyRow(modifier.fillMaxWidth(), contentPadding = PaddingValues(horizontal = Tokens.Space.md), horizontalArrangement = Arrangement.spacedBy(Tokens.Space.sm)) { // left-aligned: the update banner sits top-right
         items(st.boards, key = { it.id }) { b ->
             val on = b.id == st.active?.id
             Box(Modifier.heightIn(min = 48.dp).pressable(onTap = { a.board(b.id) }), Alignment.Center) { // 48dp touch box, 36dp chip

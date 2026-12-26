@@ -95,7 +95,7 @@ fun StatusScreen(title: String, sub: String? = null, onSettings: (() -> Unit)? =
 private fun Modifier.pointerLong(f: () -> Unit) = pointerInput(Unit) { detectTapGestures(onLongPress = { f() }) }
 
 @Composable fun UpdateBanner(version: String, onInstall: () -> Unit, onLater: () -> Unit, modifier: Modifier = Modifier) {
-    Row(modifier.fillMaxWidth().riseIn().clip(RoundedCornerShape(Tokens.Radius.lg)).background(Deck.bezel).padding(start = 12.dp, top = 8.dp, bottom = 8.dp, end = 8.dp),
+    Row(modifier.widthIn(max = 400.dp).fillMaxWidth().riseIn().clip(RoundedCornerShape(Tokens.Radius.lg)).background(Deck.bezel).padding(start = 12.dp, top = 8.dp, bottom = 8.dp, end = 8.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         Box(Modifier.size(36.dp).clip(CircleShape).background(Deck.accent.copy(alpha = .25f)), Alignment.Center) { Ic(R.drawable.ic_download, tint = Tokens.Colors.accentBright) }
         Text(version, Modifier.weight(1f), color = Deck.text, fontWeight = FontWeight.SemiBold)

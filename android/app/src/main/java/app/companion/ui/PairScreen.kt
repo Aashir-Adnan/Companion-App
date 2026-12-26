@@ -96,6 +96,8 @@ private fun ScanScreen(onFound: (Pairing) -> Unit, onBadCode: () -> Unit, onCanc
 }
 
 /** Scrim with a rounded cut-out, corner brackets (accent -> green when found, red on a wrong code) and a scan line (translationY). */
+private val Finder = 200.dp // landscape: leaves room for the hint below
+
 @Composable
 private fun Viewfinder(ok: Boolean, bad: Boolean) {
     val reduced = rememberReducedMotion()
@@ -105,13 +107,13 @@ private fun Viewfinder(ok: Boolean, bad: Boolean) {
     val color = if (ok) Tokens.Colors.success else if (bad) Tokens.Colors.error else Tokens.Colors.accentBright
     Box(Modifier.fillMaxSize(), Alignment.Center) {
         Canvas(Modifier.fillMaxSize()) {
-            val side = 240.dp.toPx(); val tl = Offset((size.width - side) / 2, (size.height - side) / 2 - 30.dp.toPx())
+            val side = Finder.toPx(); val tl = Offset((size.width - side) / 2, (size.height - side) / 2 - 20.dp.toPx())
             val r = 20.dp.toPx()
             val hole = Path().apply { addRoundRect(RoundRect(tl.x, tl.y, tl.x + side, tl.y + side, CornerRadius(r))) }
             val scrim = Path().apply { fillType = PathFillType.EvenOdd; addRect(androidx.compose.ui.geometry.Rect(0f, 0f, size.width, size.height)); addPath(hole) }
             drawPath(scrim, Color(0xAA000000))
         }
-        Box(Modifier.size(240.dp).offset(y = (-30).dp).graphicsLayer { scaleX = snap.value; scaleY = snap.value }) {
+        Box(Modifier.size(Finder).offset(y = (-20).dp).graphicsLayer { scaleX = snap.value; scaleY = snap.value }) {
             Canvas(Modifier.fillMaxSize()) {
                 val s = size.width; val r = 20.dp.toPx(); val L = 56.dp.toPx(); val w = 5.dp.toPx()
                 val p = Path().apply {
@@ -123,7 +125,7 @@ private fun Viewfinder(ok: Boolean, bad: Boolean) {
                 drawPath(p, color, style = Stroke(w, cap = StrokeCap.Round, join = StrokeJoin.Round))
             }
             if (ok) Box(Modifier.align(Alignment.Center).size(56.dp).background(Tokens.Colors.success, androidx.compose.foundation.shape.CircleShape), Alignment.Center) { DrawnCheck(size = 32.dp) }
-            else Box(Modifier.padding(horizontal = 12.dp).fillMaxWidth().height(2.dp).graphicsLayer { translationY = line.value * 236.dp.toPx() }.background(color, androidx.compose.foundation.shape.CircleShape))
+            else Box(Modifier.padding(horizontal = 12.dp).fillMaxWidth().height(2.dp).graphicsLayer { translationY = line.value * (Finder - 4.dp).toPx() }.background(color, androidx.compose.foundation.shape.CircleShape))
         }
     }
 }

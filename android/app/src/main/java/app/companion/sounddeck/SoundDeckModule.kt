@@ -123,9 +123,7 @@ class SoundDeckModule : Module {
         command("sound.release", JSONObject().put("pressId", pid))
     }
 
-    fun stopAll() = command("playback.stopAll")
     fun activateBoard(id: String) { _state.update { it.copy(activeBoardId = id) }; command("board.activate", JSONObject().put("boardId", id)); requestImages() }
-    fun setVolume(v: Float) { _state.update { it.copy(volume = v) }; command("volume.set", JSONObject().put("bus", "soundboardVirtual").put("value", v.toDouble())) }
 
     companion object {
         fun parseBoard(j: JSONObject) = Board(j.optString("id"), j.optString("name"), j.optString("color"),

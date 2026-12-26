@@ -69,11 +69,15 @@ fun ChecklistScreen(pc: String, rows: List<StageRow>, onFix: (Fix) -> Unit, onSe
             Text(pc, color = Deck.text, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
             IconBtn(R.drawable.ic_settings, "Settings", onSettings, ghost = true, size = 48.dp)
         }
-        Column(Modifier.weight(1f).fillMaxWidth().padding(horizontal = Tokens.Space.xl), Arrangement.spacedBy(24.dp, Alignment.CenterVertically)) {
+        Column(Modifier.weight(1f).fillMaxWidth().padding(horizontal = Tokens.Space.xl), Arrangement.spacedBy(RowGap, Alignment.CenterVertically)) {
             rows.forEachIndexed { i, r -> ChecklistRow(r, pc, last = i == rows.lastIndex, onFix) }
         }
     }
 }
+
+// Landscape: five 52dp rows + gaps fit the ~310dp left under the header.
+private val RowH = 52.dp
+private val RowGap = 8.dp
 
 @Composable
 private fun ChecklistRow(r: StageRow, pc: String, last: Boolean, onFix: (Fix) -> Unit) {
@@ -84,13 +88,13 @@ private fun ChecklistRow(r: StageRow, pc: String, last: Boolean, onFix: (Fix) ->
     val tint = when (r.status) { StageStatus.Ok -> Tokens.Colors.success; StageStatus.Now -> Tokens.Colors.accentBright; StageStatus.Bad -> Tokens.Colors.error; StageStatus.Dim -> Deck.dim }
     val pulse = infinite(1800, easing = Tokens.Motion.easeOut)
     val desc = "${r.stage.label()}: " + when (r.status) { StageStatus.Ok -> "done"; StageStatus.Now -> "in progress"; StageStatus.Bad -> "failed, ${r.reason}"; StageStatus.Dim -> "waiting" }
-    Row(Modifier.fillMaxWidth().height(56.dp).graphicsLayer { alpha = if (r.status == StageStatus.Dim) .35f else 1f }
-        .drawBehind { if (!last) { val x = 28.dp.toPx(); val y0 = 56.dp.toPx(); val h = 24.dp.toPx()
+    Row(Modifier.fillMaxWidth().height(RowH).graphicsLayer { alpha = if (r.status == StageStatus.Dim) .35f else 1f }
+        .drawBehind { if (!last) { val x = (RowH / 2).toPx(); val y0 = RowH.toPx(); val h = RowGap.toPx()
             drawLine(Deck.bezel, Offset(x, y0), Offset(x, y0 + h), 2.dp.toPx()); drawLine(Tokens.Colors.accent, Offset(x, y0), Offset(x, y0 + h * line.value), 2.dp.toPx()) } },
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Tokens.Space.md)) {
         val fix = r.fix
         Explain(explain(r, pc), fix?.icon(), fix?.label() ?: "", { fix?.let(onFix) }) { open ->
-            Box(Modifier.size(56.dp).semantics { contentDescription = desc }.pressable(onTap = open).clip(CircleShape).background(Deck.panel)
+            Box(Modifier.size(RowH).semantics { contentDescription = desc }.pressable(onTap = open).clip(CircleShape).background(Deck.panel)
                 .then(if (bad) Modifier.border(2.dp, tint, CircleShape) else Modifier), Alignment.Center) {
                 if (r.status == StageStatus.Now) Box(Modifier.fillMaxSize().graphicsLayer { scaleX = 1f + .6f * pulse.value; scaleY = scaleX; alpha = .45f * (1f - pulse.value) }.border(2.dp, tint, CircleShape))
                 Ic(r.stage.icon(bad), tint = tint)

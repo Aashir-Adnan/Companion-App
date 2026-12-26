@@ -77,11 +77,11 @@ fun GuideScreen(btGranted: Boolean, camGranted: Boolean, onBt: () -> Unit, onCam
         }
         Column(Modifier.weight(1f).fillMaxWidth().padding(horizontal = Tokens.Space.xl), Arrangement.Center, Alignment.CenterHorizontally) {
             key(step) {
-                Column(Modifier.riseIn(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(Tokens.Space.xxl)) {
+                Column(Modifier.riseIn(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(Tokens.Space.xl)) {
                     when (step) {
                         0 -> Orb(R.drawable.ic_desktop, tint = Tokens.Colors.accentBright, ring = true, badge = R.drawable.ic_download)
                         1 -> Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Tokens.Space.lg)) { Orb(R.drawable.ic_soundboard); DemoToggle() }
-                        2 -> Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(Tokens.Space.xl)) { Orb(R.drawable.ic_pair, tint = Tokens.Colors.accentBright, ring = true); Chain(R.drawable.ic_desktop, R.drawable.ic_phone) }
+                        2 -> Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Tokens.Space.xl)) { Orb(R.drawable.ic_pair, tint = Tokens.Colors.accentBright, ring = true); Chain(R.drawable.ic_desktop, R.drawable.ic_phone) } // side by side: landscape height
                         3 -> Row(horizontalArrangement = Arrangement.spacedBy(Tokens.Space.xl)) { PermTile(R.drawable.ic_bluetooth, "Allow Bluetooth", btGranted, onBt); PermTile(R.drawable.ic_camera, "Allow Camera", camGranted, onCam) }
                         else -> ScanHero()
                     }

@@ -22,7 +22,7 @@ private val demo = DeckState(boards = listOf(
     Board("a", "Stream", "#F2735B", listOf("Airhorn", "Applause", "Rimshot", "Trombone", "Boom", "Dramatic", "Crickets", "Bruh", "Ding").map { Sound(it, it, "", false) }),
     Board("b", "Memes", "#9B7BF0", listOf(Sound("o", "Oof", "", false))), Board("c", "Intro", "#4FA8F0", emptyList())), activeBoardId = "a")
 private val now get() = System.currentTimeMillis()
-private const val SPEC = "spec:width=360dp,height=740dp,dpi=420"
+private const val SPEC = "spec:width=800dp,height=360dp,dpi=420"
 
 @Preview(device = SPEC) @Composable fun PvNotPaired() = P { NotPairedScreen({}, {}) }
 @Preview(device = SPEC) @Composable fun PvCameraPerm() = P { CameraPermScreen({}, {}) }
@@ -34,12 +34,15 @@ private const val SPEC = "spec:width=360dp,height=740dp,dpi=420"
 @Preview(device = SPEC) @Composable fun PvDeckPlaying() = P { ClubPage(demo.copy(voices = listOf(Voice("Airhorn", now - 800, 2000, false), Voice("Crickets", now - 500, 4000, true))), DeckActions(), false) }
 @Preview(device = SPEC) @Composable fun PvDeckLoading() = P { ClubPage(DeckState(), DeckActions(), false) }
 @Preview(device = SPEC) @Composable fun PvDeckEmpty() = P { ClubPage(demo.copy(activeBoardId = "c"), DeckActions(), false) }
-@Preview(device = SPEC) @Composable fun PvUpdateBanner() = P { Box { ClubPage(demo, DeckActions(), false); UpdateBanner("0.2.0", {}, {}, Modifier.androidx_top()) } }
+@Preview(device = SPEC) @Composable fun PvUpdateBanner() = P { Box { ClubPage(demo, DeckActions(), false); UpdateBanner("0.2.0", {}, {}, Modifier.align(androidx.compose.ui.Alignment.TopEnd).androidx_top()) } }
 @Preview(device = SPEC) @Composable fun PvUpdateDialog() = P { Box { ClubPage(demo, DeckActions(), false); UpdateDialog("0.2.0", {}, {}) } }
-@Preview(device = SPEC) @Composable fun PvSettings() = P { GaragePage(GarageState("Studio-PC", "Bluetooth", true, "0.1.0"), GarageActions(), false) }
+@Preview(device = SPEC) @Composable fun PvSettings() = P { GaragePage(GarageState("Studio-PC", "Bluetooth", "0.1.0"), GarageActions(), false) }
+/** The board with the planned pages registered (stand-in icons): how it scales past four pages. */
+@Preview(device = SPEC) @Composable fun PvGarageMany() = P { GaragePage(GarageState("Studio-PC", "Bluetooth", "0.4.1", disabled = setOf("launcher", "living")), GarageActions(), false,
+    HomePages.dropLast(1) + listOf("clock" to "Clock face", "claude" to "Claude monitor", "launcher" to "Launcher", "clip" to "Clip", "match" to "Match alerts").map { (id, t) -> HomePage(id, t, R.drawable.ic_desktop) { _, _ -> } } + HomePages.last()) }
 @Preview(device = SPEC) @Composable fun PvMedia() = P { LivingPage(MediaState(available = true, playing = true, title = "Neon Tides", artist = "Aria Vale", volume = .6f, glow = 0xFFE86AA8.toInt()), MediaActions(), false) }
 @Preview(device = SPEC) @Composable fun PvMediaUnsupported() = P { LivingPage(MediaState(supported = false), MediaActions(), false) }
-@Preview(device = SPEC) @Composable fun PvSettingsEmpty() = P { GaragePage(GarageState(null, null, false, "0.1.0"), GarageActions(), false) }
+@Preview(device = SPEC) @Composable fun PvSettingsEmpty() = P { GaragePage(GarageState(null, null, "0.1.0"), GarageActions(), false) }
 private fun Modifier.androidx_top() = this.then(Modifier.padding(top = 56.dp, start = 12.dp, end = 12.dp))
 
 /** Name -> state, used by the debug DemoActivity (`--es s PvSdDown`) to put any designed state on a real screen. */
@@ -58,6 +61,7 @@ private val conn = LinkState.Connected("bluetooth", app.companion.proto.Ready(em
 
 val PREVIEWS: Map<String, @Composable () -> Unit> = mapOf(
     "PvNotPaired" to { PvNotPaired() },
+    "PvGarageMany" to { PvGarageMany() },
     "PvCameraPerm" to { PvCameraPerm() },
     "PvPairingWait" to { PvPairingWait() },
     "PvConnected" to { PvConnected() },
