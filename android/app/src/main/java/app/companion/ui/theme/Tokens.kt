@@ -43,6 +43,12 @@ object Tokens {
         const val DurFast = 120
         const val DurMed = 240
         const val DurHold = 600
+        const val DurGlow = 1200
+        const val LoopBob = 1250
+        const val LoopSway = 6000
+        const val LoopBreathe = 5000
+        const val LoopHue = 30000
+        const val LoopGear = 40000
         val easeOut = CubicBezierEasing(0.2f, 0f, 0f, 1f)
         val easeInOut = CubicBezierEasing(0.4f, 0f, 0.2f, 1f)
     }

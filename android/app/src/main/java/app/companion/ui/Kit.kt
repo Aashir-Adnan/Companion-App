@@ -149,14 +149,14 @@ fun Toggle(on: Boolean, onChange: (Boolean) -> Unit, desc: String, modifier: Mod
 
 /** Hold [Tokens.Motion.DurHold] ms to confirm; fill scales up while held, cancels (and shrinks back) on release. */
 @Composable
-fun HoldButton(icon: Int, desc: String, onConfirm: () -> Unit, modifier: Modifier = Modifier, onTap: () -> Unit = {}) {
+fun HoldButton(icon: Int, desc: String, onConfirm: () -> Unit, modifier: Modifier = Modifier, onTap: () -> Unit = {}, bg: Color = Deck.bezel, iconSize: Dp = 24.dp) {
     val fill = remember { Animatable(0f) }
     val scope = rememberCoroutineScope()
     val reduced = rememberReducedMotion()
     val cb = rememberUpdatedState(onConfirm)
     val cb2 = rememberUpdatedState(onTap)
     // TalkBack activate (no hold possible) confirms via the semantics onClick below.
-    Box(modifier.size(48.dp).semantics { contentDescription = "$desc (hold)"; role = Role.Button; onClick(label = desc) { onConfirm(); true } }.clip(CircleShape).background(Deck.bezel)
+    Box(modifier.size(48.dp).semantics { contentDescription = "$desc (hold)"; role = Role.Button; onClick(label = desc) { onConfirm(); true } }.clip(CircleShape).background(bg)
         .pointerInput(Unit) {
             detectTapGestures(onTap = { cb2.value() }, onPress = {
                 val job = scope.launch {
@@ -167,7 +167,7 @@ fun HoldButton(icon: Int, desc: String, onConfirm: () -> Unit, modifier: Modifie
             })
         }, Alignment.Center) {
         Box(Modifier.fillMaxSize().graphicsLayer { scaleX = fill.value; scaleY = fill.value }.background(Deck.danger, CircleShape))
-        Ic(icon, tint = Deck.text)
+        Ic(icon, tint = Deck.text, size = iconSize)
     }
 }
 

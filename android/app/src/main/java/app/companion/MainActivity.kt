@@ -106,6 +106,7 @@ class MainActivity : ComponentActivity() {
 
         @Suppress("UNUSED_VARIABLE") val tick = permTick
         val deck by link.soundDeck.state.collectAsState()
+        val media by link.media.state.collectAsState()
         val p = store.load()
         val granted = { perm: String -> checkSelfPermission(perm) == android.content.pm.PackageManager.PERMISSION_GRANTED }
         val btGranted = Build.VERSION.SDK_INT < 31 || granted(Manifest.permission.BLUETOOTH_CONNECT)
@@ -120,6 +121,10 @@ class MainActivity : ComponentActivity() {
             Fix.Retry -> link.restart()
             Fix.PairAgain -> page = Page.Pair
         }; Unit }
+        val garage = GarageState(store.load()?.name, (state as? LinkState.Connected)?.via, keepAwake, BuildConfig.VERSION_NAME, upToDate, checking)
+        val garageActions = remember { GarageActions({ keepAwake = it; store.keepAwake = it }, { store.clear(); link.restart(); page = Page.Main }, { page = Page.Pair }, { page = Page.Guide }, { checkNow() }) }
+        val deckActions = remember { DeckActions(link.soundDeck) }
+        val mediaActions = remember { MediaActions(link.media) }
         var scanNow by remember { mutableStateOf(false) }
         val guide = @Composable { onScan: () -> Unit, onSkip: () -> Unit ->
             GuideScreen(btGranted, camGranted, { if (Build.VERSION.SDK_INT >= 31) btPerm.launch(Manifest.permission.BLUETOOTH_CONNECT) }, { camPerm.launch(Manifest.permission.CAMERA) }, onScan, onSkip)
@@ -130,15 +135,12 @@ class MainActivity : ComponentActivity() {
                 when {
                     page == Page.Pair -> PairFlow({ store.save(it); justPaired = true; page = Page.Main; link.restart() }, startScanning = true, onClose = { page = Page.Main })
                     page == Page.Guide -> guide({ page = Page.Pair }, { page = Page.Main })
-                    page == Page.Settings -> SettingsScreen(store.load()?.name, (state as? LinkState.Connected)?.via, keepAwake, BuildConfig.VERSION_NAME,
-                        { keepAwake = it; store.keepAwake = it }, { page = Page.Main }, { store.clear(); link.restart(); page = Page.Main }, { page = Page.Pair }, { page = Page.Guide }, upToDate, checking, checkNow)
+                    page == Page.Settings -> GaragePage(garage, garageActions, active = true) // from the checklist, outside the pager
                     state is LinkState.NotPaired && !onboarded -> guide({ store.onboarded = true; onboarded = true; scanNow = true }, { store.onboarded = true; onboarded = true })
                     state is LinkState.NotPaired -> PairFlow({ store.save(it); justPaired = true; link.restart() }, startScanning = scanNow)
                     state is LinkState.Connecting && justPaired && rows.none { it.status == StageStatus.Bad } -> PairingWaitScreen(pc) { store.clear(); justPaired = false; link.restart() }
                     rows.any { it.status != StageStatus.Ok } -> ChecklistScreen(pc, rows, onFix, gear)
-                    else -> Box {
-                        DeckScreen(link.soundDeck, gear, pc, via)
-                    }
+                    else -> HomeScreen(deck, deckActions, media, mediaActions, garage, garageActions)
                 }
                 // On every screen, not only the deck: an update must be reachable while disconnected too.
                 update?.takeIf { !dismissed }?.let { u ->

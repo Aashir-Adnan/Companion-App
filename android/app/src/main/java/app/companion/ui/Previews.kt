@@ -9,6 +9,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
 import app.companion.*
 import app.companion.R
+import app.companion.media.MediaState
 import app.companion.sounddeck.Board
 import app.companion.sounddeck.DeckState
 import app.companion.sounddeck.Sound
@@ -26,17 +27,19 @@ private const val SPEC = "spec:width=360dp,height=740dp,dpi=420"
 @Preview(device = SPEC) @Composable fun PvNotPaired() = P { NotPairedScreen({}, {}) }
 @Preview(device = SPEC) @Composable fun PvCameraPerm() = P { CameraPermScreen({}, {}) }
 @Preview(device = SPEC) @Composable fun PvPairingWait() = P { PairingWaitScreen("Studio-PC") {} }
-@Preview(device = SPEC) @Composable fun PvConnected() = P { Box { DeckContent(demo, DeckActions()); ConnectedFlash() } }
-@Preview(device = SPEC) @Composable fun PvDeckFew() = P { DeckContent(demo.copy(boards = demo.boards + Board("d", "Four", "#9BD84E", listOf("A", "B", "C", "D").map { Sound(it, it, "", false) }), activeBoardId = "d"), DeckActions()) }
-@Preview(device = SPEC) @Composable fun PvDeckMany() = P { DeckContent(demo.copy(boards = listOf(Board("m", "Many", "#4FA8F0", (1..30).map { Sound("s$it", "Sound $it", "", false) })), activeBoardId = "m"), DeckActions()) }
-@Preview(device = SPEC) @Composable fun PvDeck() = P { DeckContent(demo, DeckActions()) }
-@Preview(device = SPEC) @Composable fun PvDeckPlaying() = P { DeckContent(demo.copy(voices = listOf(Voice("Airhorn", now - 800, 2000, false), Voice("Crickets", now - 500, 4000, true))), DeckActions()) }
-@Preview(device = SPEC) @Composable fun PvDeckLoading() = P { DeckContent(DeckState(), DeckActions()) }
-@Preview(device = SPEC) @Composable fun PvDeckEmpty() = P { DeckContent(demo.copy(activeBoardId = "c"), DeckActions()) }
-@Preview(device = SPEC) @Composable fun PvUpdateBanner() = P { Box { DeckContent(demo, DeckActions()); UpdateBanner("0.2.0", {}, {}, Modifier.androidx_top()) } }
-@Preview(device = SPEC) @Composable fun PvUpdateDialog() = P { Box { DeckContent(demo, DeckActions()); UpdateDialog("0.2.0", {}, {}) } }
-@Preview(device = SPEC) @Composable fun PvSettings() = P { SettingsScreen("Studio-PC", "USB", true, "0.1.0", {}, {}, {}, {}) }
-@Preview(device = SPEC) @Composable fun PvSettingsEmpty() = P { SettingsScreen(null, null, true, "0.1.0", {}, {}, {}, {}) }
+@Preview(device = SPEC) @Composable fun PvConnected() = P { Box { ClubPage(demo, DeckActions(), false); ConnectedFlash() } }
+@Preview(device = SPEC) @Composable fun PvDeckFew() = P { ClubPage(demo.copy(boards = demo.boards + Board("d", "Four", "#9BD84E", listOf("A", "B", "C", "D").map { Sound(it, it, "", false) }), activeBoardId = "d"), DeckActions(), false) }
+@Preview(device = SPEC) @Composable fun PvDeckMany() = P { ClubPage(demo.copy(boards = listOf(Board("m", "Many", "#4FA8F0", (1..30).map { Sound("s$it", "Sound $it", "", false) })), activeBoardId = "m"), DeckActions(), false) }
+@Preview(device = SPEC) @Composable fun PvDeck() = P { ClubPage(demo, DeckActions(), false) }
+@Preview(device = SPEC) @Composable fun PvDeckPlaying() = P { ClubPage(demo.copy(voices = listOf(Voice("Airhorn", now - 800, 2000, false), Voice("Crickets", now - 500, 4000, true))), DeckActions(), false) }
+@Preview(device = SPEC) @Composable fun PvDeckLoading() = P { ClubPage(DeckState(), DeckActions(), false) }
+@Preview(device = SPEC) @Composable fun PvDeckEmpty() = P { ClubPage(demo.copy(activeBoardId = "c"), DeckActions(), false) }
+@Preview(device = SPEC) @Composable fun PvUpdateBanner() = P { Box { ClubPage(demo, DeckActions(), false); UpdateBanner("0.2.0", {}, {}, Modifier.androidx_top()) } }
+@Preview(device = SPEC) @Composable fun PvUpdateDialog() = P { Box { ClubPage(demo, DeckActions(), false); UpdateDialog("0.2.0", {}, {}) } }
+@Preview(device = SPEC) @Composable fun PvSettings() = P { GaragePage(GarageState("Studio-PC", "Bluetooth", true, "0.1.0"), GarageActions(), false) }
+@Preview(device = SPEC) @Composable fun PvMedia() = P { LivingPage(MediaState(available = true, playing = true, title = "Neon Tides", artist = "Aria Vale", volume = .6f, glow = 0xFFE86AA8.toInt()), MediaActions(), false) }
+@Preview(device = SPEC) @Composable fun PvMediaUnsupported() = P { LivingPage(MediaState(supported = false), MediaActions(), false) }
+@Preview(device = SPEC) @Composable fun PvSettingsEmpty() = P { GaragePage(GarageState(null, null, false, "0.1.0"), GarageActions(), false) }
 private fun Modifier.androidx_top() = this.then(Modifier.padding(top = 56.dp, start = 12.dp, end = 12.dp))
 
 /** Name -> state, used by the debug DemoActivity (`--es s PvSdDown`) to put any designed state on a real screen. */
