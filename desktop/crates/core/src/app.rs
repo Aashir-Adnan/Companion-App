@@ -1,6 +1,6 @@
 use crate::{
     claude_module::{ClaudeCtl, ClaudeModule, ClaudeView},
-    module::{LaunchModule, MediaModule, Registry, SoundDeckModule},
+    module::{LaunchModule, MatchModule, MediaModule, Registry, SoundDeckModule},
     session,
     transport::{bluetooth::BluetoothTransport, tcp::TcpTransport, usb::UsbAoaTransport, Accept, Io, Log, Report, State, Transport, Unavailable},
 };
@@ -123,6 +123,15 @@ impl Companion {
         registry.add(Arc::new(ClaudeModule(claude.clone())));
         let launch = launch::Engine::open(cfg.data_dir.join("launch.json"), if cfg.mock { launch::mock::Mock::new() } else { launch::default_backend() });
         registry.add(Arc::new(LaunchModule(launch.clone())));
+        let league = if cfg.mock {
+            let dir = cfg.data_dir.join("league-mock");
+            std::fs::create_dir_all(&dir)?;
+            league::mock::Lcu::start(&dir).await.demo();
+            league::League::start(vec![dir])
+        } else {
+            league::League::start(league::candidate_dirs())
+        };
+        registry.add(MatchModule::new(league));
         let me = Arc::new(Self {
             launch,
             store: Store::open(&cfg.data_dir)?,

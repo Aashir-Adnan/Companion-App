@@ -17,6 +17,7 @@ sounddeck = { path = "../sounddeck" }
 media = { path = "../media" }
 claude = { path = "../claude" }
 launch = { path = "../launch" }
+league = { path = "../league" }
 tokio = { workspace = true, features = ["signal"] }
 serde = { workspace = true }
 serde_json = { workspace = true }

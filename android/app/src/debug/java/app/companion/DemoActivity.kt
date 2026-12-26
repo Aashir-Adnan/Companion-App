@@ -6,6 +6,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.material3.Surface
 import app.companion.claude.*
+import app.companion.match.MatchState
 import app.companion.media.MediaState
 import app.companion.media.dominantColor
 import app.companion.sounddeck.*
@@ -42,11 +43,16 @@ class DemoActivity : ComponentActivity() {
         val now = System.currentTimeMillis()
         val claude = ClaudeState(sessions = listOf(ClaudeSession("1", "Companion-App", ClaudeKind.Working, "Edit", now - 71_000), ClaudeSession("2", "sound-deck-studio", ClaudeKind.Waiting, null, now - 24_000),
             ClaudeSession("3", "website", ClaudeKind.Finished, null, now - 300_000)).let { if (intent.getBooleanExtra("noclaude", false)) emptyList() else it })
+        val matchDemo = when (intent.getStringExtra("match")) { // --es match closed|queue|found|accepted|game
+            "closed" -> MatchState(); "queue" -> MatchState(running = true, phase = "Matchmaking"); "game" -> MatchState(running = true, phase = "InProgress")
+            "accepted" -> MatchState(running = true, phase = "ReadyCheck", timer = 6, response = "Accepted")
+            else -> MatchState(running = true, phase = "ReadyCheck", timer = 8, response = "None")
+        }
         setContent {
             var off by remember { mutableStateOf(setOf<String>()) }
             val g = GarageState("Aashir-PC", "Bluetooth", BuildConfig.VERSION_NAME, disabled = off)
             val launch = app.companion.launch.LaunchState(launchers = listOf(app.companion.launch.LaunchItem("discord", "Discord", "discord"), app.companion.launch.LaunchItem("browser", "Browser", "browser"), app.companion.launch.LaunchItem("spotify", "Spotify", "spotify")))
-            val host = PageHost(deck, DeckActions(), media, MediaActions(), g, GarageActions(setPage = { id, on -> off = if (on) off - id else off + id }), claude, launch)
+            val host = PageHost(deck, DeckActions(), media, MediaActions(), g, GarageActions(setPage = { id, on -> off = if (on) off - id else off + id }), claude = claude, launch = launch, match = matchDemo, matchActions = MatchActions())
             CompanionTheme { Surface(color = Deck.bg) { HomeScreen(host, enabledPages(HomePages, off), intent.getIntExtra("page", 0)) } }
         }
     }
