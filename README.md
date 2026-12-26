@@ -9,7 +9,6 @@
   <br>
   <img alt="Android" src="https://img.shields.io/badge/Android-8%2B-3DDC84?logo=android&logoColor=white">
   <img alt="Windows" src="https://img.shields.io/badge/Windows-supported-0078D4?logo=windows&logoColor=white">
-  <img alt="macOS" src="https://img.shields.io/badge/macOS-supported-000000?logo=apple&logoColor=white">
   <img alt="Linux" src="https://img.shields.io/badge/Linux-AppImage-FCC624?logo=linux&logoColor=black">
 </p>
 
@@ -25,7 +24,6 @@ Always the newest build: **[Releases → latest](https://github.com/Aashir-Adnan
 |---|---|
 | Android phone (8 or newer) | the `.apk` file |
 | Windows PC | the `.exe` (installer) or `.msi` |
-| Mac | the `.dmg` |
 | Linux PC | the `.AppImage` (no Sound Deck Studio on Linux, so mainly for development) |
 
 On Android you may need to allow installing from your browser once (the system will ask).
@@ -81,7 +79,7 @@ Both apps check this repository's GitHub Releases at start and every few hours. 
 
 ## Requirements
 
-- [Sound Deck Studio](https://github.com/MaksimPeterburgskiy/sounddeck-studio) on **Windows or macOS**, with External control enabled
+- [Sound Deck Studio](https://github.com/MaksimPeterburgskiy/sounddeck-studio) on **Windows**, with External control enabled
 - The Kön desktop app on the same PC
 - An **Android 8+** phone with Bluetooth
 - A PC with Bluetooth
