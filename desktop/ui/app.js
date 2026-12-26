@@ -83,16 +83,28 @@ const ago = (ms) => {
   const m = Math.round((Date.now() - ms) / 60000);
   return m < 1 ? T.ago.now : m < 60 ? T.ago.min(m) : m < 1440 ? T.ago.h(Math.round(m / 60)) : T.ago.d(Math.round(m / 1440));
 };
-const phoneRows = () => S.phones.map((p) => `<div class="phone" data-id="${esc(p.id)}"><div class="tile sm">${ic("phone")}${p.connected ? '<i class="dot"></i>' : ""}</div><div class="nm">${esc(p.label)}${p.connected ? "" : `<small>${ago(p.lastSeenMs)}</small>`}</div><button class="ibtn sm forget" data-forget="${esc(p.id)}" aria-label="${T.home.forget}" title="${T.home.forget}">${ic("trash", "s20")}</button></div>`).join("");
+const VIA = { wifi: "wifi", bluetooth: "bluetooth" };
+const phoneRows = () => S.phones.map((p) => `<div class="phone" data-id="${esc(p.id)}"><div class="tile sm">${ic("phone")}${p.connected ? '<i class="dot"></i>' : ""}${p.connected && VIA[p.via] ? `<span class="badge" title="${T.links.via[p.via]}" aria-label="${T.links.via[p.via]}">${ic(VIA[p.via])}</span>` : ""}</div><div class="nm">${esc(p.label)}${p.connected ? "" : `<small>${ago(p.lastSeenMs)}</small>`}</div><button class="ibtn sm forget" data-forget="${esc(p.id)}" aria-label="${T.home.forget}" title="${T.home.forget}">${ic("trash", "s20")}</button></div>`).join("");
 
 
 // ---- connection chain (derived from existing status; see knowledge/desktop.md) ----
-const CHAIN = [["adapter", "bluetooth"], ["listen", "wifi"], ["phone", "phone"], ["secure", "lock"], ["sd", "soundboard"]];
-const ACT = { bts: "settings", log: "l-folder", retry: "refresh", pair: "pair", again: "pair", guide: "settings", details: "bluetooth" };
+const CHAIN = [["adapter", "bluetooth"], ["listen", "l-stoa"], ["phone", "phone"], ["secure", "lock"], ["sd", "soundboard"]];
+// Wi-Fi transport view. Ready detail is "ip:port, ..." and may end "(not advertised: …)".
+const wifi = () => {
+  const t = S && S.transports.find((x) => x.name === "wifi");
+  const st = t ? t.state : "wait";
+  const adv = st === "ready" && !/not advertised/.test(t.detail);
+  const W = T.wifi;
+  const v = { ready: adv ? [W.ready, "ok"] : [W.noAdvert, "warn"], off: [W.off, "dim"], "no-adapter": [W.noNet, "warn"], error: [W.error, "err"], wait: [W.wait, "dim"] }[st] || [W.error, "err"];
+  const d = st === "ready" ? W.detail(S.pcName, t.detail.split(" (")[0]) : st === "off" ? W.offHint : st === "no-adapter" ? W.noNetHint : t ? t.detail : "";
+  return { st, t: v[0], c: v[1], d, ready: st === "ready", present: !!t };
+};
+const FW_ACT = { "no-rule": "firewall", blocked: "firewall", "public-network": "netsettings" };
+const ACT = { firewall: "lock", netsettings: "settings", bts: "settings", log: "l-folder", retry: "refresh", pair: "pair", again: "pair", guide: "settings", details: "bluetooth" };
 function chain() {
   const b = bt(), t = S.transports.find((x) => x.name === "bluetooth");
   const st = Object.fromEntries(CHAIN.map((c) => [c[0], "idle"]));
-  if (b.st === "ready") { st.adapter = "ok"; st.listen = "ok"; }
+  if (b.st === "ready" || wifi().ready) { st.adapter = "ok"; st.listen = "ok"; } // either link lets a phone in
   else if (b.st === "error") { st.adapter = "ok"; st.listen = "fail"; }
   else if (b.st === "wait") st.adapter = "pend";
   else st.adapter = "fail";
@@ -117,7 +129,7 @@ function popInfo(k) {
   if (k === "sd") { const d = S.sounddeck; return { t: d === "connected" ? P.sdOk : d === "disabled" ? P.sdOff : P.sdDown, a: d === "disabled" && screen !== "guide" ? ["guide"] : [] }; }
   const st = chain(), f = failure(st), s = st[k], b = bt();
   const M = { ...P[k] };
-  if (k === "adapter") M.fail = P.adapter[b.st];
+  if (k === "adapter") { M.fail = P.adapter[b.st]; if (!b.ready && wifi().ready) M.ok = P.adapter.wifi; }
   if (k === "sd") M.fail = S.sounddeck === "disabled" ? P.sd.off : P.sd.down;
   let a = s === "fail" && f && f.k === k ? [...f.a] : [];
   if (k === "phone" && s === "pend" && screen !== "pair" && screen !== "guide") a = ["pair"];
@@ -127,14 +139,27 @@ function popInfo(k) {
 const chainCard = () => {
   const st = chain(), f = failure(st);
   let h = `<div class="chain" role="list" aria-label="${T.chain.aria}">`;
+  const onWifi = !bt().ready && wifi().ready; // first step shows the link that actually lets phones in
   CHAIN.forEach(([k, i], n) => {
     if (n) h += `<i class="cw ${st[k] === "ok" ? "ok" : ""}"></i>`;
-    h += `<button class="cn ${st[k]}" role="listitem" data-pop="${k}" aria-label="${T.chain.steps[k]}: ${T.chain.state[st[k]]}">${ic(i)}${st[k] === "ok" ? `<span class="badge st-ok">${ic("check")}</span>` : st[k] === "fail" ? `<span class="badge st-err">${ic("warning")}</span>` : ""}</button>`;
+    if (k === "adapter" && onWifi) i = "wifi";
+    h += `<button class="cn ${st[k]}" role="listitem" data-pop="${k}" aria-label="${T.chain.steps[k === "adapter" && onWifi ? "wifi" : k]}: ${T.chain.state[st[k]]}">${ic(i)}${st[k] === "ok" ? `<span class="badge st-ok">${ic("check")}</span>` : st[k] === "fail" ? `<span class="badge st-err">${ic("warning")}</span>` : ""}</button>`;
   });
   h += "</div>";
   if (f) h += `<div class="failline">${ic("warning", "s20 st-err")}<span>${esc(f.r)}</span>${f.a[0] ? btn(`data-act="${f.a[0]}"`, ACT[f.a[0]], T.act[f.a[0]], "sm") : ""}</div>`;
   return h;
 };
+// Links: one row per transport (state word + detail), then a firewall notice with its fix when Windows blocks Wi-Fi.
+const linkRows = () => {
+  const b = bt(), w = wifi();
+  if (!w.present) return ""; // companion without the Wi-Fi transport
+  const row = (icon, name, word, c, d, mono) => `<div class="row">${ic(icon)}<b>${name}${d ? `<small class="dim ${mono ? "mono" : ""}">${esc(d)}</small>` : ""}</b><span class="${col(c)}">${esc(word)}</span></div>`;
+  let h = `<div class="rows" aria-label="${T.links.aria}">${row(b.ready ? "bluetooth" : "bluetooth-off", T.links.bt, T.links.btState[b.st] || T.links.btState.error, b.c, b.ready ? b.d : "", true)}${row(w.ready ? "wifi" : "wifi-off", T.links.wifi, w.t, w.c, w.d, w.ready)}</div>`;
+  const fa = w.ready && FW_ACT[S.firewall];
+  if (fa) h += `<div class="failline" title="${esc(T.firewall.long[S.firewall])}">${ic("warning", "s20 st-err")}<span>${esc(fwMsg || T.firewall[S.firewall])}</span>${btn(`data-act="${fa}" aria-label="${esc(T.firewall.long[S.firewall])}"`, ACT[fa], T.act[fa], "sm")}</div>`;
+  return h;
+};
+let fwMsg = "";
 // ---- popover: Floating UI positions it; click pins, hover/focus peek, Esc/outside closes ----
 let popKey = null, pinned = false, hoverT = 0;
 function openPop(key, pin) {
@@ -182,7 +207,7 @@ const SCREENS = {
     return [
       ["bar", bar(`<span class="brand">${MARK("logo")}<span class="carve wm">${T.app}</span></span>`, `<button class="ibtn" data-pop="usb" style="opacity:.5" aria-label="${T.nav.usbSoon}">${ic("usb")}</button><button class="ibtn" data-go="settings" aria-label="${T.nav.settings}">${ic("settings")}</button>`)],
       ["banner", banner()],
-      ["scroll", `<div class="scroll">${sdTile()}${chainCard()}${S.phones.length ? `<div class="phones" aria-label="${T.home.phones}">${phoneRows()}</div>` : `<div class="empty"><button class="ghost" data-go="pair" aria-label="${T.home.pair}">${ic("phone", "s32")}</button></div>`}</div>`],
+      ["scroll", `<div class="scroll">${sdTile()}${chainCard()}${linkRows()}${S.phones.length ? `<div class="phones" aria-label="${T.home.phones}">${phoneRows()}</div>` : `<div class="empty"><button class="ghost" data-go="pair" aria-label="${T.home.pair}">${ic("phone", "s32")}</button></div>`}</div>`],
       ["dock", `<div class="dock">${btn('data-go="pair"', "pair", T.home.pair, "lg")}${b.ready ? "" : `<span class="badge dock-badge ${col(b.c)}">${ic("warning")}</span>`}</div>`],
     ];
   },
@@ -319,6 +344,8 @@ document.addEventListener("click", async (e) => {
   if (d.act !== undefined) {
     const a = d.act; closePop();
     if (a === "bts") invoke("open_bt_settings").catch(() => {});
+    else if (a === "firewall") { try { S.firewall = await invoke("fix_firewall"); fwMsg = ""; } catch { fwMsg = T.firewall.failed; } } // UAC declined or failed: say so, keep the button
+    else if (a === "netsettings") invoke("open_network_settings").catch(() => {});
     else if (a === "log") invoke("open_log_folder").catch(() => {});
     else if (a === "retry") S = await invoke("get_state");
     else if (a === "pair" || a === "again") { markSeen(); closePair(); screen = "pair"; }

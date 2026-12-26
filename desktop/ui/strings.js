@@ -13,14 +13,14 @@ const T = {
   ago: { never: "never", now: "just now", min: (m) => `${m} min ago`, h: (h) => `${h} h ago`, d: (d) => `${d} d ago` },
   chain: {
     aria: "Connection steps",
-    steps: { adapter: "Bluetooth adapter", listen: "Listening", phone: "Phone", secure: "Secure link", sd: "SoundDeck" },
+    steps: { adapter: "Bluetooth adapter", wifi: "Wi-Fi", listen: "Listening", phone: "Phone", secure: "Secure link", sd: "SoundDeck" },
     state: { ok: "ok", fail: "failed", pend: "waiting", idle: "not started" },
     fail: {
       off: "Bluetooth is off", "no-adapter": "No Bluetooth adapter", unsupported: "Bluetooth not supported",
       listen: "Couldn’t start Bluetooth service", secure: "Phone code didn’t match", sdOff: "External control is off", sdDown: "SoundDeck isn’t running",
     },
   },
-  act: { bts: "Open Bluetooth settings", log: "Open log folder", retry: "Retry", pair: "Show pairing code", again: "Pair again", guide: "Show me how", details: "Details" },
+  act: { firewall: "Allow", netsettings: "Settings", bts: "Open Bluetooth settings", log: "Open log folder", retry: "Retry", pair: "Show pairing code", again: "Pair again", guide: "Show me how", details: "Details" },
   pop: {
     usb: "USB isn’t available yet. Use Bluetooth for now.",
     sdOk: "SoundDeck is connected. Pads on your phone will play.",
@@ -31,12 +31,32 @@ const T = {
       off: "Bluetooth is switched off, so phones can’t find this PC. Turn it on.",
       "no-adapter": "This PC has no Bluetooth adapter, so phones can’t pair over Bluetooth.",
       unsupported: "Bluetooth isn’t supported on this system.",
+      wifi: "Bluetooth isn’t ready, but phones can reach this PC over Wi-Fi.",
     },
     listen: { ok: "Kön is advertising its service, so your phone can connect.", fail: "Kön couldn’t start its Bluetooth service. The log has the details." },
     phone: { ok: "A phone is connected.", pend: "Waiting for a phone. Open Kön on it and scan the code." },
     secure: { ok: "The link is encrypted and the phone is verified.", fail: "The phone’s code didn’t match this PC. Pair it again." },
     sd: { ok: "SoundDeck is connected. Pads will play.", off: "External control is off in SoundDeck.", down: "SoundDeck isn’t running. Start it on this PC." },
     waiting: "Waiting for the earlier steps.",
+  },
+  // Wi-Fi link + which transport carries each phone (UiState.transports["wifi"], .firewall, phones[].via)
+  links: {
+    aria: "Links", bt: "Bluetooth", wifi: "Wi-Fi", via: { wifi: "on Wi-Fi", bluetooth: "on Bluetooth" },
+    btState: { ready: "Ready", off: "Off", "no-adapter": "No adapter", unsupported: "Not supported", error: "Error", wait: "Starting…" },
+  },
+  wifi: {
+    ready: "Advertised", noAdvert: "Not advertised", off: "Off", noNet: "No network", error: "Error", wait: "Starting…",
+    offHint: "Starts when a phone is paired", noNetHint: "This PC isn’t on a network",
+    detail: (pc, addr) => `${pc} · ${addr}`,
+  },
+  // short line in the failline; the long one is its tooltip
+  firewall: {
+    "no-rule": "Firewall will block Wi-Fi", blocked: "Firewall blocks Wi-Fi", "public-network": "Network is set to Public", failed: "Firewall not changed",
+    long: {
+      "no-rule": "Windows Firewall will block phones on Wi-Fi. Allow adds one rule for Kön on private networks; Windows asks for admin approval.",
+      blocked: "Windows Firewall blocks Kön on Wi-Fi. Allow adds one rule for Kön on private networks; Windows asks for admin approval.",
+      "public-network": "Windows keeps phones out on Public networks. If this is your home Wi-Fi, set it to Private in Windows settings.",
+    },
   },
   nav: { back: "Back", close: "Close", settings: "Settings", usbSoon: "USB: coming soon", skip: "Skip", next: "Next", finish: "Finish", done: "Done" },
   home: { pair: "Pair a phone", phones: "Phones", forget: "Hold to forget", forgotten: "Forgotten" },

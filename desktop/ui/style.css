@@ -157,6 +157,7 @@ button:focus-visible,.toggle input:focus-visible+i,[tabindex]:focus-visible{outl
 .rows{display:flex;flex-direction:column;gap:var(--space-sm)}
 .row{display:flex;align-items:center;gap:var(--space-md);padding:var(--space-md) var(--space-md) calc(var(--space-md) + 2px);min-height:60px;color:var(--g-bronze-dk);width:100%;text-align:left}
 .row b{flex:1;font:600 16px/1.25 var(--g-font-body)}
+.row b small{display:block}
 .row.tap{cursor:pointer;transition:transform var(--dur-fast) var(--ease-out)}.row.tap:active{transform:scale(.985)}
 .ok-ic{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:3;stroke-linecap:round;stroke-linejoin:round;display:block}
 .welcome{gap:var(--space-xl)}.welcome h1{max-width:300px;font-size:20px;line-height:1.3}
