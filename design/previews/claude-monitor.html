@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Kön Claude Code page preview</title>
+<meta name="claude:search" content="Interactive landscape preview of a phone page that shows what Claude Code is doing on a PC. Each running session gets an industrial stack light (green, amber, red) on a workshop shelf with a nameplate. Demo buttons simulate working, waiting, finished, error and empty states. Also called an andon tower or signal tower status board.">
+<style>
+/* tokens: Kön design tokens (design/tokens.json). Layout: a landscape phone frame, one stack light per session on a shelf. */
+:root{
+  --c-bg:#0E0F12;--c-surface:#1A1C21;--c-raised:#2A2D34;--c-text:#E8E9EC;--c-dim:#8A8F99;
+  --c-accent:#1DB7A6;--c-success:#3FCF8E;--c-warn:#E8A33D;--c-error:#E0524D;
+  --dur-fast:120ms;--dur-med:240ms;--dur-glow:1200ms;--loop-breathe:5000ms;--loop-bob:1250ms;
+  --ease-out:cubic-bezier(0.2,0,0,1);--ease-in-out:cubic-bezier(0.4,0,0.2,1);
+  --font:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{background:#07080a;color:var(--c-text);font-family:var(--font);display:flex;flex-direction:column;align-items:center;gap:16px;padding:16px}
+h1{font-size:15px;font-weight:600;margin:0;color:var(--c-dim)}
+h1 b{color:var(--c-text);font-weight:600}
+.frame{width:min(100%,820px);aspect-ratio:20/9;background:var(--c-bg);border-radius:28px;border:6px solid #23262c;position:relative;overflow:hidden;
+  background-image:radial-gradient(ellipse 70% 60% at 50% 105%,#1b2a2a 0,transparent 70%)}
+.hdr{position:absolute;left:26px;top:14px;right:26px;display:flex;justify-content:space-between;align-items:center;font-size:12px;color:var(--c-dim)}
+.hdr .t{display:flex;gap:8px;align-items:center;color:var(--c-text);font-weight:600;font-size:13px}
+.hdr .dot{width:7px;height:7px;border-radius:50%;background:var(--c-success)}
+.stage{position:absolute;inset:44px 20px 52px;display:flex;align-items:flex-end;justify-content:center;gap:clamp(12px,3vw,40px)}
+/* the bench: a slim shelf the lights stand on */
+.shelf{position:absolute;left:18px;right:18px;bottom:44px;height:10px;border-radius:5px;background:linear-gradient(#2c3037,#1a1c21);box-shadow:0 8px 18px #0008}
+.unit{display:flex;flex-direction:column;align-items:center;width:clamp(120px,20%,170px);transition:opacity var(--dur-med) var(--ease-out),transform var(--dur-med) var(--ease-out)}
+.unit.enter{opacity:0;transform:translateY(8px)}
+.tower{display:flex;flex-direction:column;gap:3px;padding:6px 8px;background:#15171b;border:1px solid #2a2d34;border-radius:14px 14px 6px 6px;position:relative}
+.tower:before{content:"";position:absolute;top:-7px;left:50%;width:10px;height:7px;margin-left:-5px;background:#2a2d34;border-radius:3px 3px 0 0}
+.lamp{width:clamp(34px,6.2vw,52px);height:clamp(22px,4vw,34px);border-radius:8px;background:#23262c;position:relative;overflow:hidden}
+.lamp i{position:absolute;inset:0;border-radius:inherit;opacity:0;transition:opacity var(--dur-med) var(--ease-out)}
+.lamp.r i{background:var(--c-error);box-shadow:0 0 18px var(--c-error)}
+.lamp.a i{background:var(--c-warn);box-shadow:0 0 18px var(--c-warn)}
+.lamp.g i{background:var(--c-success);box-shadow:0 0 18px var(--c-success)}
+.lamp:after{content:"";position:absolute;left:12%;right:12%;top:10%;height:28%;border-radius:6px;background:#fff;opacity:.09}
+.base{width:clamp(50px,9vw,76px);height:8px;background:#2a2d34;border-radius:3px}
+/* halo glows live on their own layer so only opacity animates */
+.halo{position:absolute;inset:-22px -26px;border-radius:30px;pointer-events:none;opacity:0}
+.unit[data-s=working] .g i{opacity:1;animation:breathe var(--loop-breathe) var(--ease-in-out) infinite}
+.unit[data-s=finished] .g i{opacity:1}
+.unit[data-s=finished] .halo{background:radial-gradient(closest-side,#3fcf8e55,transparent);animation:swell 2400ms var(--ease-out) 1 both}
+.unit[data-s=waiting] .a i{opacity:1;animation:attn 1600ms var(--ease-in-out) infinite}
+.unit[data-s=error] .r i{opacity:1}
+@keyframes breathe{0%,100%{opacity:.55}50%{opacity:1}}
+@keyframes attn{0%,100%{opacity:.45}50%{opacity:1}}
+@keyframes swell{0%{opacity:0;transform:scale(.8)}35%{opacity:1}100%{opacity:0;transform:scale(1.25)}}
+.plate{margin-top:12px;text-align:center;max-width:100%}
+.name{font-size:13px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:150px}
+.state{font-size:11px;color:var(--c-dim);margin-top:2px;display:flex;align-items:center;justify-content:center;gap:6px;white-space:nowrap}
+.pill{font-weight:600;padding:1px 7px;border-radius:999px;font-size:10.5px;letter-spacing:.02em;background:var(--c-raised);color:var(--c-dim)}
+.unit[data-s=working] .pill{background:#3fcf8e22;color:var(--c-success)}
+.unit[data-s=finished] .pill{background:#3fcf8e22;color:var(--c-success)}
+.unit[data-s=waiting] .pill{background:#e8a33d26;color:var(--c-warn)}
+.unit[data-s=error] .pill{background:#e0524d26;color:var(--c-error)}
+.sub{font-size:10.5px;color:var(--c-dim);margin-top:3px;font-variant-numeric:tabular-nums;min-height:13px}
+.empty{position:absolute;inset:0;display:none;align-items:center;justify-content:center;flex-direction:column;gap:6px;text-align:center;animation:rise var(--dur-med) var(--ease-out)}
+.empty b{font-size:15px}.empty span{font-size:12px;color:var(--c-dim);max-width:34ch}
+@keyframes rise{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+.frame.none .empty{display:flex}.frame.none .stage,.frame.none .shelf{opacity:.25}
+.dim .stage{opacity:.3}
+.foot{position:absolute;left:0;right:0;bottom:14px;display:flex;justify-content:center;gap:6px}
+.foot i{width:14px;height:2px;border-radius:1px;background:#fff3}.foot i.on{background:#ffffffe6}
+.toast{position:absolute;right:20px;top:36px;background:var(--c-surface);border:1px solid var(--c-raised);border-radius:12px;padding:8px 12px;font-size:12px;max-width:230px;opacity:0;transform:translateY(-6px);transition:opacity var(--dur-med) var(--ease-out),transform var(--dur-med) var(--ease-out)}
+.toast.on{opacity:1;transform:none}.toast small{display:block;color:var(--c-dim);font-size:10.5px;margin-bottom:2px}
+.ctl{width:min(100%,820px);background:var(--c-surface);border-radius:14px;padding:12px 14px;font-size:12px;color:var(--c-dim)}
+.ctl h2{font-size:12px;margin:0 0 8px;color:var(--c-text)}
+.row{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px;align-items:center}
+button{font:inherit;font-size:12px;color:var(--c-text);background:var(--c-raised);border:0;border-radius:8px;padding:6px 10px;cursor:pointer;transition:transform var(--dur-fast) var(--ease-out)}
+button:active{transform:scale(.96)}button:focus-visible{outline:2px solid var(--c-accent);outline-offset:2px}
+.lab{min-width:84px}
+.note{font-size:11.5px;line-height:1.5}
+@media (prefers-reduced-motion:reduce){*{animation-duration:1ms!important;animation-iteration-count:1!important;transition-duration:0ms!important}
+ .unit[data-s=working] .g i,.unit[data-s=waiting] .a i{animation:none}}
+</style>
+</head>
+<body>
+<h1><b>Claude Code page</b> · landscape preview (simulated data, not the real app)</h1>
+<div class="frame" id="frame">
+  <div class="hdr"><div class="t"><span class="dot"></span>Claude Code</div><div id="count"></div></div>
+  <div class="stage" id="stage"></div>
+  <div class="shelf"></div>
+  <div class="empty"><b>No Claude Code running</b><span>Start Claude Code on your PC. Sessions appear here when it does.</span></div>
+  <div class="toast" id="toast"></div>
+  <div class="foot"><i></i><i class="on"></i><i></i><i></i></div>
+</div>
+<div class="ctl">
+  <h2>Demo controls</h2>
+  <div id="rows"></div>
+  <div class="row"><button id="add">+ Add session</button><button id="clear">No sessions</button><button id="cycle">Play a task cycle</button></div>
+  <div class="note">Stack light: <b style="color:var(--c-success)">green breathing</b> = working, <b style="color:var(--c-success)">green steady + one soft glow</b> = finished, <b style="color:var(--c-warn)">amber pulse</b> = waiting for you (permission or question), <b style="color:var(--c-error)">red</b> = errored, <b>all dark</b> = idle. Finished and waiting also raise an Android notification (shown top right). Only folder name, state, tool name and time are ever sent; never prompts or file contents. Motion is opacity and transform only and stops under reduced motion.</div>
+</div>
+<script>
+const NAMES=['Companion-App','sound-deck-studio','website','dotfiles'];
+const LABEL={idle:'Idle',working:'Working',waiting:'Needs you',finished:'Finished',error:'Error'};
+let sessions=[{id:1,name:'Companion-App',s:'working',tool:'Edit',t:Date.now()-71000},{id:2,name:'sound-deck-studio',s:'waiting',tool:'',t:Date.now()-24000},{id:3,name:'website',s:'idle',tool:'',t:Date.now()-600000}];
+let nid=4;
+const $=id=>document.getElementById(id);
+function ago(t){const s=Math.max(0,Math.round((Date.now()-t)/1000));return s<60?s+'s':s<3600?Math.floor(s/60)+'m '+(s%60)+'s':Math.floor(s/3600)+'h'}
+function sub(x){return x.s==='working'?(x.tool?x.tool+' · ':'')+ago(x.t):x.s==='idle'?'for '+ago(x.t):x.s==='waiting'?'asking '+ago(x.t):x.s==='finished'?ago(x.t)+' ago':'since '+ago(x.t)}
+function unitHtml(x){return `<div class="halo"></div><div class="tower"><div class="lamp r"><i></i></div><div class="lamp a"><i></i></div><div class="lamp g"><i></i></div></div><div class="base"></div><div class="plate"><div class="name">${x.name}</div><div class="state"><span class="pill">${LABEL[x.s]}</span></div><div class="sub">${sub(x)}</div></div>`}
+function render(){
+  const stage=$('stage');
+  const ids=new Set(sessions.map(x=>x.id));
+  [...stage.children].forEach(e=>{if(!ids.has(+e.dataset.id))e.remove()});
+  sessions.forEach(x=>{
+    let e=stage.querySelector(`[data-id="${x.id}"]`);
+    if(!e){e=document.createElement('div');e.className='unit enter';e.dataset.id=x.id;e.innerHTML=unitHtml(x);stage.appendChild(e);requestAnimationFrame(()=>requestAnimationFrame(()=>e.classList.remove('enter')))}
+    if(e.dataset.s!==x.s){const was=e.dataset.s;e.dataset.s=x.s;
+      // restart the finished swell by re-inserting the halo
+      const h=e.querySelector('.halo');if(h){const n=h.cloneNode();h.replaceWith(n)}
+      e.querySelector('.pill').textContent=LABEL[x.s];
+      if(was&&(x.s==='finished'||x.s==='waiting'))notify(x)}
+    e.querySelector('.sub').textContent=sub(x);e.querySelector('.name').textContent=x.name;
+  });
+  $('frame').classList.toggle('none',!sessions.length);
+  $('count').textContent=sessions.length?sessions.length+(sessions.length>1?' sessions':' session'):'';
+  controls();
+}
+let tt;function notify(x){const t=$('toast');t.innerHTML=`<small>Kön · ${x.name}</small>${x.s==='finished'?'Claude finished':'Claude needs your attention'}`;t.classList.add('on');clearTimeout(tt);tt=setTimeout(()=>t.classList.remove('on'),2800)}
+function controls(){
+  $('rows').innerHTML=sessions.map(x=>`<div class="row"><span class="lab">${x.name}</span>${Object.keys(LABEL).map(k=>`<button data-id="${x.id}" data-s="${k}">${LABEL[k]}</button>`).join('')}<button data-rm="${x.id}">Remove</button></div>`).join('');
+}
+$('rows').onclick=e=>{const b=e.target.closest('button');if(!b)return;
+  if(b.dataset.rm){sessions=sessions.filter(x=>x.id!=b.dataset.rm)}
+  else{const x=sessions.find(x=>x.id==b.dataset.id);x.s=b.dataset.s;x.t=Date.now();x.tool=x.s==='working'?'Bash':''}
+  render()};
+$('add').onclick=()=>{if(sessions.length>=4)return;sessions.push({id:nid++,name:NAMES[sessions.length%4],s:'working',tool:'Read',t:Date.now()});render()};
+$('clear').onclick=()=>{sessions=[];render()};
+$('cycle').onclick=()=>{if(!sessions.length)$('add').click();const x=sessions[0];
+  [['working',0],['waiting',2200],['working',4600],['finished',7000],['idle',11000]].forEach(([s,d])=>setTimeout(()=>{const y=sessions.find(q=>q.id===x.id);if(y){y.s=s;y.t=Date.now();y.tool=s==='working'?'Edit':'';render()}},d))};
+setInterval(()=>{sessions.forEach(x=>{const e=document.querySelector(`[data-id="${x.id}"].unit`);if(e)e.querySelector('.sub').textContent=sub(x)})},1000);
+render();
+</script>
+</body>
+</html>

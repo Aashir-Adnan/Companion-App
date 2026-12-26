@@ -1,0 +1,29 @@
+# One quote per line: text | attribution (attribution optional, only where sure). Lines starting with # are ignored.
+# Code and programming themed, short, light-hearted, original. Only the Claude avatar says these.
+I wore the laurel for the big diffs.
+Even Sisyphus would call that a reasonable test suite.
+Slow and steady, and no merge conflicts.
+Patience. The statues have waited centuries. Your build can wait a minute.
+A short walk, a long thought. Claude is on it.
+It works on my machine. Let me check the other machine.
+Off by one? Count the columns again, and the statues.
+Have you tried turning the pedestal off and on again?
+Every bug is an undocumented feature waiting for a statue.
+A comment is a letter to your future self. Write kindly.
+Read the error message. No, the whole one.
+Tabs or spaces? The statues stay neutral.
+First make it work, then make it right, then make it marble.
+A green test is a small victory. Wear the laurel.
+git blame says it was me. As usual.
+Small commits, calm mind.
+The best code is the code never written. Ask the statues.
+Delete code like a sculptor: take away everything that is not the statue.
+Premature optimisation is carving the toes before the torso.
+A null pointer is only a dragon you have not named yet.
+Does it compile? Take a breath and find out.
+Rubber duck, meet laurel wreath. Explain it to me.
+Fix the root cause, not the symptom. Even the hydra agrees.
+A flaky test is a temperamental oracle.
+When in doubt, add a log line, not a prayer.
+Athens was not coded in a day.
+Ship it, then watch it. Calmly.

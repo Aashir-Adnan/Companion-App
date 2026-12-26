@@ -39,4 +39,12 @@ while read -r name hash; do [ -n "$name" ] && ./shoot-live.sh "greek/$name" "$ha
 35-guide-4-works gstep=4&press=1
 36-settings go=settings
 37-settings-mock go=settings&mock=1
+38-settings-claude-not-connected go=settings&cc=not-installed
+39-settings-claude-outdated go=settings&cc=outdated&ccs=2
+40-settings-claude-unavailable go=settings&cc=off
+41-claude-confirm-install go=settings&cc=not-installed&ccask=install
+42-claude-confirm-remove go=settings&ccask=remove
+43-launcher go=settings&go2=launch
+44-launcher-jam go=settings&go2=launch&jam=1
+45-launcher-add-program go=settings&go2=launch&jam=1&scroll=1
 S

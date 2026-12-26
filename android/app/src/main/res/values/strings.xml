@@ -1,4 +1,188 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Kön</string>
+
+    <!-- pages (garage board titles) -->
+    <string name="page_soundboard">Soundboard</string>
+    <string name="page_spotify">Spotify</string>
+    <string name="page_settings">Settings</string>
+    <string name="page_clock">Clock</string>
+    <string name="page_claude">Claude monitor</string>
+    <string name="page_launcher">Launcher</string>
+    <string name="page_league">League</string>
+
+    <!-- common -->
+    <string name="settings">Settings</string>
+    <string name="cancel">Cancel</string>
+    <string name="close">Close</string>
+    <string name="next">Next</string>
+    <string name="back">Back</string>
+    <string name="hold_suffix">%1$s (hold)</string>
+    <string name="volume">Volume</string>
+    <string name="state_on">On</string>
+    <string name="state_off">Off</string>
+    <string name="state_always_on">Always on</string>
+
+    <!-- soundboard -->
+    <string name="board_empty">This board has no sounds yet</string>
+
+    <!-- spotify -->
+    <string name="media_needs_windows">Needs a Windows PC</string>
+    <string name="media_nothing">Nothing playing</string>
+    <string name="media_previous">Previous</string>
+    <string name="media_play">Play</string>
+    <string name="media_pause">Pause</string>
+    <string name="media_next">Next</string>
+    <string name="pc_volume">PC volume</string>
+
+    <!-- settings (garage) -->
+    <string name="guide">Guide</string>
+    <string name="credits">Credits</string>
+    <string name="version_check">Version %1$s, check for updates</string>
+    <string name="check_updates">Check for updates</string>
+    <string name="pair_computer">Pair a computer</string>
+    <string name="forget_computer">Forget this computer</string>
+    <string name="forget_hint">Hold to forget this computer</string>
+
+    <!-- status screens -->
+    <string name="external_control">External control</string>
+    <string name="camera_needed">Camera access needed</string>
+    <string name="allow">Allow</string>
+    <string name="app_settings">App settings</string>
+    <string name="pair_your_pc">Pair your PC</string>
+    <string name="scan_code">Scan code</string>
+    <string name="not_kon_code">Not a Kön code</string>
+    <string name="scan_hint">Scan the code shown in Kön on your PC</string>
+
+    <!-- update -->
+    <string name="update_ready">Version %1$s is ready</string>
+    <string name="update_install">Install</string>
+    <string name="update_later">Later</string>
+    <string name="update_title">Install version %1$s?</string>
+    <string name="update_body">Kön downloads the update and Android asks you to confirm.</string>
+    <string name="update_not_now">Not now</string>
+
+    <!-- guide -->
+    <string name="guide_step_1">Install Kön on your PC</string>
+    <string name="guide_step_2">Turn on External control</string>
+    <string name="guide_step_3">Open Kön, tap Pair</string>
+    <string name="guide_step_4">Allow Bluetooth and Camera</string>
+    <string name="guide_step_5">Scan the code</string>
+    <string name="guide_step_n">Step %1$d</string>
+    <string name="guide_step_done">Step %1$d, done</string>
+    <string name="guide_step_current">Step %1$d, current</string>
+    <string name="allow_bluetooth">Allow Bluetooth</string>
+    <string name="allow_camera">Allow Camera</string>
+    <string name="allowed_suffix">%1$s, allowed</string>
+    <string name="skip_guide">Skip guide</string>
+    <string name="open_scanner">Open scanner</string>
+    <string name="next_waiting">Next (waiting for permissions)</string>
+
+    <!-- checklist -->
+    <string name="stage_bluetooth">Bluetooth</string>
+    <string name="stage_permission">Permission</string>
+    <string name="stage_computer">Computer</string>
+    <string name="stage_secure_link">Secure link</string>
+    <string name="stage_sounddeck">SoundDeck</string>
+    <string name="fix_turn_on">Turn on</string>
+    <string name="fix_grant">Grant</string>
+    <string name="fix_retry">Retry</string>
+    <string name="fix_pair_again">Pair again</string>
+    <string name="row_done">%1$s: done</string>
+    <string name="row_now">%1$s: in progress</string>
+    <string name="row_bad">%1$s: failed, %2$s</string>
+    <string name="row_waiting">%1$s: waiting</string>
+    <string name="ok_bluetooth">Bluetooth is on.</string>
+    <string name="ok_permission">Kön may find nearby devices.</string>
+    <string name="ok_computer">Found %1$s.</string>
+    <string name="ok_secure_link">Secure link established.</string>
+    <string name="ok_sounddeck">SoundDeck is ready.</string>
+    <string name="now_bluetooth">Checking Bluetooth…</string>
+    <string name="now_permission">Checking permission…</string>
+    <string name="now_computer">Looking for %1$s…</string>
+    <string name="now_secure_link">Verifying the secure link…</string>
+    <string name="now_sounddeck">Waiting for SoundDeck…</string>
+    <string name="waiting_above">Waiting for the steps above.</string>
+    <string name="bad_bluetooth">Bluetooth is off, so your phone can\'t reach the PC.</string>
+    <string name="bad_permission">Kön isn\'t allowed to use nearby devices. Allow it to connect.</string>
+    <string name="bad_computer">%1$s isn\'t answering. Is Kön open on it and in range?</string>
+    <string name="bad_pair_again">The saved pairing no longer matches this PC. Pair again.</string>
+    <string name="bad_handshake">The secure handshake with %1$s failed. Try again.</string>
+    <string name="bad_external">External control is off. Turn it on in SoundDeck › Settings.</string>
+    <string name="bad_sounddeck">SoundDeck isn\'t running on your PC. Start it and this continues by itself.</string>
+
+    <!-- dev transport (long-press the logo) -->
+    <string name="dev_title">TCP dev transport</string>
+    <string name="dev_host">host:port (10.0.2.2:5555)</string>
+    <string name="dev_secret">secret (base64url)</string>
+    <string name="dev_connect">Connect</string>
+
+    <!-- credits -->
+    <string name="credits_fonts">Fonts</string>
+    <string name="credits_cinzel">Cinzel, © 2020 The Cinzel Project Authors. SIL Open Font License 1.1.</string>
+    <string name="credits_alegreya">Alegreya, © 2011 The Alegreya Project Authors. SIL Open Font License 1.1.</string>
+    <string name="credits_art">Art</string>
+    <string name="credits_art_body">Scenes rendered for Kön in Blender. Vase shapes from Poly Haven (CC0).</string>
+    <string name="credits_licence">Show licence</string>
+
+    <!-- Claude Code page -->
+    <string name="claude_idle">Idle</string>
+    <string name="claude_working">Working</string>
+    <string name="claude_waiting">Needs you</string>
+    <string name="claude_finished">Finished</string>
+    <string name="claude_error">Error</string>
+    <string name="claude_none">No Claude Code running</string>
+    <string name="claude_unavailable">Not available on this PC</string>
+    <string name="claude_empty_pedestal">Empty pedestal</string>
+    <string name="claude_avatar_desc">Claude. Tap to hear a quote</string>
+    <string name="claude_state_desc">%1$s: %2$s</string>
+    <string name="claude_channel">Claude Code</string>
+    <string name="claude_notif_finished">Finished</string>
+    <string name="claude_notif_waiting">Needs your attention</string>
+    <string name="claude_notif_error">Stopped with an error</string>
+    <string name="launch_starting">Starting…</string>
+    <string name="launch_opened">Opened</string>
+    <string name="launch_already">Already open</string>
+    <string name="launch_failed">Couldn\'t start</string>
+    <string name="launch_pc_off">PC not connected</string>
+    <string name="launch_wait">One moment…</string>
+    <string name="launch_didnt_work">That didn\'t work</string>
+    <string name="launch_empty">Add an app or a link</string>
+    <string name="launch_add_title">Add a gateway</string>
+    <string name="launch_link_hint">https:// link or Spotify Jam invite</string>
+    <string name="launch_link_add">Add link</string>
+    <string name="launch_asking">Asking the PC…</string>
+    <string name="launch_add">Add</string>
+    <string name="launch_remove">Remove %1$s</string>
+    <string name="launch_earlier">Move earlier</string>
+    <string name="launch_later">Move later</string>
+    <!-- league page -->
+    <string name="lg_update_t">Update Kön on your PC</string>
+    <string name="lg_update_s">This PC app is too old</string>
+    <string name="lg_closed_t">League isn\'t running</string>
+    <string name="lg_closed_s">Open League on your PC</string>
+    <string name="lg_accepted_t">Accepted</string>
+    <string name="lg_accepted_s">Waiting for the others</string>
+    <string name="lg_declined_t">Declined</string>
+    <string name="lg_declined_s">You declined this match</string>
+    <string name="lg_found_t">Match found!</string>
+    <string name="lg_found_s">Accept now, or on your PC</string>
+    <string name="lg_lobby_t">In lobby</string>
+    <string name="lg_lobby_s">Start the queue on your PC</string>
+    <string name="lg_queue_t">In queue</string>
+    <string name="lg_queue_s">We buzz when a match is found</string>
+    <string name="lg_champ_t">Champion select</string>
+    <string name="lg_champ_s">Pick on your PC</string>
+    <string name="lg_game_t">In game</string>
+    <string name="lg_game_s">Game running on your PC</string>
+    <string name="lg_over_t">Game over</string>
+    <string name="lg_over_s">Back to idle shortly</string>
+    <string name="lg_idle_t">Not in a queue</string>
+    <string name="lg_idle_s">Start a game on your PC</string>
+    <string name="lg_accept">Accept</string>
+    <string name="lg_accept_desc">Accept match</string>
+    <string name="lg_decline_desc">Decline match</string>
+    <string name="lg_seconds">%1$ds</string>
+    <string name="lg_err_late">Too late: the ready check already ended</string>
+    <string name="lg_err_fail">Couldn\'t reach the League client</string>
 </resources>

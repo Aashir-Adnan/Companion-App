@@ -34,11 +34,17 @@ class PairingStore(private val sp: SharedPreferences) {
         .putString("bt", p.bt).putString("tcp", p.tcp).apply()
     fun clear() = sp.edit().remove("secret").remove("name").remove("bt").remove("tcp").commit() // commit: must be gone before the reconnect loop re-reads; keeps UI prefs
 
-    var keepAwake: Boolean
-        get() = sp.getBoolean("keepAwake", true)
-        set(v) { sp.edit().putBoolean("keepAwake", v).apply() }
+    /** Home pages switched off on the garage board (ids from the page registry). Stored as "off" so new pages start on. */
+    var disabledPages: Set<String>
+        get() = sp.getString("disabledPages", "")!!.split(',').filter { it.isNotEmpty() }.toSet()
+        set(v) { sp.edit().putString("disabledPages", v.joinToString(",")).apply() }
 
     var onboarded: Boolean
         get() = sp.getBoolean("onboarded", false)
         set(v) { sp.edit().putBoolean("onboarded", v).apply() }
+
+    /** The notification-permission popup (Claude Code alerts) has been shown once. */
+    var notifAsked: Boolean
+        get() = sp.getBoolean("notifAsked", false)
+        set(v) { sp.edit().putBoolean("notifAsked", v).apply() }
 }

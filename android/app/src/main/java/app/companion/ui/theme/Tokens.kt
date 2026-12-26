@@ -48,8 +48,35 @@ object Tokens {
         const val LoopSway = 6000
         const val LoopBreathe = 5000
         const val LoopHue = 30000
-        const val LoopGear = 40000
         val easeOut = CubicBezierEasing(0.2f, 0f, 0f, 1f)
         val easeInOut = CubicBezierEasing(0.4f, 0f, 0.2f, 1f)
+    }
+    object Greek {
+        val wall = Color(0xFFe4dccb)
+        val marble = Color(0xFFece6da)
+        val marble2 = Color(0xFFd6cdbd)
+        val marble3 = Color(0xFFbfae93)
+        val paper = Color(0xFFf6f1e6)
+        val ink = Color(0xFF2a2019)
+        val eng = Color(0xFF4f4236)
+        val ink2 = Color(0xFF4a4038)
+        val dim = Color(0xFF6b5d4c)
+        val bronzeFace = Color(0xFFc08a4a)
+        val bronze = Color(0xFF8a5a2c)
+        val bronzeHi = Color(0xFFdcaa6c)
+        val bronzeDk = Color(0xFF6e4a26)
+        val onBronze = Color(0xFF3a2410)
+        val terra = Color(0xFFcc7148)
+        val onTerra = Color(0xFF3b1709)
+        val terraDk = Color(0xFF8e4128)
+        val figure = Color(0xFF2a1d17)
+        val onFigure = Color(0xFFe9a074)
+        val olive = Color(0xFF5a6a44)
+        val onOlive = Color(0xFFf1ead8)
+        val ochre = Color(0xFF9a6a1f)
+        val groove = Color(0xFFa89679)
+        val lichen = Color(0xFFc9b25a)
+        val moss = Color(0xFF7d9a52)
+        val flame = Color(0xFFffcf6e)
     }
 }

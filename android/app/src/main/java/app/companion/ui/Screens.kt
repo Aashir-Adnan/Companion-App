@@ -21,6 +21,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -35,9 +36,9 @@ import kotlinx.coroutines.launch
 private val Gap = Tokens.Space.xl
 
 @Composable
-fun Title(text: String, modifier: Modifier = Modifier) = Text(text, modifier, color = Deck.text, fontSize = 20.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center)
+fun Title(text: String, modifier: Modifier = Modifier) = Engraved(text, Face.Marble, modifier, size = 20.sp, maxLines = 2)
 @Composable
-fun Sub(text: String) = Text(text, color = Deck.dim, fontSize = 14.sp, textAlign = TextAlign.Center)
+fun Sub(text: String) = Prose(text, color = Deck.dim, size = 15.sp)
 
 /** Logo mark (adaptive-icon foreground, drawn on the app background). */
 @Composable
@@ -48,7 +49,7 @@ fun Logo(size: androidx.compose.ui.unit.Dp, modifier: Modifier = Modifier) = Ic(
 fun StatusScreen(title: String, sub: String? = null, onSettings: (() -> Unit)? = null, hero: @Composable () -> Unit, actions: @Composable RowScope.() -> Unit) {
     Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
         Row(Modifier.fillMaxWidth().height(52.dp).padding(end = 8.dp), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
-            if (onSettings != null) IconBtn(R.drawable.ic_settings, "Settings", onSettings, ghost = true, size = 48.dp)
+            if (onSettings != null) IconBtn(R.drawable.ic_settings, stringResource(R.string.settings), onSettings, ghost = true, size = 48.dp)
         }
         Column(Modifier.weight(1f).fillMaxWidth().padding(horizontal = Gap), Arrangement.Center, Alignment.CenterHorizontally) {
             hero()
@@ -65,12 +66,12 @@ fun StatusScreen(title: String, sub: String? = null, onSettings: (() -> Unit)? =
 @Composable fun DemoToggle() {
     val t = infinite(3000, easing = Tokens.Motion.easeInOut)
     val on = remember { derivedStateOf { t.value in 0.35f..0.9f } }
-    Toggle(on.value, {}, "External control")
+    Toggle(on.value, {}, stringResource(R.string.external_control))
 }
 
-@Composable fun CameraPermScreen(onAllow: () -> Unit, onAppSettings: () -> Unit) = StatusScreen("Camera access needed",
-    hero = { Orb(R.drawable.ic_camera, tint = Tokens.Colors.warn, badge = R.drawable.ic_lock) },
-    actions = { IconBtn(R.drawable.ic_check, "Allow", onAllow, primary = true); IconBtn(R.drawable.ic_settings, "App settings", onAppSettings) })
+@Composable fun CameraPermScreen(onAllow: () -> Unit, onAppSettings: () -> Unit) = StatusScreen(stringResource(R.string.camera_needed),
+    hero = { Orb(R.drawable.ic_camera, tint = Deck.warn, badge = R.drawable.ic_lock) },
+    actions = { StoneButton(stringResource(R.string.allow), onAllow, face = Face.Bronze, icon = R.drawable.ic_check); StoneButton(stringResource(R.string.app_settings), onAppSettings, icon = R.drawable.ic_settings) })
 
 /** The single hero effect: check draws, ring bursts once, then the orb fades. Drawn OVER the live deck and takes no input. */
 @Composable fun ConnectedFlash() {
@@ -78,29 +79,28 @@ fun StatusScreen(title: String, sub: String? = null, onSettings: (() -> Unit)? =
     val b = remember { Animatable(0f) }
     LaunchedEffect(Unit) { if (!reduced) b.animateTo(1f, tween(900, easing = Tokens.Motion.easeOut)) }
     Box(Modifier.fillMaxSize(), Alignment.Center) {
-        Box(Modifier.size(120.dp).graphicsLayer { scaleX = 0.6f + 1.4f * b.value; scaleY = scaleX; alpha = 0.7f * (1f - b.value) }.background(Tokens.Colors.success, CircleShape))
-        Box(Modifier.size(120.dp).graphicsLayer { alpha = if (reduced) 1f else ((1f - b.value) / .35f).coerceIn(0f, 1f) }.clip(CircleShape).background(Tokens.Colors.success), Alignment.Center) { DrawnCheck(size = 56.dp) }
+        Box(Modifier.size(120.dp).graphicsLayer { scaleX = 0.6f + 1.4f * b.value; scaleY = scaleX; alpha = 0.7f * (1f - b.value) }.background(Deck.ok, CircleShape))
+        Box(Modifier.size(120.dp).graphicsLayer { alpha = if (reduced) 1f else ((1f - b.value) / .35f).coerceIn(0f, 1f) }.clip(CircleShape).background(Deck.ok), Alignment.Center) { DrawnCheck(size = 56.dp) }
     }
 }
 
 @Composable fun PairingWaitScreen(pc: String, onCancel: () -> Unit) = StatusScreen(pc,
-    hero = { Box(Modifier.size(136.dp), Alignment.Center) { Orb(R.drawable.ic_link, tint = Tokens.Colors.accentBright); Spinner(Modifier.size(136.dp)) } },
-    actions = { IconBtn(R.drawable.ic_close, "Cancel", onCancel) })
+    hero = { Box(Modifier.size(136.dp), Alignment.Center) { Orb(R.drawable.ic_link, tint = Deck.hi); Spinner(Modifier.size(136.dp)) } },
+    actions = { StoneButton(stringResource(R.string.cancel), onCancel, icon = R.drawable.ic_close) })
 
 /** Not paired: big logo, one primary scan button. Long-press the logo for the dev (TCP) connect dialog. */
-@Composable fun NotPairedScreen(onScan: () -> Unit, onDev: () -> Unit, error: String? = null) = StatusScreen("Pair your PC", error,
-    hero = { Box(Modifier.riseIn(0).pointerLong(onDev)) { Logo(144.dp) } },
-    actions = { IconBtn(R.drawable.ic_pair, "Scan code", onScan, primary = true, size = 72.dp) })
+@Composable fun NotPairedScreen(onScan: () -> Unit, onDev: () -> Unit, error: String? = null) = StatusScreen(stringResource(R.string.pair_your_pc), error ?: stringResource(R.string.scan_hint),
+    hero = { Box(Modifier.riseIn(0).pointerLong(onDev)) { Logo(128.dp) } },
+    actions = { StoneButton(stringResource(R.string.scan_code), onScan, face = Face.Bronze, icon = R.drawable.ic_pair, size = 16.sp) })
 
 private fun Modifier.pointerLong(f: () -> Unit) = pointerInput(Unit) { detectTapGestures(onLongPress = { f() }) }
 
+/** Bronze tabula ansata: "Version x is ready", Install (marble block) and a close coin. Owns its labels. */
 @Composable fun UpdateBanner(version: String, onInstall: () -> Unit, onLater: () -> Unit, modifier: Modifier = Modifier) {
-    Row(modifier.fillMaxWidth().riseIn().clip(RoundedCornerShape(Tokens.Radius.lg)).background(Deck.bezel).padding(start = 12.dp, top = 8.dp, bottom = 8.dp, end = 8.dp),
-        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        Box(Modifier.size(36.dp).clip(CircleShape).background(Deck.accent.copy(alpha = .25f)), Alignment.Center) { Ic(R.drawable.ic_download, tint = Tokens.Colors.accentBright) }
-        Text(version, Modifier.weight(1f), color = Deck.text, fontWeight = FontWeight.SemiBold)
-        IconBtn(R.drawable.ic_download, "Update", onInstall, primary = true, size = 48.dp)
-        IconBtn(R.drawable.ic_close, "Later", onLater, ghost = true, size = 48.dp)
+    Tabula(modifier.widthIn(max = 460.dp).riseIn(), Face.Bronze) {
+        Engraved(stringResource(R.string.update_ready, version), Face.Bronze, Modifier.weight(1f, fill = false), size = 14.sp)
+        StoneButton(stringResource(R.string.update_install), onInstall, size = 13.sp)
+        IconBtn(R.drawable.ic_close, stringResource(R.string.update_later), onLater, ghost = true, size = 48.dp, tint = Face.Bronze.ink)
     }
 }
 
@@ -109,12 +109,13 @@ private fun Modifier.pointerLong(f: () -> Unit) = pointerInput(Unit) { detectTap
     var busy by remember { mutableStateOf(false) }
     val bar = infinite(1200, easing = Tokens.Motion.easeInOut)
     Box(Modifier.fillMaxSize().background(Color(0xAA000000)).pointerInputConsume(), Alignment.Center) {
-        Column(Modifier.width(290.dp).riseIn().clip(RoundedCornerShape(Tokens.Radius.lg)).background(Deck.panel).padding(Gap), Arrangement.spacedBy(Tokens.Space.lg), Alignment.CenterHorizontally) {
-            Logo(80.dp); Title(version)
-            if (!busy) Row(horizontalArrangement = Arrangement.spacedBy(Tokens.Space.lg)) {
-                IconBtn(R.drawable.ic_close, "Later", onLater); IconBtn(R.drawable.ic_download, "Update", { busy = true; onInstall() }, primary = true)
+        Stele(Modifier.width(360.dp).riseIn()) {
+            Title(stringResource(R.string.update_title, version)); Prose(stringResource(R.string.update_body), size = 15.sp)
+            if (!busy) Row(horizontalArrangement = Arrangement.spacedBy(Tokens.Space.md)) {
+                StoneButton(stringResource(R.string.update_install), { busy = true; onInstall() }, face = Face.Bronze, icon = R.drawable.ic_download)
+                StoneButton(stringResource(R.string.update_not_now), onLater)
             } else Box(Modifier.fillMaxWidth().height(6.dp).clip(CircleShape).background(Deck.bezel)) { // install starts at once; an honest "working" sweep, not fake progress
-                Box(Modifier.width(96.dp).fillMaxHeight().graphicsLayer { translationX = (bar.value * 1.4f - 0.4f) * 242.dp.toPx() }.background(Deck.accent))
+                Box(Modifier.width(96.dp).fillMaxHeight().graphicsLayer { translationX = (bar.value * 1.4f - 0.4f) * 320.dp.toPx() }.background(Deck.accent))
             }
         }
     }

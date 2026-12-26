@@ -35,7 +35,7 @@ async fn phone_pairs_presses_pad_and_gets_playback() {
     let (app, port, secret, _d) = start().await;
     let mut s = TcpStream::connect(("127.0.0.1", port)).await.unwrap();
     let ready = client_handshake(&mut s, &secret).await.unwrap();
-    assert_eq!(ready["modules"], json!(["sounddeck", "media"]));
+    assert_eq!(ready["modules"], json!(["sounddeck", "media", "claude", "launch", "match"]));
     assert_eq!(ready["companionVersion"], "test");
 
     let mut seen = vec![];
@@ -141,4 +141,76 @@ async fn phone_controls_media_over_the_link() {
     assert_eq!((st["title"].clone(), st["coverId"].clone()), (json!("Neon Tides"), c["coverId"].clone()));
     write_frame(&mut s, &wrap("media", json!({"type":"command","command":"media.next"}))).await.unwrap();
     until(&mut s, &mut seen, |m| m["module"] == "media" && m["type"] == "state" && m["title"] == "Paper Lanterns").await;
+}
+
+#[tokio::test]
+async fn claude_hooks_reach_the_phone_and_install_edits_only_our_entries() {
+    let dir = tempfile::tempdir().unwrap();
+    let settings = dir.path().join("home").join("settings.json");
+    std::fs::create_dir_all(settings.parent().unwrap()).unwrap();
+    std::fs::write(&settings, r#"{"model":"opus"}"#).unwrap();
+    std::env::set_var("KON_CLAUDE_SETTINGS", &settings);
+    let (app, port, secret, d) = start().await;
+    std::env::remove_var("KON_CLAUDE_SETTINGS");
+    assert_eq!(app.state().claude.hooks, claude::hooks::Status::NotInstalled);
+    assert!(app.state().claude.listening);
+
+    let mut s = TcpStream::connect(("127.0.0.1", port)).await.unwrap();
+    let ready = client_handshake(&mut s, &secret).await.unwrap();
+    assert_eq!(ready["claude"]["status"], "listening");
+    let mut seen = vec![];
+    let first = until(&mut s, &mut seen, |m| m["module"] == "claude").await;
+    assert_eq!(first["sessions"], json!([]), "honest empty state");
+
+    app.claude_install().unwrap();
+    assert_eq!(app.state().claude.hooks, claude::hooks::Status::Installed);
+    // post an event exactly as the installed hook would: url + header come from the written settings file
+    let doc: Value = serde_json::from_str(&std::fs::read_to_string(&settings).unwrap()).unwrap();
+    let h = &doc["hooks"]["UserPromptSubmit"][0]["hooks"][0];
+    let url = h["url"].as_str().unwrap().strip_prefix("http://").unwrap().to_string();
+    let (hostport, path) = url.split_once('/').unwrap();
+    let body = json!({"hook_event_name":"UserPromptSubmit","session_id":"s1","cwd":"C:\\work\\Kon","prompt":"never forwarded"}).to_string();
+    let mut c = TcpStream::connect(hostport).await.unwrap();
+    let req = format!("POST /{path} HTTP/1.1\r\nHost: {hostport}\r\nAuthorization: {}\r\nContent-Length: {}\r\n\r\n{body}", h["headers"]["Authorization"].as_str().unwrap(), body.len());
+    tokio::io::AsyncWriteExt::write_all(&mut c, req.as_bytes()).await.unwrap();
+    let m = until(&mut s, &mut seen, |m| m["module"] == "claude" && m["sessions"].as_array().is_some_and(|a| !a.is_empty())).await;
+    assert_eq!((m["sessions"][0]["name"].clone(), m["sessions"][0]["state"].clone()), (json!("Kon"), json!("working")));
+    assert!(!m.to_string().contains("never forwarded"));
+    assert_eq!(app.state().claude.sessions, 1);
+
+    assert_eq!(app.claude_uninstall().unwrap(), 10);
+    assert_eq!(serde_json::from_str::<Value>(&std::fs::read_to_string(&settings).unwrap()).unwrap(), json!({"model":"opus"}));
+    drop(d);
+}
+
+#[tokio::test]
+async fn phone_launches_by_id_only() {
+    let (_app, port, secret, _d) = start().await;
+    let mut s = TcpStream::connect(("127.0.0.1", port)).await.unwrap();
+    client_handshake(&mut s, &secret).await.unwrap();
+    let mut seen = vec![];
+    let cat = until(&mut s, &mut seen, |m| m["module"] == "launch" && m["type"] == "catalog").await;
+    assert_eq!(cat["presets"][0]["id"], "session");
+    assert!(!cat.to_string().contains("http"), "no URLs or paths in the catalog");
+    write_frame(&mut s, &wrap("launch", json!({"type":"command","command":"launch.run","id":"C:\\Windows\\notepad.exe","req":"a"}))).await.unwrap();
+    let r = until(&mut s, &mut seen, |m| m["module"] == "launch" && m["type"] == "result").await;
+    assert_eq!((r["ok"].clone(), r["code"].clone()), (json!(false), json!("unknown-id")));
+    write_frame(&mut s, &wrap("launch", json!({"type":"command","command":"launch.run","id":"session","req":"b"}))).await.unwrap();
+    let r = until(&mut s, &mut seen, |m| m["module"] == "launch" && m["type"] == "result" && m["req"] == "b").await;
+    assert_eq!(r["ok"], true);
+    assert_eq!(seen.iter().filter(|m| m["type"] == "progress" && m["state"] == "launched").count(), 3);
+}
+
+#[tokio::test]
+async fn phone_gets_league_match_state() {
+    let (_app, port, secret, _d) = start().await;
+    let mut s = TcpStream::connect(("127.0.0.1", port)).await.unwrap();
+    let ready = client_handshake(&mut s, &secret).await.unwrap();
+    assert!(ready["match"]["status"].is_string());
+    // the mock client is picked up within a few seconds; phase is a known name
+    let st = timeout(Duration::from_secs(10), async { loop {
+        let m = read_frame(&mut s).await.unwrap();
+        if m["module"] == "match" && m["running"] == true { return m }
+    }}).await.expect("league running");
+    assert!(st["phase"].is_string());
 }

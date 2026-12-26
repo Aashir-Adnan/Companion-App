@@ -47,5 +47,20 @@ const T = {
     aria: "Setup steps", step: (i, done) => `Step ${i}${done ? " done" : ""}`,
     get: "Get Kön on your phone", sdOn: "SoundDeck is connected", sdTurnOn: "Turn on External control", scan: "Scan with Kön", works: "It works", tap: "Tap a pad on your phone",
   },
-  settings: { title: "Settings", autostart: "Start on login", guide: "Guide", version: (v, mock) => `Version ${v}${mock ? " · mock" : ""}`, check: "Check for updates", upToDate: "Up to date" },
+  settings: { title: "Settings", autostart: "Start on login", launcher: "Launcher", guide: "Guide", version: (v, mock) => `Version ${v}${mock ? " · mock" : ""}`, check: "Check for updates", upToDate: "Up to date" },
+  launch: {
+    title: "Launcher", browser: "Browser", sysDefault: "System default",
+    jam: "Spotify Jam link", jamPh: "https://open.spotify.com/…", jamAria: "Spotify Jam invite link", save: "Save", saveJam: "Save Jam link",
+    jamNote: "Paste a Jam invite link here and it joins that Jam. Spotify does not let apps create, name or stop a Jam.", jamName: "Spotify Jam",
+    preset: (p) => `In “${p}”`, remove: (n) => `Remove ${n}`,
+    addTitle: "Add a program", name: "Name", nameAria: "Program name", pathPh: "C:\\Path\\program.exe", pathAria: "Program path", add: "Add", addAria: "Add program",
+  },
+  cc: {
+    name: "Claude Code", aria: "Claude Code hooks", unavailable: "Unavailable",
+    state: { "not-installed": "Not connected", installed: "Connected", outdated: "Needs reinstall" }, running: (n) => ` · ${n} running`,
+    install: "Install", remove: "Remove", reinstall: "Reinstall", cancel: "Cancel", connected: "Connected", removed: "Removed",
+    askInstall: "Let Kön watch Claude Code?", askRemove: "Remove Kön from Claude Code?",
+    installLead: "Kön adds small status hooks to", removeLead: "Kön removes only its own entries from",
+    installTail: ". A backup is saved next to it first. Only the project folder name, state and tool name are used; prompts and file contents are never stored or sent.", removeTail: ".",
+  },
 };

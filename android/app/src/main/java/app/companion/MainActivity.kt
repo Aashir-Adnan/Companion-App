@@ -20,7 +20,6 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.dp
 import app.companion.ui.*
 import app.companion.update.UpdateInfo
@@ -36,6 +35,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         app.link.start()
+        window.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) // the screen stays on while the app is in front (no setting)
         setContent { CompanionTheme { Root() } }
     }
 
@@ -45,7 +45,7 @@ class MainActivity : ComponentActivity() {
         if (intent.action == UsbManager.ACTION_USB_ACCESSORY_ATTACHED) app.link.restart()
     }
 
-    private enum class Page { Main, Settings, Pair, Guide }
+    private enum class Page { Main, Settings, Pair, Guide, Credits }
 
     @Composable
     private fun Root() {
@@ -54,7 +54,7 @@ class MainActivity : ComponentActivity() {
         val ctx = LocalContext.current
         val scope = rememberCoroutineScope()
         val state by link.state.collectAsState()
-        var keepAwake by remember { mutableStateOf(store.keepAwake) }
+        var disabled by remember { mutableStateOf(store.disabledPages) }
         var onboarded by remember { mutableStateOf(store.onboarded) }
         var page by remember { mutableStateOf(Page.Main) }
         var justPaired by remember { mutableStateOf(false) }
@@ -72,11 +72,20 @@ class MainActivity : ComponentActivity() {
             // Denied with no rationale = "don't ask again": Android shows no popup any more, so send them to the app's permission page.
             if (!ok && !shouldShowRequestPermissionRationale(Manifest.permission.BLUETOOTH_CONNECT)) startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName")))
         }
+        // Notification permission (Android 13+): asked once, when the first Claude Code session shows up. Same popup-then-settings fallback as Bluetooth.
+        val notifPerm = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
+            if (!ok && !shouldShowRequestPermissionRationale(Manifest.permission.POST_NOTIFICATIONS)) startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName")))
+        }
+        val claudeSessions by link.claude.state.collectAsState()
+        LaunchedEffect(claudeSessions.sessions.isNotEmpty()) { if (claudeSessions.sessions.isNotEmpty() && !link.claudeNotifier.allowed() && !store.notifAsked) { store.notifAsked = true; notifPerm.launch(Manifest.permission.POST_NOTIFICATIONS) } }
+        LaunchedEffect(state is LinkState.NotPaired) { // paired: ask once for alerts and keep the link alive in the background
+            if (state is LinkState.NotPaired) return@LaunchedEffect
+            if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED) notifPerm.launch(Manifest.permission.POST_NOTIFICATIONS)
+            runCatching { startForegroundService(Intent(ctx, LinkService::class.java)) }
+        }
         val btEnable = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { permTick++; link.restart() }
         // Re-keyed on paired-ness so the prompt appears right after the first QR pairing, before any connect attempt.
         LaunchedEffect(state is LinkState.NotPaired) { if (state !is LinkState.NotPaired && Build.VERSION.SDK_INT >= 31 && checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT) != android.content.pm.PackageManager.PERMISSION_GRANTED) btPerm.launch(Manifest.permission.BLUETOOTH_CONNECT) }
-        val view = LocalView.current
-        SideEffect { view.keepScreenOn = keepAwake && state is LinkState.Connected }
         BackHandler(page != Page.Main) { page = Page.Main }
 
         // Brief "connected" check before the deck (once per connection).
@@ -107,6 +116,8 @@ class MainActivity : ComponentActivity() {
         @Suppress("UNUSED_VARIABLE") val tick = permTick
         val deck by link.soundDeck.state.collectAsState()
         val media by link.media.state.collectAsState()
+        val launchSt by link.launch.state.collectAsState()
+        val match by link.match.state.collectAsState()
         val p = store.load()
         val granted = { perm: String -> checkSelfPermission(perm) == android.content.pm.PackageManager.PERMISSION_GRANTED }
         val btGranted = Build.VERSION.SDK_INT < 31 || granted(Manifest.permission.BLUETOOTH_CONNECT)
@@ -121,10 +132,13 @@ class MainActivity : ComponentActivity() {
             Fix.Retry -> link.restart()
             Fix.PairAgain -> page = Page.Pair
         }; Unit }
-        val garage = GarageState(store.load()?.name, (state as? LinkState.Connected)?.via, keepAwake, BuildConfig.VERSION_NAME, upToDate, checking)
-        val garageActions = remember { GarageActions({ keepAwake = it; store.keepAwake = it }, { store.clear(); link.restart(); page = Page.Main }, { page = Page.Pair }, { page = Page.Guide }, { checkNow() }) }
+        val garage = GarageState(store.load()?.name, (state as? LinkState.Connected)?.via, BuildConfig.VERSION_NAME, upToDate, checking, disabled)
+        val garageActions = remember { GarageActions({ store.clear(); link.restart(); page = Page.Main }, { page = Page.Pair }, { page = Page.Guide }, { checkNow() },
+            { id, on -> disabled = if (on) disabled - id else disabled + id; store.disabledPages = disabled }, credits = { page = Page.Credits }) }
         val deckActions = remember { DeckActions(link.soundDeck) }
         val mediaActions = remember { MediaActions(link.media) }
+        val launchActions = remember { LaunchActions(link.launch::run, link.launch::dismissResult, link.launch::requestOffers, link.launch::add, link.launch::addLink, link.launch::remove, link.launch::move, link.launch::clearOp) }
+        val host = PageHost(deck, deckActions, media, mediaActions, garage, garageActions, claudeSessions, launchSt, launchActions, match, remember { MatchActions(link.match) })
         var scanNow by remember { mutableStateOf(false) }
         val guide = @Composable { onScan: () -> Unit, onSkip: () -> Unit ->
             GuideScreen(btGranted, camGranted, { if (Build.VERSION.SDK_INT >= 31) btPerm.launch(Manifest.permission.BLUETOOTH_CONNECT) }, { camPerm.launch(Manifest.permission.CAMERA) }, onScan, onSkip)
@@ -132,19 +146,21 @@ class MainActivity : ComponentActivity() {
 
         Surface(Modifier.fillMaxSize(), color = Deck.bg) {
             Box(Modifier.fillMaxSize()) {
+                var bannerAt = Alignment.BottomEnd // the update banner goes where this screen has a free corner (home: bottom right, the grass)
                 when {
-                    page == Page.Pair -> PairFlow({ store.save(it); justPaired = true; page = Page.Main; link.restart() }, startScanning = true, onClose = { page = Page.Main })
-                    page == Page.Guide -> guide({ page = Page.Pair }, { page = Page.Main })
+                    page == Page.Pair -> { bannerAt = Alignment.BottomEnd; PairFlow({ store.save(it); justPaired = true; page = Page.Main; link.restart() }, startScanning = true, onClose = { page = Page.Main }) }
+                    page == Page.Guide -> { bannerAt = Alignment.BottomCenter; guide({ page = Page.Pair }, { page = Page.Main }) } // stepper + close on top, next bottom-right
                     page == Page.Settings -> GaragePage(garage, garageActions, active = true) // from the checklist, outside the pager
-                    state is LinkState.NotPaired && !onboarded -> guide({ store.onboarded = true; onboarded = true; scanNow = true }, { store.onboarded = true; onboarded = true })
-                    state is LinkState.NotPaired -> PairFlow({ store.save(it); justPaired = true; link.restart() }, startScanning = scanNow)
+                    page == Page.Credits -> CreditsScreen { page = Page.Main }
+                    state is LinkState.NotPaired && !onboarded -> { bannerAt = Alignment.BottomCenter; guide({ store.onboarded = true; onboarded = true; scanNow = true }, { store.onboarded = true; onboarded = true }) }
+                    state is LinkState.NotPaired -> { bannerAt = Alignment.BottomEnd; PairFlow({ store.save(it); justPaired = true; link.restart() }, startScanning = scanNow) }
                     state is LinkState.Connecting && justPaired && rows.none { it.status == StageStatus.Bad } -> PairingWaitScreen(pc) { store.clear(); justPaired = false; link.restart() }
-                    rows.any { it.status != StageStatus.Ok } -> ChecklistScreen(pc, rows, onFix, gear)
-                    else -> HomeScreen(deck, deckActions, media, mediaActions, garage, garageActions)
+                    rows.any { it.status != StageStatus.Ok } -> { bannerAt = Alignment.TopCenter; ChecklistScreen(pc, rows, onFix, gear) } // name left, gear right
+                    else -> HomeScreen(host, enabledPages(HomePages, disabled))
                 }
                 // On every screen, not only the deck: an update must be reachable while disconnected too.
                 update?.takeIf { !dismissed }?.let { u ->
-                    UpdateBanner(u.version, { dialog = true }, { dismissed = true }, Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(start = 12.dp, end = 12.dp, top = 8.dp))
+                    UpdateBanner(u.version, { dialog = true }, { dismissed = true }, Modifier.align(bannerAt).statusBarsPadding().navigationBarsPadding().padding(12.dp, 8.dp)) // home: bottom-right, clear of the board chips and every page's focal stage
                     if (dialog) UpdateDialog(u.version, { install(u) }, { dialog = false })
                 }
                 if (flash && state is LinkState.Connected) ConnectedFlash() // overlay: the deck below is live, no input blocked

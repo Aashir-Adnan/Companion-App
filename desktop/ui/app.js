@@ -13,10 +13,12 @@ const MARK = (cls) => `<svg class="${cls}" viewBox="0 0 512 512" role="img" aria
 
 // ---- model -------------------------------------------------------------
 let S = null;                                  // UiState from Rust
-let screen = "home", prevScreen = null;        // welcome | home | pair | bt | settings
+let screen = "home", prevScreen = null;        // welcome | home | pair | bt | settings | launch
 let pair = { st: "waiting", view: null, known: null, name: "", timer: 0 }; // st: waiting | success | expired
 let upd = null;                                // { v, st: avail | busy | fail }
 let autostart = false, upToDate = false;
+let cc = { ask: null, msg: "" };               // Claude Code hooks: ask = "install" | "remove" while the confirm panel is open
+let L = null, lerr = "";                      // launcher settings from Rust (launch_get) + last error
 const seen = () => { try { return localStorage.getItem("kon_seen") === "1"; } catch { return true; } };
 const markSeen = () => { try { localStorage.setItem("kon_seen", "1"); } catch {} };
 
@@ -223,9 +225,42 @@ const SCREENS = {
   },
   settings: () => [
     ["bar", bar(`<span>${back}${title(T.settings.title)}</span>`)],
-    ["rows", `<div class="rows"><label class="row tap">${ic("power")}<b>${T.settings.autostart}</b><span class="toggle"><input type="checkbox" role="switch" id="auto" ${autostart ? "checked" : ""}><i></i></span></label><button class="row tap" data-go="guide">${ic("play")}<b>${T.settings.guide}</b>${ic("l-next", "dim")}</button><div class="row">${ic("refresh")}<b>${esc(T.settings.version(S.version, S.mock))}</b>${upToDate ? `<span class="st-ok" title="${T.settings.upToDate}">${CHECK("ok-ic")}</span>` : ""}<button class="ibtn sm" data-check aria-label="${T.settings.check}" title="${T.settings.check}">${ic("download", "s20")}</button></div></div>`],
+    ["rows", `<div class="rows scroll"><label class="row tap">${ic("power")}<b>${T.settings.autostart}</b><span class="toggle"><input type="checkbox" role="switch" id="auto" ${autostart ? "checked" : ""}><i></i></span></label><button class="row tap" data-go="launch">${ic("gateway")}<b>${T.settings.launcher}</b>${ic("l-next", "dim")}</button><button class="row tap" data-go="guide">${ic("play")}<b>${T.settings.guide}</b>${ic("l-next", "dim")}</button><div class="row">${ic("refresh")}<b>${esc(T.settings.version(S.version, S.mock))}</b>${upToDate ? `<span class="st-ok" title="${T.settings.upToDate}">${CHECK("ok-ic")}</span>` : ""}<button class="ibtn sm" data-check aria-label="${T.settings.check}" title="${T.settings.check}">${ic("download", "s20")}</button></div>${ccRow()}</div>`],
   ],
+  launch: () => {
+    const c = L && L.config, pre = c && c.presets[0], A = T.launch;
+    const rows = !c ? "" : [
+      `<label class="row wrap"><b>${A.browser}</b><select class="field" data-lbrowser><option value="">${A.sysDefault}</option>${L.browsers.map((b) => `<option value="${esc(b.id)}" ${c.browser === b.id ? "selected" : ""}>${esc(b.name)}</option>`).join("")}</select></label>`,
+      `<div class="row wrap"><b>${A.jam}</b><input class="field" data-ljam value="${esc(c.jamUrl || "")}" placeholder="${A.jamPh}" aria-label="${A.jamAria}">${btn(`data-ljamsave aria-label="${A.saveJam}"`, "check", A.save, "sm")}</div>`,
+      `<p class="note">${A.jamNote}</p>`,
+      `<h2 class="carve-sm sub">${esc(A.preset(pre.name))}</h2>`,
+      ...c.launchers.concat(c.jamUrl ? [{ id: "jam", name: A.jamName, target: { kind: "uri" } }] : []).map((l) => `<div class="row"><b>${esc(l.name)}</b><label class="toggle" title="${esc(A.preset(pre.name))}"><input type="checkbox" role="switch" data-lpre="${esc(l.id)}" aria-label="${esc(l.name)}" ${pre.launchers.includes(l.id) ? "checked" : ""}><i></i></label>${l.target.kind === "exe" ? `<button class="ibtn sm" data-ldel="${esc(l.id)}" aria-label="${esc(A.remove(l.name))}" title="${esc(A.remove(l.name))}">${ic("l-x", "s20")}</button>` : ""}</div>`),
+      `<div class="row wrap"><b>${A.addTitle}</b><input class="field" data-lname placeholder="${A.name}" aria-label="${A.nameAria}" style="flex:1"><input class="field" data-lpath placeholder="${esc(A.pathPh)}" aria-label="${A.pathAria}" style="flex:2">${btn(`data-ladd aria-label="${A.addAria}"`, "plus", A.add, "sm")}</div>`,
+    ].join("");
+    return [["bar", bar(`<span><button class="ibtn" data-go="settings" aria-label="${T.nav.back}">${ic("l-back")}</button>${title(A.title)}</span>`)], ["rows", `<div class="scroll">${rows}${lerr ? `<div class="codechip mono">${esc(lerr)}</div>` : ""}</div>`]];
+  },
 };
+
+// Claude Code hooks row (Settings). Nothing is written until the user presses the confirm button on the stele.
+function ccRow() {
+  const c = S.claude, C = T.cc;
+  if (!c || !c.listening) return `<div class="row">${ic("warning")}<b>${C.name}<small>${C.unavailable}</small></b></div>`;
+  if (cc.ask) {
+    const rm = cc.ask === "remove";
+    return `<div class="cc" role="group" aria-label="${C.aria}"><h2 class="carve">${rm ? C.askRemove : C.askInstall}</h2><p>${rm ? C.removeLead : C.installLead} <code>${esc(c.settingsPath)}</code>${rm ? C.removeTail : C.installTail}</p><div class="acts"><button class="skip" data-cc="cancel">${C.cancel}</button>${btn(`data-cc="${rm ? "remove" : "install"}"`, rm ? "trash" : "check", rm ? C.remove : C.install, "sm")}</div></div>`;
+  }
+  const st = { installed: "st-ok", outdated: "st-warn" }[c.hooks] || "";
+  return `<div class="row">${ic("claude")}<b>${C.name}<small class="${st}">${esc(cc.msg || C.state[c.hooks])}${c.sessions ? C.running(c.sessions) : ""}</small></b>${btn(`data-cc="${c.hooks === "installed" ? "ask-remove" : "ask-install"}"`, "", c.hooks === "installed" ? C.remove : c.hooks === "outdated" ? C.reinstall : C.install, "sm")}</div>`;
+}
+async function ccAct(a) {
+  if (a === "ask-install" || a === "ask-remove") { cc = { ask: a.slice(4), msg: "" }; return render(); }
+  cc.ask = null;
+  if (a === "install" || a === "remove") {
+    cc.msg = await invoke(a === "install" ? "claude_install" : "claude_uninstall", { confirmed: true }).then(() => (a === "install" ? T.cc.connected : T.cc.removed)).catch((e) => String(e));
+    setTimeout(() => { cc.msg = ""; render(); }, 4000);
+  }
+  render();
+}
 
 // ---- render: patch only regions whose html changed ----------------------
 function render() {
@@ -285,6 +320,7 @@ function bind(view) {
   }
   const g = $("#guide");
   if (g && !g.dataset.b) { g.dataset.b = 1; g.onclick = () => { const c = g.cloneNode(true); g.replaceWith(c); c.onclick = g.onclick; }; }
+  for (const b of view.querySelectorAll("[data-cc]:not([data-b])")) { b.dataset.b = 1; b.onclick = () => ccAct(b.dataset.cc); }
   const a = $("#auto");
   if (a && !a.dataset.b) { a.dataset.b = 1; a.onchange = () => invoke("set_autostart", { on: a.checked }).catch(() => (a.checked = !a.checked)); }
 }
@@ -309,6 +345,21 @@ function enterStep() {
   if (guide.step === 3) { closePair(); ensurePair(); }
   if (guide.step === 4) guide.pressBase = S.presses;
 }
+// ---- launcher settings (what the phone's one-tap page may open; the phone sends ids only) ----
+const lload = () => invoke("launch_get").then((v) => { L = v; render(); }).catch(() => {});
+const lcall = (cmd, args) => invoke(cmd, args).then(() => { lerr = ""; return lload(); }).catch((e) => { lerr = String(e); lload(); });
+document.addEventListener("change", (e) => {
+  const t = e.target;
+  if (t.matches("[data-lbrowser]")) lcall("launch_set_browser", { id: t.value || null });
+  else if (t.matches("[data-lpre]")) lcall("launch_set_in_preset", { preset: L.config.presets[0].id, launcher: t.dataset.lpre, on: t.checked });
+});
+document.addEventListener("click", (e) => {
+  const t = e.target.closest("[data-ljamsave],[data-ladd],[data-ldel]");
+  if (!t) return;
+  if (t.matches("[data-ljamsave]")) lcall("launch_set_jam", { url: $("[data-ljam]").value || null });
+  else if (t.matches("[data-ladd]")) lcall("launch_add_exe", { name: $("[data-lname]").value, path: $("[data-lpath]").value });
+  else lcall("launch_remove", { id: t.dataset.ldel });
+});
 // ---- events --------------------------------------------------------------
 document.addEventListener("click", async (e) => {
   const pp = e.target.closest("[data-pop]");
@@ -336,6 +387,7 @@ document.addEventListener("click", async (e) => {
     if (d.go === "guide") { markSeen(); startGuide(1); return render(); }
     if (screen === "guide" && d.go !== "guide") closePair();
     closePop();
+    if (d.go === "launch") lload();
     if (d.go === "settings") invoke("get_autostart").then((v) => { autostart = v; render(); }).catch(() => {});
     upToDate = false;
     screen = d.go;

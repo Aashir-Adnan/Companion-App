@@ -10,6 +10,11 @@ import app.companion.proto.AuthFailed
 import app.companion.proto.Module
 import app.companion.proto.Ready
 import app.companion.proto.Session
+import app.companion.claude.ClaudeModule
+import app.companion.claude.ClaudeNotifier
+import app.companion.launch.LaunchModule
+import app.companion.match.MatchAlerts
+import app.companion.match.MatchModule
 import app.companion.media.MediaModule
 import app.companion.sounddeck.SoundDeckModule
 import app.companion.transport.BluetoothTransport
@@ -31,7 +36,12 @@ sealed interface LinkState {
 class ConnectionManager(private val ctx: Context, private val store: PairingStore) {
     val soundDeck = SoundDeckModule()
     val media = MediaModule()
-    private val modules: Map<String, Module> = listOf<Module>(soundDeck, media).associateBy { it.name } // module registry
+    val claudeNotifier = ClaudeNotifier(ctx)
+    val claude = ClaudeModule(onAlert = { claudeNotifier.show(it) })
+    val launch = LaunchModule()
+    private val alerts = MatchAlerts(ctx)
+    val match = MatchModule(alerts::found, alerts::over)
+    private val modules: Map<String, Module> = listOf<Module>(soundDeck, media, claude, launch, match).associateBy { it.name } // module registry
     private val _state = MutableStateFlow<LinkState>(if (store.load() == null) LinkState.NotPaired else LinkState.Connecting("..."))
     val state: StateFlow<LinkState> = _state
     private val usb = UsbAccessoryTransport(ctx)
