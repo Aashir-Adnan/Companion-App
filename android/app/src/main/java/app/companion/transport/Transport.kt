@@ -14,6 +14,8 @@ interface Connection : Closeable {
 interface Transport {
     val name: String
     fun open(): Connection
+    /** Refuse the legacy unencrypted handshake (every transport but Bluetooth; docs/protocol.md). */
+    val requireSecure: Boolean get() = true
 }
 
 /** Test/dev helper and base for stream-backed connections. */

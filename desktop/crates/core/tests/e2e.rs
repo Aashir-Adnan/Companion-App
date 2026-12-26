@@ -1,14 +1,17 @@
 //! Whole chain on Linux: mock SoundDeck <- companion core <- dev TCP <- scripted fake phone.
 use companion_core::{Companion, Config};
-use protocol::{client_handshake, read_frame, unb64, wrap, write_frame};
+use protocol::{client_handshake, client_handshake_legacy, read_frame, read_msg, unb64, wrap, write_msg, Opener, Sealer};
 use serde_json::{json, Value};
 use std::{sync::Arc, time::Duration};
 use tokio::{net::TcpStream, time::timeout};
 
 async fn start() -> (Arc<Companion>, u16, Vec<u8>, tempfile::TempDir) {
+    start_with(None).await
+}
+async fn start_with(lan: Option<u16>) -> (Arc<Companion>, u16, Vec<u8>, tempfile::TempDir) {
     let dir = tempfile::tempdir().unwrap();
     let port = std::net::TcpListener::bind("127.0.0.1:0").unwrap().local_addr().unwrap().port();
-    let app = Companion::start(Config { data_dir: dir.path().into(), version: "test".into(), mock: true, dev_tcp: Some(port) }).await.unwrap();
+    let app = Companion::start(Config { data_dir: dir.path().into(), version: "test".into(), mock: true, dev_tcp: Some(port), lan }).await.unwrap();
     let secret = unb64(serde_json::from_str::<protocol::PairingPayload>(&app.dev_pairing_json().unwrap()).unwrap().secret.as_str()).unwrap();
     for _ in 0..50 {
         if app.state().transports.iter().any(|t| t.name == "tcp-dev" && t.ok) { break }
@@ -17,11 +20,31 @@ async fn start() -> (Arc<Companion>, u16, Vec<u8>, tempfile::TempDir) {
     (app, port, secret, dir)
 }
 
+/// A v2 phone: encrypted channel over TCP.
+struct Phone {
+    s: TcpStream,
+    seal: Sealer,
+    open: Opener,
+}
+impl Phone {
+    async fn connect(addr: impl tokio::net::ToSocketAddrs, secret: &[u8]) -> protocol::Result<(Phone, Value)> {
+        let mut s = TcpStream::connect(addr).await?;
+        let (ready, seal, open) = client_handshake(&mut s, secret).await?;
+        Ok((Phone { s, seal, open }, ready))
+    }
+    async fn send(&mut self, v: Value) {
+        write_msg(&mut self.s, &v, Some(&mut self.seal)).await.unwrap()
+    }
+    async fn recv(&mut self) -> protocol::Result<Value> {
+        read_msg(&mut self.s, Some(&mut self.open)).await
+    }
+}
+
 /// Read frames until one matches, failing the test after 5 s. Records everything seen.
-async fn until(s: &mut TcpStream, seen: &mut Vec<Value>, f: impl Fn(&Value) -> bool) -> Value {
+async fn until(s: &mut Phone, seen: &mut Vec<Value>, f: impl Fn(&Value) -> bool) -> Value {
     timeout(Duration::from_secs(5), async {
         loop {
-            let m = read_frame(s).await.unwrap();
+            let m = s.recv().await.unwrap();
             seen.push(m.clone());
             if f(&m) { return m }
         }
@@ -33,8 +56,7 @@ async fn until(s: &mut TcpStream, seen: &mut Vec<Value>, f: impl Fn(&Value) -> b
 #[tokio::test]
 async fn phone_pairs_presses_pad_and_gets_playback() {
     let (app, port, secret, _d) = start().await;
-    let mut s = TcpStream::connect(("127.0.0.1", port)).await.unwrap();
-    let ready = client_handshake(&mut s, &secret).await.unwrap();
+    let (mut s, ready) = Phone::connect(("127.0.0.1", port), &secret).await.unwrap();
     assert_eq!(ready["modules"], json!(["sounddeck", "media", "claude", "launch", "match"]));
     assert_eq!(ready["companionVersion"], "test");
 
@@ -45,17 +67,17 @@ async fn phone_pairs_presses_pad_and_gets_playback() {
     assert_eq!(boards.len(), 2);
     assert_eq!(boards.iter().map(|b| b["sounds"].as_array().unwrap().len()).sum::<usize>(), 12);
 
-    write_frame(&mut s, &wrap("sounddeck", json!({"type":"command","id":"c1","command":"sound.press","args":{"soundId":"sound-1","pressId":"p1"}}))).await.unwrap();
+    s.send(wrap("sounddeck", json!({"type":"command","id":"c1","command":"sound.press","args":{"soundId":"sound-1","pressId":"p1"}}))).await;
     let r = until(&mut s, &mut seen, |m| m["type"] == "result" && m["id"] == "c1").await;
     assert_eq!((r["ok"].clone(), r["module"].clone()), (json!(true), json!("sounddeck")));
     let ev = until(&mut s, &mut seen, |m| m["event"] == "playback.changed" && m["data"].as_array().is_some_and(|a| !a.is_empty())).await;
     assert_eq!(ev["data"][0]["soundId"], "sound-1");
-    write_frame(&mut s, &wrap("sounddeck", json!({"type":"command","id":"c2","command":"sound.release","args":{"pressId":"p1"}}))).await.unwrap();
+    s.send(wrap("sounddeck", json!({"type":"command","id":"c2","command":"sound.release","args":{"pressId":"p1"}}))).await;
     until(&mut s, &mut seen, |m| m["id"] == "c2" && m["ok"] == true).await;
 
     // errors pass through; unknown modules are ignored (connection stays up)
-    write_frame(&mut s, &wrap("future-module", json!({"type":"x"}))).await.unwrap();
-    write_frame(&mut s, &wrap("sounddeck", json!({"type":"command","id":"c3","command":"sound.play","args":{"soundId":"nope"}}))).await.unwrap();
+    s.send(wrap("future-module", json!({"type":"x"}))).await;
+    s.send(wrap("sounddeck", json!({"type":"command","id":"c3","command":"sound.play","args":{"soundId":"nope"}}))).await;
     let r = until(&mut s, &mut seen, |m| m["id"] == "c3").await;
     assert_eq!(r["code"], "not-found");
 
@@ -70,8 +92,7 @@ async fn phone_pairs_presses_pad_and_gets_playback() {
 #[tokio::test]
 async fn wrong_secret_and_forgotten_phone_are_rejected() {
     let (app, port, secret, _d) = start().await;
-    let mut s = TcpStream::connect(("127.0.0.1", port)).await.unwrap();
-    assert!(client_handshake(&mut s, &[7u8; 32]).await.is_err());
+    assert!(Phone::connect(("127.0.0.1", port), &[7u8; 32]).await.is_err());
     // the failed attempt is visible in the diagnostics the UI shows
     let tcp = loop {
         let t = app.state().transports.into_iter().find(|t| t.name == "tcp-dev").unwrap();
@@ -82,20 +103,18 @@ async fn wrong_secret_and_forgotten_phone_are_rejected() {
     assert!(tcp.events.iter().any(|e| e.contains("connection from tcp")));
 
     app.forget("dev").unwrap();
-    let mut s = TcpStream::connect(("127.0.0.1", port)).await.unwrap();
-    assert!(client_handshake(&mut s, &secret).await.is_err());
+    assert!(Phone::connect(("127.0.0.1", port), &secret).await.is_err());
 }
 
 #[tokio::test]
 async fn forgetting_a_phone_drops_its_live_connection() {
     let (app, port, secret, _d) = start().await;
-    let mut s = TcpStream::connect(("127.0.0.1", port)).await.unwrap();
-    client_handshake(&mut s, &secret).await.unwrap();
+    let (mut s, _) = Phone::connect(("127.0.0.1", port), &secret).await.unwrap();
     assert!(app.state().phones.iter().any(|p| p.connected));
     app.forget("dev").unwrap();
     assert!(app.state().phones.is_empty());
     // the open connection is closed by the companion (read ends in an error), not left running
-    let end = timeout(Duration::from_secs(3), async { loop { if read_frame(&mut s).await.is_err() { break } } }).await;
+    let end = timeout(Duration::from_secs(3), async { loop { if s.recv().await.is_err() { break } } }).await;
     assert!(end.is_ok(), "connection stayed open after Forget");
 }
 
@@ -131,15 +150,14 @@ async fn bluetooth_and_usb_report_real_states() {
 #[tokio::test]
 async fn phone_controls_media_over_the_link() {
     let (_app, port, secret, _d) = start().await;
-    let mut s = TcpStream::connect(("127.0.0.1", port)).await.unwrap();
-    let ready = client_handshake(&mut s, &secret).await.unwrap();
+    let (mut s, ready) = Phone::connect(("127.0.0.1", port), &secret).await.unwrap();
     assert_eq!(ready["media"]["status"], "connected");
     let mut seen = vec![];
     let c = until(&mut s, &mut seen, |m| m["module"] == "media" && m["type"] == "cover").await;
     assert!(c["data"].as_str().unwrap().len() < 40_000);
     let st = until(&mut s, &mut seen, |m| m["module"] == "media" && m["type"] == "state").await;
     assert_eq!((st["title"].clone(), st["coverId"].clone()), (json!("Neon Tides"), c["coverId"].clone()));
-    write_frame(&mut s, &wrap("media", json!({"type":"command","command":"media.next"}))).await.unwrap();
+    s.send(wrap("media", json!({"type":"command","command":"media.next"}))).await;
     until(&mut s, &mut seen, |m| m["module"] == "media" && m["type"] == "state" && m["title"] == "Paper Lanterns").await;
 }
 
@@ -155,8 +173,7 @@ async fn claude_hooks_reach_the_phone_and_install_edits_only_our_entries() {
     assert_eq!(app.state().claude.hooks, claude::hooks::Status::NotInstalled);
     assert!(app.state().claude.listening);
 
-    let mut s = TcpStream::connect(("127.0.0.1", port)).await.unwrap();
-    let ready = client_handshake(&mut s, &secret).await.unwrap();
+    let (mut s, ready) = Phone::connect(("127.0.0.1", port), &secret).await.unwrap();
     assert_eq!(ready["claude"]["status"], "listening");
     let mut seen = vec![];
     let first = until(&mut s, &mut seen, |m| m["module"] == "claude").await;
@@ -186,16 +203,15 @@ async fn claude_hooks_reach_the_phone_and_install_edits_only_our_entries() {
 #[tokio::test]
 async fn phone_launches_by_id_only() {
     let (_app, port, secret, _d) = start().await;
-    let mut s = TcpStream::connect(("127.0.0.1", port)).await.unwrap();
-    client_handshake(&mut s, &secret).await.unwrap();
+    let (mut s, _) = Phone::connect(("127.0.0.1", port), &secret).await.unwrap();
     let mut seen = vec![];
     let cat = until(&mut s, &mut seen, |m| m["module"] == "launch" && m["type"] == "catalog").await;
     assert_eq!(cat["presets"][0]["id"], "session");
     assert!(!cat.to_string().contains("http"), "no URLs or paths in the catalog");
-    write_frame(&mut s, &wrap("launch", json!({"type":"command","command":"launch.run","id":"C:\\Windows\\notepad.exe","req":"a"}))).await.unwrap();
+    s.send(wrap("launch", json!({"type":"command","command":"launch.run","id":"C:\\Windows\\notepad.exe","req":"a"}))).await;
     let r = until(&mut s, &mut seen, |m| m["module"] == "launch" && m["type"] == "result").await;
     assert_eq!((r["ok"].clone(), r["code"].clone()), (json!(false), json!("unknown-id")));
-    write_frame(&mut s, &wrap("launch", json!({"type":"command","command":"launch.run","id":"session","req":"b"}))).await.unwrap();
+    s.send(wrap("launch", json!({"type":"command","command":"launch.run","id":"session","req":"b"}))).await;
     let r = until(&mut s, &mut seen, |m| m["module"] == "launch" && m["type"] == "result" && m["req"] == "b").await;
     assert_eq!(r["ok"], true);
     assert_eq!(seen.iter().filter(|m| m["type"] == "progress" && m["state"] == "launched").count(), 3);
@@ -204,13 +220,113 @@ async fn phone_launches_by_id_only() {
 #[tokio::test]
 async fn phone_gets_league_match_state() {
     let (_app, port, secret, _d) = start().await;
-    let mut s = TcpStream::connect(("127.0.0.1", port)).await.unwrap();
-    let ready = client_handshake(&mut s, &secret).await.unwrap();
+    let (mut s, ready) = Phone::connect(("127.0.0.1", port), &secret).await.unwrap();
     assert!(ready["match"]["status"].is_string());
     // the mock client is picked up within a few seconds; phase is a known name
     let st = timeout(Duration::from_secs(10), async { loop {
-        let m = read_frame(&mut s).await.unwrap();
+        let m = s.recv().await.unwrap();
         if m["module"] == "match" && m["running"] == true { return m }
     }}).await.expect("league running");
     assert!(st["phase"].is_string());
+}
+
+#[tokio::test]
+async fn legacy_unencrypted_handshake_is_refused_over_tcp() {
+    let (_app, port, secret, _d) = start().await;
+    let mut s = TcpStream::connect(("127.0.0.1", port)).await.unwrap();
+    assert!(client_handshake_legacy(&mut s, &secret).await.is_err());
+    assert!(companion_core::session::requires_secure("wifi") && companion_core::session::requires_secure("tcp-dev"));
+    assert!(!companion_core::session::requires_secure("bluetooth")); // v0.4.x phones keep working over Bluetooth
+}
+
+#[tokio::test]
+async fn repeated_failed_handshakes_lock_the_source_out_until_a_new_pairing() {
+    let (app, port, secret, _d) = start().await;
+    for _ in 0..companion_core::lockout::MAX_FAILS {
+        assert!(Phone::connect(("127.0.0.1", port), &[7u8; 32]).await.is_err());
+    }
+    // even the right secret is refused now: closed before any challenge
+    let mut s = TcpStream::connect(("127.0.0.1", port)).await.unwrap();
+    assert!(read_frame(&mut s).await.is_err(), "locked-out source got a challenge");
+    let t = app.state().transports.into_iter().find(|t| t.name == "tcp-dev").unwrap();
+    assert!(t.last_error.unwrap().contains("locked out"));
+    // showing a new pairing QR lifts it (a phone with a stale pairing can re-pair at once)
+    app.begin_pairing().unwrap();
+    Phone::connect(("127.0.0.1", port), &secret).await.unwrap();
+}
+
+#[tokio::test]
+async fn replayed_command_after_reconnect_runs_once_and_is_acked_again() {
+    let (_app, port, secret, _d) = start().await;
+    let press = |mid: &str, id: &str| wrap("sounddeck", json!({"type":"command","id":id,"command":"sound.play","args":{"soundId":"sound-1"},"mid":mid}));
+    let (mut a, ready) = Phone::connect(("127.0.0.1", port), &secret).await.unwrap();
+    assert_eq!(ready["ack"], true);
+    let mut seen = vec![];
+    until(&mut a, &mut seen, |m| m["type"] == "welcome").await;
+    a.send(press("e1-1", "c1")).await;
+    until(&mut a, &mut seen, |m| m["module"] == "core" && m["type"] == "ack" && m["mid"] == "e1-1").await;
+    until(&mut a, &mut seen, |m| m["type"] == "result" && m["id"] == "c1").await;
+    drop(a); // link drops; the phone did not see... (it did here, but replays anyway: worst case)
+
+    let (mut b, _) = Phone::connect(("127.0.0.1", port), &secret).await.unwrap();
+    let mut seen = vec![];
+    until(&mut b, &mut seen, |m| m["type"] == "welcome").await;
+    b.send(press("e1-1", "c1")).await; // replay of the same command on the new link
+    b.send(press("e1-2", "c2")).await; // a new one
+    until(&mut b, &mut seen, |m| m["type"] == "result" && m["id"] == "c2").await;
+    assert!(seen.iter().any(|m| m["type"] == "ack" && m["mid"] == "e1-1"), "replay was not acked");
+    assert!(!seen.iter().any(|m| m["type"] == "result" && m["id"] == "c1"), "replayed command ran twice");
+    assert!(!seen.iter().any(|m| m.get("mid").is_some() && m["type"] != "ack"), "mid leaked into module traffic");
+}
+
+/// The Wi-Fi transport end to end on this machine's LAN address: DNS-SD advert -> resolve by PC
+/// name -> encrypted session. Skipped when the machine has no private IPv4 address.
+#[tokio::test]
+async fn wifi_is_advertised_resolved_by_name_and_encrypted() {
+    let has_lan = if_addrs_present();
+    if !has_lan {
+        eprintln!("skipped: no private IPv4 interface");
+        return;
+    }
+    let (app, _p, secret, _d) = start_with(Some(0)).await;
+    let wifi = loop {
+        let w = app.state().transports.into_iter().find(|t| t.name == "wifi");
+        if let Some(w) = w.filter(|w| w.ok) { break w }
+        tokio::time::sleep(Duration::from_millis(100)).await;
+    };
+    assert!(!wifi.detail.contains("127.0.0.1") && !wifi.detail.contains("0.0.0.0"), "bound beyond the LAN: {}", wifi.detail);
+    let port: u16 = wifi.detail.split([',', ' ']).next().unwrap().rsplit(':').next().unwrap().parse().unwrap();
+    assert_eq!(app.begin_pairing().unwrap().payload.lan, Some(port), "QR carries the Wi-Fi port");
+
+    let d = mdns_sd::ServiceDaemon::new().unwrap();
+    let rx = d.browse(protocol::MDNS_SERVICE).unwrap();
+    let name = app.state().pc_name;
+    let info = timeout(Duration::from_secs(10), async {
+        loop {
+            if let Ok(mdns_sd::ServiceEvent::ServiceResolved(i)) = rx.recv_async().await {
+                if i.get_fullname().starts_with(&name) && i.get_port() == port { return i }
+            }
+        }
+    })
+    .await
+    .expect("advert not resolved");
+    assert_eq!(info.get_property_val_str("v"), Some("2"));
+    assert!(info.get_properties().iter().all(|p| !p.val_str().contains(&protocol::b64(&secret))), "secret in TXT");
+    let ip = *info.get_addresses_v4().iter().next().unwrap();
+    let _ = d.shutdown();
+    let (s, ready) = Phone::connect((ip, port), &secret).await.unwrap();
+    assert_eq!(ready["ack"], true);
+    assert!(app.state().transports.iter().find(|t| t.name == "wifi").unwrap().events.iter().any(|e| e.contains("(encrypted)")));
+    assert_eq!(app.state().phones[0].via, Some("wifi"), "desktop shows which transport the phone is on");
+    // plaintext legacy auth is refused on Wi-Fi
+    let mut raw = TcpStream::connect((ip, port)).await.unwrap();
+    assert!(client_handshake_legacy(&mut raw, &secret).await.is_err());
+    drop(s);
+}
+
+fn if_addrs_present() -> bool {
+    std::net::UdpSocket::bind("0.0.0.0:0").and_then(|s| { s.connect("192.168.255.255:9")?; s.local_addr() }).is_ok_and(|a| match a.ip() {
+        std::net::IpAddr::V4(ip) => companion_core::transport::wifi::lan_scope(ip),
+        _ => false,
+    })
 }

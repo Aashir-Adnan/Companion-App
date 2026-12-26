@@ -199,6 +199,21 @@ fn open_log_folder(s: State<App>) -> Result<(), String> {
 }
 
 /// QR of the releases page (the Android APK is attached to each release): guide step 1.
+/// One-click "allow Kön on private networks": UAC prompt, then the same rule the installer adds.
+#[tauri::command]
+async fn fix_firewall(s: State<'_, App>) -> Result<companion_core::firewall::Firewall, String> {
+    let f = tauri::async_runtime::spawn_blocking(companion_core::firewall::fix).await.map_err(err)?.map_err(err)?;
+    s.core.set_firewall(f);
+    Ok(f)
+}
+/// Windows network settings (where a Public network can be set to Private); Kön never changes it itself.
+#[tauri::command]
+fn open_network_settings() -> Result<(), String> {
+    if !cfg!(windows) {
+        return Err("only on Windows".into());
+    }
+    std::process::Command::new("cmd").args(["/C", "start", "", "ms-settings:network-status"]).spawn().map(|_| ()).map_err(err)
+}
 #[tauri::command]
 fn app_qr() -> Result<String, String> {
     companion_core::qr_svg(&format!("https://github.com/{REPO}/releases/latest")).map_err(err)
@@ -229,7 +244,7 @@ fn main() {
         .plugin(tauri_plugin_single_instance::init(|app, _, _| show(app)))
         .plugin(tauri_plugin_autostart::init(MacosLauncher::LaunchAgent, Some(vec!["--minimized"])))
         .plugin(tauri_plugin_updater::Builder::new().build())
-        .invoke_handler(tauri::generate_handler![get_state, claude_install, claude_uninstall, launch_get, launch_set_browser, launch_set_jam, launch_set_in_preset, launch_add_exe, launch_remove, start_pairing, forget_phone, get_autostart, set_autostart, install_update, check_update_now, open_log_folder, open_bt_settings, app_qr])
+        .invoke_handler(tauri::generate_handler![get_state, claude_install, claude_uninstall, launch_get, launch_set_browser, launch_set_jam, launch_set_in_preset, launch_add_exe, launch_remove, start_pairing, forget_phone, get_autostart, set_autostart, install_update, check_update_now, open_log_folder, open_bt_settings, app_qr, fix_firewall, open_network_settings])
         .on_window_event(|w, e| {
             // close = hide to tray; Quit lives in the tray menu
             if let tauri::WindowEvent::CloseRequested { api, .. } = e {
@@ -241,7 +256,7 @@ fn main() {
             let log_dir = init_logging(app);
             tracing::info!("Companion App {} starting", env!("CARGO_PKG_VERSION"));
             let data_dir = app.path().app_data_dir()?;
-            let core = tauri::async_runtime::block_on(Companion::start(Config { data_dir, version: env!("CARGO_PKG_VERSION").into(), mock, dev_tcp }))?;
+            let core = tauri::async_runtime::block_on(Companion::start(Config { data_dir, version: env!("CARGO_PKG_VERSION").into(), mock, dev_tcp, lan: Some(protocol::LAN_PORT) }))?;
             if dev_tcp.is_some() {
                 println!("DEV PAIRING: {}", core.dev_pairing_json()?);
             }

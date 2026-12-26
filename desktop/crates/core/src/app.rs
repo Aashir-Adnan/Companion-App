@@ -2,7 +2,8 @@ use crate::{
     claude_module::{ClaudeCtl, ClaudeModule, ClaudeView},
     module::{LaunchModule, MatchModule, MediaModule, Registry, SoundDeckModule},
     session,
-    transport::{bluetooth::BluetoothTransport, tcp::TcpTransport, usb::UsbAoaTransport, Accept, Io, Log, Report, State, Transport, Unavailable},
+    firewall::Firewall,
+    transport::{bluetooth::BluetoothTransport, tcp::TcpTransport, usb::UsbAoaTransport, wifi::WifiTransport, Accept, Io, Log, Report, State, Transport, Unavailable},
 };
 use pairing::{Pairing, Store};
 use protocol::PairingPayload;
@@ -15,8 +16,10 @@ pub struct Config {
     pub version: String,
     /// Use the built-in fake SoundDeck instead of the real one.
     pub mock: bool,
-    /// Dev-only plain TCP listener on loopback.
+    /// Dev-only TCP listener on loopback (v2 encrypted handshake required, like Wi-Fi).
     pub dev_tcp: Option<u16>,
+    /// Wi-Fi (LAN) listener + DNS-SD advert on this preferred port (protocol::LAN_PORT); None = off.
+    pub lan: Option<u16>,
 }
 impl Config {
     pub fn default_data_dir() -> PathBuf {
@@ -31,6 +34,8 @@ pub struct PhoneView {
     pub label: String,
     pub last_seen_ms: Option<u64>,
     pub connected: bool,
+    /// transport of the newest live session ("wifi" | "bluetooth" | ...), None when not connected
+    pub via: Option<&'static str>,
 }
 #[derive(Serialize, Clone)]
 #[serde(rename_all = "camelCase")]
@@ -74,6 +79,8 @@ pub struct UiState {
     /// count of pad presses seen from phones (the first-run guide waits for it to grow)
     pub presses: u64,
     pub claude: ClaudeView,
+    /// Windows firewall for the Wi-Fi listener ("not-applicable" elsewhere)
+    pub firewall: Firewall,
 }
 #[derive(Serialize)]
 pub struct PairingView {
@@ -99,13 +106,20 @@ pub struct Companion {
     pub version: String,
     pc_name: String,
     mock: bool,
-    connected: Mutex<HashMap<String, usize>>,
+    /// live sessions per phone id: their transports, newest last (two during a Wi-Fi <-> Bluetooth hand-over)
+    connected: Mutex<HashMap<String, Vec<&'static str>>>,
     transports: Mutex<BTreeMap<&'static str, (State, String)>>,
     events: Mutex<BTreeMap<&'static str, (VecDeque<String>, Option<String>)>>,
     changed: watch::Sender<u64>,
     presses: std::sync::atomic::AtomicU64,
     /// ids of forgotten phones; live sessions of that phone end when they see theirs
     forgotten: tokio::sync::broadcast::Sender<String>,
+    pub(crate) lockout: crate::lockout::Lockout,
+    /// handshakes in progress (capped on network transports)
+    pub(crate) pending: std::sync::atomic::AtomicUsize,
+    /// recent command `mid`s per phone (shared by all its sessions, so a replay after a switch runs once)
+    seen: Mutex<HashMap<String, VecDeque<String>>>,
+    firewall: Mutex<Firewall>,
 }
 
 impl Companion {
@@ -146,6 +160,10 @@ impl Companion {
             changed: watch::channel(0).0,
             presses: Default::default(),
             forgotten: tokio::sync::broadcast::channel(16).0,
+            lockout: Default::default(),
+            pending: Default::default(),
+            seen: Default::default(),
+            firewall: Mutex::new(if cfg!(windows) { Firewall::Unknown } else { Firewall::NotApplicable }),
         });
         for m in me.registry.all() {
             let (me, mut rx) = (me.clone(), m.watch());
@@ -164,6 +182,21 @@ impl Companion {
         let mut ts: Vec<Arc<dyn Transport>> = vec![Arc::new(BluetoothTransport), Arc::new(UsbAoaTransport)];
         if let Some(p) = cfg.dev_tcp {
             ts.push(Arc::new(TcpTransport(p)));
+        }
+        if let Some(port) = cfg.lan {
+            let w = Arc::downgrade(&me);
+            ts.push(Arc::new(WifiTransport { instance: me.pc_name.clone(), port, enabled: Arc::new(move || w.upgrade().is_some_and(|a| !a.store.secrets().is_empty())) }));
+            if cfg!(windows) {
+                let me = me.clone();
+                tokio::spawn(async move {
+                    loop {
+                        if let Ok(f) = tokio::task::spawn_blocking(crate::firewall::status).await {
+                            me.set_firewall(f);
+                        }
+                        tokio::time::sleep(Duration::from_secs(30)).await;
+                    }
+                });
+            }
         }
         for t in ts {
             me.clone().run_transport(t);
@@ -207,7 +240,7 @@ impl Companion {
         tracing::info!("[{name}] {msg}");
         let secs = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0) % 86400;
         let line = format!("{:02}:{:02}:{:02}Z {msg}", secs / 3600, secs / 60 % 60, secs % 60);
-        let bad = ["FAILED", "handshake failed", "auth timeout"].iter().any(|k| msg.contains(k)) || ["Error:", "NoAdapter:", "Unsupported:"].iter().any(|k| msg.starts_with(k));
+        let bad = ["FAILED", "handshake failed", "auth timeout", "locked out"].iter().any(|k| msg.contains(k)) || ["Error:", "NoAdapter:", "Unsupported:"].iter().any(|k| msg.starts_with(k));
         {
             let mut ev = self.events.lock().unwrap();
             let e = ev.entry(name).or_default();
@@ -220,6 +253,24 @@ impl Companion {
             e.0.push_back(line);
         }
         self.notify();
+    }
+    /// Record a command id; true if this phone already sent it (a replay after a transport switch).
+    pub(crate) fn seen_before(&self, phone: &str, mid: &str) -> bool {
+        let mut s = self.seen.lock().unwrap();
+        let q = s.entry(phone.to_string()).or_default();
+        if q.iter().any(|m| m == mid) {
+            return true;
+        }
+        if q.len() >= 512 {
+            q.pop_front();
+        }
+        q.push_back(mid.to_string());
+        false
+    }
+    pub fn set_firewall(&self, f: Firewall) {
+        if std::mem::replace(&mut *self.firewall.lock().unwrap(), f) != f {
+            self.notify();
+        }
     }
     pub(crate) fn note_press(&self) {
         self.presses.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
@@ -234,10 +285,14 @@ impl Companion {
     pub fn subscribe(&self) -> watch::Receiver<u64> {
         self.changed.subscribe()
     }
-    pub(crate) fn phone_connected(&self, id: &str, up: bool) {
+    pub(crate) fn phone_connected(&self, id: &str, transport: &'static str, up: bool) {
         let mut c = self.connected.lock().unwrap();
-        let n = c.entry(id.into()).or_default();
-        *n = if up { *n + 1 } else { n.saturating_sub(1) };
+        let v = c.entry(id.into()).or_default();
+        if up {
+            v.push(transport);
+        } else if let Some(i) = v.iter().position(|t| *t == transport) {
+            v.remove(i);
+        }
         drop(c);
         self.notify();
     }
@@ -247,6 +302,7 @@ impl Companion {
         UiState {
             presses: self.presses.load(std::sync::atomic::Ordering::Relaxed),
             claude: self.claude.view(),
+            firewall: *self.firewall.lock().unwrap(),
             version: self.version.clone(),
             pc_name: self.pc_name.clone(),
             mock: self.mock,
@@ -255,7 +311,10 @@ impl Companion {
                 .store
                 .confirmed()
                 .into_iter()
-                .map(|p| PhoneView { connected: c.get(&p.id).is_some_and(|n| *n > 0), id: p.id, label: p.label, last_seen_ms: p.last_seen_ms })
+                .map(|p| {
+                    let via = c.get(&p.id).and_then(|v| v.last().copied());
+                    PhoneView { connected: via.is_some(), via, id: p.id, label: p.label, last_seen_ms: p.last_seen_ms }
+                })
                 .collect(),
             transports: {
                 let ev = self.events.lock().unwrap();
@@ -277,10 +336,13 @@ impl Companion {
     }
     fn payload(&self, p: &Pairing) -> PairingPayload {
         let bt = self.bt().filter(|t| matches!(t.0, State::Ready | State::Off)).map(|t| t.1).unwrap_or_default();
-        PairingPayload { v: protocol::VERSION, name: self.pc_name.clone(), bt, secret: p.secret.clone() }
+        // the port as it is now; the phone re-resolves the address (and port) by DNS-SD name each time
+        let lan = self.transports.lock().unwrap().get("wifi").filter(|t| t.0 == State::Ready).and_then(|t| t.1.split([',', ' ']).next()?.rsplit(':').next()?.parse().ok());
+        PairingPayload { v: protocol::QR_VERSION, name: self.pc_name.clone(), bt, secret: p.secret.clone(), lan }
     }
     /// New pairing + QR. The QR is the only place the secret leaves this process.
     pub fn begin_pairing(&self) -> anyhow::Result<PairingView> {
+        self.lockout.clear(); // a phone that failed with a stale pairing must be able to pair again now
         let payload = self.payload(&self.store.begin()?);
         let svg = qrcode::QrCode::new(serde_json::to_vec(&payload)?)?.render::<qrcode::render::svg::Color>().min_dimensions(260, 260).quiet_zone(true).build();
         let (bt_state, bt_detail) = self.bt().unwrap_or((State::Error, "Bluetooth is starting".into()));
