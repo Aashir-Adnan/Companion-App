@@ -590,14 +590,14 @@ def launcher(rng):
 def league(rng):
     mid_ruins(rng, "columns")
     y2 = SLOTS["L2"]
-    for side in (-1, 1): rect("L2", C["cloth"], side * 5.5, 3, 1.4, 4.5, y2 - 1, .05)  # banners
+    for side in (-1, 1): rect("L2", C["terra"], side * 5.5, 3, 1.4, 4.5, y2 - 1, .05)  # terracotta banners
     stage_base(rng, 8.0)
     y = SLOTS["L3"] - .5
     arch("L3", C["stone"], 0, y + .2, 6.4, 5.1, .75, .7)
     rect("L3", C["gold"], 0, 4.55, 1.2, .45, y - .2, .1)
     rect("L3", C["dark"], 0, .9, 4.9, 3.0, y + .5, .05, mat=toon(C["dark"], "L3", shade=False, grad=.1, noise=.02))
     anchor("focal", 0, 2.4, 4.6, 2.8, y)
-    for side in (-1, 1): rect("L3", C["cloth"], side * 2.1, 2.0, .7, 2.1, y - .5, .04); lantern(side * 3.6, 1.0, y - .6)
+    for side in (-1, 1): rect("L3", C["terra"], side * 2.1, 2.0, .7, 2.1, y - .5, .04); lantern(side * 3.6, 1.0, y - .6)
     rays(-6, 8, y - 2, strength=.035)
     near_frame(rng)
 
