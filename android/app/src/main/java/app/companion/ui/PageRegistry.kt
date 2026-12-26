@@ -13,6 +13,7 @@ class PageHost(
     val deck: DeckState = DeckState(), val deckActions: DeckActions = DeckActions(),
     val media: MediaState = MediaState(), val mediaActions: MediaActions = MediaActions(),
     val garage: GarageState = GarageState(null, null, "0"), val garageActions: GarageActions = GarageActions(),
+    val launch: app.companion.launch.LaunchState = app.companion.launch.LaunchState(), val launchActions: LaunchActions = LaunchActions(),
 )
 
 /**
