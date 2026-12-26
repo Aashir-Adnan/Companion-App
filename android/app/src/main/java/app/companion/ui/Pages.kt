@@ -196,10 +196,10 @@ private fun EStopCap(press: Animatable<Float, androidx.compose.animation.core.An
 
 /** The notice board: one pinned paper card per page; tap a card to switch it. Cards grow to fill the board (2 rows past 4 pages). */
 @Composable
-private fun PageBoard(pages: List<HomePage>, disabled: Set<String>, setPage: (String, Boolean) -> Unit, modifier: Modifier) = BoxWithConstraints(modifier.padding(10.dp)) {
+private fun PageBoard(pages: List<HomePage>, disabled: Set<String>, setPage: (String, Boolean) -> Unit, modifier: Modifier) = BoxWithConstraints(modifier.padding(6.dp)) {
     val cols = if (pages.size <= 4) pages.size.coerceAtLeast(1) else (pages.size + 1) / 2
     val rows = (pages.size + cols - 1) / cols
-    val gap = 12.dp
+    val gap = if (cols > 3) 6.dp else 12.dp
     val w = minOf((maxWidth - gap * (cols - 1)) / cols, 190.dp)
     val h = minOf((maxHeight - gap * (rows - 1)) / rows, 132.dp)
     Column(Modifier.fillMaxSize(), Arrangement.spacedBy(gap, Alignment.CenterVertically), Alignment.CenterHorizontally) {
@@ -219,12 +219,12 @@ private fun PageCard(p: HomePage, on: Boolean, setPage: (String, Boolean) -> Uni
             if (!p.required) onClick { setPage(p.id, !on); true } }
         .then(if (p.required) Modifier else Modifier.pressable(onTap = { setPage(p.id, !on) }))
         .graphicsLayer { alpha = dim }) {
-        Column(Modifier.fillMaxSize().padding(top = 6.dp).clip(RoundedCornerShape(Tokens.Radius.md)).background(Color(0xFFEDE9E0)).padding(start = 10.dp, end = 4.dp, bottom = 8.dp), Arrangement.SpaceBetween) {
+        Column(Modifier.fillMaxSize().padding(top = 6.dp).clip(RoundedCornerShape(Tokens.Radius.md)).background(Color(0xFFEDE9E0)).padding(start = 6.dp, end = 0.dp, bottom = 6.dp), Arrangement.SpaceBetween) {
             Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) { // icon + switch on top, title below: fits 8 pages on the board
                 Ic(p.icon, tint = ink, size = 22.dp)
                 if (p.required) Box(Modifier.size(48.dp), Alignment.Center) { Ic(R.drawable.ic_lock, tint = ink.copy(alpha = .6f), size = 18.dp) } else Toggle(on, null, p.title)
             }
-            Text(p.title, Modifier.padding(end = 6.dp), color = ink, fontWeight = FontWeight.SemiBold, fontSize = 15.sp, maxLines = 2, overflow = TextOverflow.Ellipsis, lineHeight = 18.sp)
+            Text(p.title, Modifier.padding(end = 4.dp), color = ink, fontWeight = FontWeight.SemiBold, fontSize = 12.sp, letterSpacing = 0.sp, maxLines = 2, overflow = TextOverflow.Ellipsis, lineHeight = 16.sp)
         }
         Box(Modifier.align(Alignment.TopCenter).size(12.dp).background(Tokens.Colors.error, CircleShape)) // pin
     }

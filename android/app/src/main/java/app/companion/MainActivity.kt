@@ -134,7 +134,7 @@ class MainActivity : ComponentActivity() {
 
         Surface(Modifier.fillMaxSize(), color = Deck.bg) {
             Box(Modifier.fillMaxSize()) {
-                var bannerAt = Alignment.TopEnd // the update banner goes where this screen has a free corner
+                var bannerAt = Alignment.BottomEnd // the update banner goes where this screen has a free corner (home: bottom right, the grass)
                 when {
                     page == Page.Pair -> { bannerAt = Alignment.BottomEnd; PairFlow({ store.save(it); justPaired = true; page = Page.Main; link.restart() }, startScanning = true, onClose = { page = Page.Main }) }
                     page == Page.Guide -> { bannerAt = Alignment.BottomCenter; guide({ page = Page.Pair }, { page = Page.Main }) } // stepper + close on top, next bottom-right
@@ -147,7 +147,7 @@ class MainActivity : ComponentActivity() {
                 }
                 // On every screen, not only the deck: an update must be reachable while disconnected too.
                 update?.takeIf { !dismissed }?.let { u ->
-                    UpdateBanner(u.version, { dialog = true }, { dismissed = true }, Modifier.align(bannerAt).statusBarsPadding().navigationBarsPadding().padding(12.dp, 8.dp)) // home: top-right, clear of the board chips
+                    UpdateBanner(u.version, { dialog = true }, { dismissed = true }, Modifier.align(bannerAt).statusBarsPadding().navigationBarsPadding().padding(12.dp, 8.dp)) // home: bottom-right, clear of the board chips and every page's focal stage
                     if (dialog) UpdateDialog(u.version, { install(u) }, { dialog = false })
                 }
                 if (flash && state is LinkState.Connected) ConnectedFlash() // overlay: the deck below is live, no input blocked

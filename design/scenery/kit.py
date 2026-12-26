@@ -388,16 +388,17 @@ def clock(rng):
 
 
 def claude(rng):
+    """Statue field: an open dais; the app draws one statue on a pedestal per Claude Code session (a carousel)
+    and the walking avatar along the focal rect's bottom edge (the ground line). Nothing in the middle."""
     mid_ruins(rng, "arches")
-    stage_base(rng, 7.0)
+    stage_base(rng, 12.0)
     y = SLOTS["L3"] - .5
-    for side in (-1, 1): rect("L3", C["wood"], side * 2.6, .9, .35, 3.6, y, .35)
-    rect("L3", C["wood_dk"], 0, 4.3, 6.4, .35, y - .1, .45); rect("L3", C["wood"], 0, 3.85, 5.6, .22, y - .05, .35)
-    prism("L3", C["stone"], ellipse(0, 2.45, 1.45, 1.45, 40), y + .2, .3)
-    prism("L3", C["dark"], ellipse(0, 2.45, 1.2, 1.2, 40), y + .1, .05, mat=toon(C["dark"], "L3", shade=False, grad=0, noise=.02))
-    anchor("focal", 0, 2.45, 4.2, 2.8, y)
-    halo(0, y - .5, 2.45, 2.4, "#ffffff", .8)  # orb glow, white: the app tints it by state
-    for side in (-1, 1): lantern(side * 3.4, 1.0, y - .4)
+    for side in (-1, 1):
+        column("L3", side * 6.3, y, 4.4, .3, broken=False)
+        lantern(side * 6.3, 4.68, y - .4)
+    hang("L3", -6.3, 6.3, 4.85, .9, y - .6, rng, 10)
+    anchor("focal", 0, .9 + 2.0, 11.0, 4.0, y)   # bottom edge = dais top = the ground line
+    halo(0, y + .6, 2.6, 3.4, "#ffffff", .45, rx=5.2)  # backlight, white: the app tints it by the focused session's state
     near_frame(rng)
 
 
@@ -436,10 +437,10 @@ def garage(rng):
     prism("L2", C["wood_dk"], [(5, 0), (12, 0), (12, 4.5), (8.5, 6.5), (5, 4.5)], y2 - 1.5, 2)  # workshop shed
     stage_base(rng, 9.6, col="stone2")
     y = SLOTS["L3"] - .5
-    for x in (-3.1, 1.7): rect("L3", C["wood_dk"], x, .9, .25, 3.6, y + .1, .25)   # notice board on posts (off-centre left: secondaries right)
-    rect("L3", C["wood"], -0.7, 1.35, 5.4, 2.9, y, .2)
-    rect("L3", "#9c7a52", -0.7, 1.55, 5.0, 2.5, y - .03, .05, mat=toon("#9c7a52", "L3", shade=False, grad=.08, noise=.12))
-    anchor("board", -0.7, 2.8, 4.8, 2.3, y - .04)
+    for x in (-4.4, 2.0): rect("L3", C["wood_dk"], x, .9, .25, 4.4, y + .1, .25)   # notice board on posts (off-centre left: secondaries right)
+    rect("L3", C["wood"], -1.2, 1.2, 6.8, 3.75, y, .2)
+    rect("L3", "#9c7a52", -1.2, 1.4, 6.4, 3.35, y - .03, .05, mat=toon("#9c7a52", "L3", shade=False))
+    anchor("board", -1.2, 3.075, 6.3, 3.25, y - .04)
     # secondary objects (small, right of the board)
     xs = 3.25
     rect("L3", C["wood"], xs, .9, 1.0, .8, y - .3, .6)                         # crate (pair box)
@@ -447,11 +448,11 @@ def garage(rng):
     rect("L3", C["dark"], xs, 1.75, .95, .6, y - .2, .1); anchor("monitor", xs, 2.05, .85, .5, y - .25)   # small screen on the crate
     rect("L3", C["paper"], xs - .1, 3.0, .55, .7, y - .1, .05); anchor("guide", xs - .1, 3.35, .55, .7, y - .15)   # clipboard on a post
     rect("L3", C["wood_dk"], xs - .1, 2.4, .1, 1.7, y + .05, .1)
-    rect("L3", "#e8e9ec", 4.35, 3.55, .7, .24, y - .1, .05); anchor("plate", 4.35, 3.67, .7, .24, y - .15)
+    rect("L3", "#e8e9ec", 4.35, 3.52, 1.0, .3, y - .1, .05); anchor("plate", 4.35, 3.67, 1.0, .3, y - .15)
     prism("L3", C["dark"], ellipse(4.35, 3.1, .17, .17, 20), y - .1, .1); anchor("check", 4.35, 3.1, .36, .36, y - .15)
     rect("L3", C["gold"], 4.35, 1.85, .55, .55, y - .1, .12)                     # e-stop box; the app draws the red cap (it moves)
     anchor("forget", 4.35, 2.125, .45, .45, y - .3)
-    lantern(-0.7, 4.6, y - .5)
+    lantern(-4.4, 5.35, y - .5)
     near_frame(rng, right=False)
 
 
