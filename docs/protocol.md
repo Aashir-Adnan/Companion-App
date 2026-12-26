@@ -13,6 +13,9 @@ Transports (byte streams): USB (Android Open Accessory bulk pipe) and Bluetooth 
   - Phone -> PC: `{"type":"command","command":"media.toggle|media.play|media.pause|media.next|media.prev"}`, `{"type":"command","command":"media.volume","value":0..1}` (system volume, clamped).
   - PC -> phone: `{"type":"state","available":bool,"playing":bool,"title":str,"artist":str,"volume":0..1,"coverId":str|null}`, pushed when it changes (polled once a second and right after a command). `available:false` = no media session.
   - PC -> phone: `{"type":"cover","coverId":str,"mime":"image/jpeg","data":"<b64url>"}`: the cover downscaled to 160 px (JPEG q72, a few KB), sent once per new cover and before the `state` that names it. `coverId` = FNV-1a of the JPEG; the phone caches recent covers by id.
+- `module:"claude"`: what Claude Code is doing on the PC (read-only for the phone). Claude Code's hooks POST events to a loopback-only receiver in the companion (`127.0.0.1`, bearer token kept in the companion's data dir, browsers refused); the companion folds them into one state per session. `core.ready` carries `"claude":{"status":"listening"|"unavailable"}`. Only folder name, state, tool name and age are sent, never prompts, file contents or transcript paths.
+  - PC -> phone: `{"type":"state","sessions":[{"id":str,"name":str,"state":"idle|working|waiting|finished|error","tool":str|null,"ageMs":n}]}`: the full list, pushed on connect and on every change. `name` = project folder, `tool` = current tool (working/waiting only), `ageMs` = time in this state (an age, so clocks need not agree). Empty `sessions` = no Claude Code running. `waiting` = permission prompt or question; `finished` = the turn ended and Claude waits for the next prompt; `error` = the turn ended on an API error.
+  - Phone -> PC: nothing. The phone raises a notification when a session newly enters `finished`, `waiting` or `error` (not for the first snapshot after connecting).
 - Future modules use their own `module` name; the app must ignore unknown modules.
 
 ## Pairing (QR)
@@ -21,7 +24,7 @@ Kön shows QR with JSON: `{"v":1,"name":"<pc name>","bt":"<BT MAC>","secret":"<3
 ## Handshake (every connection)
 1. Kön -> `{"module":"core","type":"challenge","nonce":"<b64url 16B>"}`
 2. Phone -> `{"module":"core","type":"auth","nonce":"<phone nonce>","mac":"<b64url HMAC-SHA256(secret, companionNonce)>"}`
-3. Kön -> `{"module":"core","type":"ready","mac":"<HMAC-SHA256(secret, phoneNonce)>","modules":["sounddeck","media"],"sounddeck":{"status":"connected|disabled|not-running"},"media":{"status":"connected|unavailable"}}`
+3. Kön -> `{"module":"core","type":"ready","mac":"<HMAC-SHA256(secret, phoneNonce)>","modules":["sounddeck","media","claude"],"sounddeck":{"status":"connected|disabled|not-running"},"media":{"status":"connected|unavailable"}}`
 Phone verifies the mac; mismatch => close. Wrong auth => companion closes (no detail). `sounddeck.status:"disabled"` means External control is off in SoundDeck: phone shows "turn on External control in SoundDeck settings".
 Auto-reconnect: phone retries known transports; USB preferred when attached, else Bluetooth.
 

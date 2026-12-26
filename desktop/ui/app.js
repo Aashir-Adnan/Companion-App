@@ -14,6 +14,7 @@ let screen = "home", prevScreen = null;        // welcome | home | pair | bt | s
 let pair = { st: "waiting", view: null, known: null, name: "", timer: 0 }; // st: waiting | success | expired
 let upd = null;                                // { v, st: avail | busy | fail }
 let autostart = false, upToDate = false;
+let cc = { ask: null, msg: "" };               // Claude Code hooks: ask = "install" | "remove" while the confirm panel is open
 const seen = () => { try { return localStorage.getItem("kon_seen") === "1"; } catch { return true; } };
 const markSeen = () => { try { localStorage.setItem("kon_seen", "1"); } catch {} };
 
@@ -220,9 +221,31 @@ const SCREENS = {
   },
   settings: () => [
     ["bar", bar(back)],
-    ["rows", `<div class="row">${ic("power")}<b>Start on login</b><label class="toggle"><input type="checkbox" id="auto" ${autostart ? "checked" : ""}><i></i></label></div><button class="row tap" data-go="guide" style="width:100%;text-align:left">${ic("play")}<b>Guide</b>${ic("l-next", "dim")}</button><div class="row">${ic("refresh")}<b>v${esc(S.version)}${S.mock ? " · mock" : ""}</b>${upToDate ? `<span class="st-ok draw">${ic("check")}</span>` : ""}<button class="ibtn sm" data-check aria-label="Check for updates">${ic("download", "s20")}</button></div>`],
+    ["rows", `<div class="row">${ic("power")}<b>Start on login</b><label class="toggle"><input type="checkbox" id="auto" ${autostart ? "checked" : ""}><i></i></label></div><button class="row tap" data-go="guide" style="width:100%;text-align:left">${ic("play")}<b>Guide</b>${ic("l-next", "dim")}</button><div class="row">${ic("refresh")}<b>v${esc(S.version)}${S.mock ? " · mock" : ""}</b>${upToDate ? `<span class="st-ok draw">${ic("check")}</span>` : ""}<button class="ibtn sm" data-check aria-label="Check for updates">${ic("download", "s20")}</button></div>${ccRow()}`],
   ],
 };
+
+// Claude Code hooks row (Settings). Nothing is written until the user presses the confirm button in the panel.
+const CC = { "not-installed": "Not connected", installed: "Connected", outdated: "Needs reinstall" };
+function ccRow() {
+  const c = S.claude;
+  if (!c.listening) return `<div class="row">${ic("warning")}<b>Claude Code</b><span class="dim">Unavailable</span></div>`;
+  if (cc.ask) {
+    const rm = cc.ask === "remove";
+    return `<div class="cc" role="group" aria-label="Claude Code hooks"><b>${rm ? "Remove Kön from Claude Code?" : "Let Kön watch Claude Code?"}</b><p>${rm ? "Kön removes only its own entries from" : "Kön adds small status hooks to"} <code>${esc(c.settingsPath)}</code>${rm ? "." : ". A backup is saved next to it first. Only the project folder name, state and tool name are used; prompts and file contents are never stored or sent."}</p><div class="acts"><button class="skip" data-cc="cancel">Cancel</button><button class="skip on" data-cc="${rm ? "remove" : "install"}">${rm ? "Remove" : "Install"}</button></div></div>`;
+  }
+  const on = c.hooks !== "not-installed";
+  return `<div class="row">${ic("play")}<b>Claude Code</b><span class="dim">${cc.msg || CC[c.hooks]}${c.sessions ? ` · ${c.sessions} running` : ""}</span><button class="skip" data-cc="${on && c.hooks === "installed" ? "ask-remove" : "ask-install"}">${c.hooks === "installed" ? "Remove" : c.hooks === "outdated" ? "Reinstall" : "Install"}</button></div>`;
+}
+async function ccAct(a) {
+  if (a === "ask-install" || a === "ask-remove") { cc = { ask: a.slice(4), msg: "" }; return render(); }
+  const was = cc.ask; cc.ask = null;
+  if (a === "install" || a === "remove") {
+    cc.msg = await invoke(a === "install" ? "claude_install" : "claude_uninstall", { confirmed: true }).then(() => (a === "install" ? "Connected" : "Removed")).catch((e) => String(e));
+    setTimeout(() => { cc.msg = ""; render(); }, 4000);
+  }
+  render();
+}
 
 // ---- render: patch only regions whose html changed ----------------------
 function render() {
@@ -282,6 +305,7 @@ function bind(view) {
   }
   const g = $("#guide");
   if (g && !g.dataset.b) { g.dataset.b = 1; g.onclick = () => { const c = g.cloneNode(true); g.replaceWith(c); c.onclick = g.onclick; }; }
+  for (const b of view.querySelectorAll("[data-cc]:not([data-b])")) { b.dataset.b = 1; b.onclick = () => ccAct(b.dataset.cc); }
   const a = $("#auto");
   if (a && !a.dataset.b) { a.dataset.b = 1; a.onchange = () => invoke("set_autostart", { on: a.checked }).catch(() => (a.checked = !a.checked)); }
 }

@@ -41,4 +41,9 @@ class PairingStore(private val sp: SharedPreferences) {
     var onboarded: Boolean
         get() = sp.getBoolean("onboarded", false)
         set(v) { sp.edit().putBoolean("onboarded", v).apply() }
+
+    /** The notification-permission popup (Claude Code alerts) has been shown once. */
+    var notifAsked: Boolean
+        get() = sp.getBoolean("notifAsked", false)
+        set(v) { sp.edit().putBoolean("notifAsked", v).apply() }
 }

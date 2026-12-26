@@ -72,6 +72,12 @@ class MainActivity : ComponentActivity() {
             // Denied with no rationale = "don't ask again": Android shows no popup any more, so send them to the app's permission page.
             if (!ok && !shouldShowRequestPermissionRationale(Manifest.permission.BLUETOOTH_CONNECT)) startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName")))
         }
+        // Notification permission (Android 13+): asked once, when the first Claude Code session shows up. Same popup-then-settings fallback as Bluetooth.
+        val notifPerm = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
+            if (!ok && !shouldShowRequestPermissionRationale(Manifest.permission.POST_NOTIFICATIONS)) startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName")))
+        }
+        val claudeSessions by link.claude.state.collectAsState()
+        LaunchedEffect(claudeSessions.sessions.isNotEmpty()) { if (claudeSessions.sessions.isNotEmpty() && !link.claudeNotifier.allowed() && !store.notifAsked) { store.notifAsked = true; notifPerm.launch(Manifest.permission.POST_NOTIFICATIONS) } }
         val btEnable = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { permTick++; link.restart() }
         // Re-keyed on paired-ness so the prompt appears right after the first QR pairing, before any connect attempt.
         LaunchedEffect(state is LinkState.NotPaired) { if (state !is LinkState.NotPaired && Build.VERSION.SDK_INT >= 31 && checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT) != android.content.pm.PackageManager.PERMISSION_GRANTED) btPerm.launch(Manifest.permission.BLUETOOTH_CONNECT) }

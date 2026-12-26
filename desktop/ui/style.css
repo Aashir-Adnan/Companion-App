@@ -158,3 +158,6 @@ button.link:active{transform:scale(.98)}
 .row.tap{cursor:pointer}
 @media (prefers-reduced-motion:reduce){.cn.pend::before,.cn.pend::after,.pads i::after{animation:none}}
 body{position:relative}
+.cc{background:var(--c-surface);border-radius:var(--radius-md);padding:var(--space-md) var(--space-lg);display:flex;flex-direction:column;gap:var(--space-sm);font-size:13px}
+.cc p{margin:0;color:var(--c-dim);line-height:1.45}.cc code{color:var(--c-text);word-break:break-all;font-size:12px}
+.cc .acts{display:flex;justify-content:flex-end;gap:var(--space-sm)}.cc .skip.on{color:var(--c-accent-bright)}

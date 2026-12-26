@@ -42,6 +42,17 @@ fn start_pairing(s: State<App>) -> Result<serde_json::Value, String> {
 fn forget_phone(s: State<App>, id: String) -> Result<(), String> {
     s.core.forget(&id).map_err(err)
 }
+/// `confirmed` is true only after the user pressed Install in the confirmation panel that names the file.
+#[tauri::command]
+fn claude_install(s: State<App>, confirmed: bool) -> Result<Option<String>, String> {
+    if !confirmed { return Err("not confirmed".into()) }
+    s.core.claude_install().map_err(err)
+}
+#[tauri::command]
+fn claude_uninstall(s: State<App>, confirmed: bool) -> Result<usize, String> {
+    if !confirmed { return Err("not confirmed".into()) }
+    s.core.claude_uninstall().map_err(err)
+}
 #[tauri::command]
 fn get_autostart(app: AppHandle) -> bool {
     app.autolaunch().is_enabled().unwrap_or(false)
@@ -194,7 +205,7 @@ fn main() {
         .plugin(tauri_plugin_single_instance::init(|app, _, _| show(app)))
         .plugin(tauri_plugin_autostart::init(MacosLauncher::LaunchAgent, Some(vec!["--minimized"])))
         .plugin(tauri_plugin_updater::Builder::new().build())
-        .invoke_handler(tauri::generate_handler![get_state, start_pairing, forget_phone, get_autostart, set_autostart, install_update, check_update_now, open_log_folder, open_bt_settings, app_qr])
+        .invoke_handler(tauri::generate_handler![get_state, claude_install, claude_uninstall, start_pairing, forget_phone, get_autostart, set_autostart, install_update, check_update_now, open_log_folder, open_bt_settings, app_qr])
         .on_window_event(|w, e| {
             // close = hide to tray; Quit lives in the tray menu
             if let tauri::WindowEvent::CloseRequested { api, .. } = e {

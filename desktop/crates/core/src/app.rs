@@ -1,4 +1,5 @@
 use crate::{
+    claude_module::{ClaudeCtl, ClaudeModule, ClaudeView},
     module::{MediaModule, Registry, SoundDeckModule},
     session,
     transport::{bluetooth::BluetoothTransport, tcp::TcpTransport, usb::UsbAoaTransport, Accept, Io, Log, Report, State, Transport, Unavailable},
@@ -72,6 +73,7 @@ pub struct UiState {
     pub transports: Vec<TransportView>,
     /// count of pad presses seen from phones (the first-run guide waits for it to grow)
     pub presses: u64,
+    pub claude: ClaudeView,
 }
 #[derive(Serialize)]
 pub struct PairingView {
@@ -91,6 +93,7 @@ pub fn qr_svg(text: &str) -> anyhow::Result<String> {
 pub struct Companion {
     pub store: Store,
     pub registry: Registry,
+    pub claude: Arc<ClaudeCtl>,
     pub version: String,
     pc_name: String,
     mock: bool,
@@ -113,9 +116,13 @@ impl Companion {
         let mut registry = Registry::default();
         registry.add(SoundDeckModule::new(sounddeck::SoundDeck::new(source, &cfg.version)));
         registry.add(MediaModule::new(if cfg.mock { media::mock::Mock::new().0 } else { media::default_backend() }));
+        std::fs::create_dir_all(&cfg.data_dir)?;
+        let claude = ClaudeCtl::start(&cfg.data_dir).await;
+        registry.add(Arc::new(ClaudeModule(claude.clone())));
         let me = Arc::new(Self {
             store: Store::open(&cfg.data_dir)?,
             registry,
+            claude,
             version: cfg.version,
             pc_name: gethostname::gethostname().to_string_lossy().into_owned(),
             mock: cfg.mock,
@@ -134,6 +141,12 @@ impl Companion {
                 }
             });
         }
+        let (me2, mut crx) = (me.clone(), me.claude.tracker.subscribe());
+        tokio::spawn(async move {
+            while crx.changed().await.is_ok() {
+                me2.notify(); // session count in the UI
+            }
+        });
         let mut ts: Vec<Arc<dyn Transport>> = vec![Arc::new(BluetoothTransport), Arc::new(UsbAoaTransport)];
         if let Some(p) = cfg.dev_tcp {
             ts.push(Arc::new(TcpTransport(p)));
@@ -219,6 +232,7 @@ impl Companion {
         let c = self.connected.lock().unwrap();
         UiState {
             presses: self.presses.load(std::sync::atomic::Ordering::Relaxed),
+            claude: self.claude.view(),
             version: self.version.clone(),
             pc_name: self.pc_name.clone(),
             mock: self.mock,
@@ -261,6 +275,17 @@ impl Companion {
     /// Dev: fixed pairing payload (JSON) that a developer can paste into the Android app.
     pub fn dev_pairing_json(&self) -> anyhow::Result<String> {
         Ok(serde_json::to_string(&self.payload(&self.store.ensure_dev()?))?)
+    }
+    /// UI actions for the Claude Code hooks (the UI asks the user to confirm first).
+    pub fn claude_install(&self) -> anyhow::Result<Option<String>> {
+        let r = self.claude.install();
+        self.notify();
+        r
+    }
+    pub fn claude_uninstall(&self) -> anyhow::Result<usize> {
+        let r = self.claude.uninstall();
+        self.notify();
+        r
     }
     pub fn forget(&self, id: &str) -> anyhow::Result<()> {
         self.store.forget(id)?;
