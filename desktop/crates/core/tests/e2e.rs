@@ -35,7 +35,7 @@ async fn phone_pairs_presses_pad_and_gets_playback() {
     let (app, port, secret, _d) = start().await;
     let mut s = TcpStream::connect(("127.0.0.1", port)).await.unwrap();
     let ready = client_handshake(&mut s, &secret).await.unwrap();
-    assert_eq!(ready["modules"], json!(["sounddeck", "media"]));
+    assert_eq!(ready["modules"], json!(["sounddeck", "media", "launch"]));
     assert_eq!(ready["companionVersion"], "test");
 
     let mut seen = vec![];
@@ -141,4 +141,22 @@ async fn phone_controls_media_over_the_link() {
     assert_eq!((st["title"].clone(), st["coverId"].clone()), (json!("Neon Tides"), c["coverId"].clone()));
     write_frame(&mut s, &wrap("media", json!({"type":"command","command":"media.next"}))).await.unwrap();
     until(&mut s, &mut seen, |m| m["module"] == "media" && m["type"] == "state" && m["title"] == "Paper Lanterns").await;
+}
+
+#[tokio::test]
+async fn phone_launches_by_id_only() {
+    let (_app, port, secret, _d) = start().await;
+    let mut s = TcpStream::connect(("127.0.0.1", port)).await.unwrap();
+    client_handshake(&mut s, &secret).await.unwrap();
+    let mut seen = vec![];
+    let cat = until(&mut s, &mut seen, |m| m["module"] == "launch" && m["type"] == "catalog").await;
+    assert_eq!(cat["presets"][0]["id"], "session");
+    assert!(!cat.to_string().contains("http"), "no URLs or paths in the catalog");
+    write_frame(&mut s, &wrap("launch", json!({"type":"command","command":"launch.run","id":"C:\\Windows\\notepad.exe","req":"a"}))).await.unwrap();
+    let r = until(&mut s, &mut seen, |m| m["module"] == "launch" && m["type"] == "result").await;
+    assert_eq!((r["ok"].clone(), r["code"].clone()), (json!(false), json!("unknown-id")));
+    write_frame(&mut s, &wrap("launch", json!({"type":"command","command":"launch.run","id":"session","req":"b"}))).await.unwrap();
+    let r = until(&mut s, &mut seen, |m| m["module"] == "launch" && m["type"] == "result" && m["req"] == "b").await;
+    assert_eq!(r["ok"], true);
+    assert_eq!(seen.iter().filter(|m| m["type"] == "progress" && m["state"] == "launched").count(), 3);
 }

@@ -1,5 +1,5 @@
 use crate::{
-    module::{MediaModule, Registry, SoundDeckModule},
+    module::{LaunchModule, MediaModule, Registry, SoundDeckModule},
     session,
     transport::{bluetooth::BluetoothTransport, tcp::TcpTransport, usb::UsbAoaTransport, Accept, Io, Log, Report, State, Transport, Unavailable},
 };
@@ -91,6 +91,8 @@ pub fn qr_svg(text: &str) -> anyhow::Result<String> {
 pub struct Companion {
     pub store: Store,
     pub registry: Registry,
+    /// Launcher settings + engine; the desktop UI edits it, the phone can only run ids from it.
+    pub launch: Arc<launch::Engine>,
     pub version: String,
     pc_name: String,
     mock: bool,
@@ -113,7 +115,10 @@ impl Companion {
         let mut registry = Registry::default();
         registry.add(SoundDeckModule::new(sounddeck::SoundDeck::new(source, &cfg.version)));
         registry.add(MediaModule::new(if cfg.mock { media::mock::Mock::new().0 } else { media::default_backend() }));
+        let launch = launch::Engine::open(cfg.data_dir.join("launch.json"), if cfg.mock { launch::mock::Mock::new() } else { launch::default_backend() });
+        registry.add(Arc::new(LaunchModule(launch.clone())));
         let me = Arc::new(Self {
+            launch,
             store: Store::open(&cfg.data_dir)?,
             registry,
             version: cfg.version,

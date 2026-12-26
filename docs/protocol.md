@@ -13,6 +13,11 @@ Transports (byte streams): USB (Android Open Accessory bulk pipe) and Bluetooth 
   - Phone -> PC: `{"type":"command","command":"media.toggle|media.play|media.pause|media.next|media.prev"}`, `{"type":"command","command":"media.volume","value":0..1}` (system volume, clamped).
   - PC -> phone: `{"type":"state","available":bool,"playing":bool,"title":str,"artist":str,"volume":0..1,"coverId":str|null}`, pushed when it changes (polled once a second and right after a command). `available:false` = no media session.
   - PC -> phone: `{"type":"cover","coverId":str,"mime":"image/jpeg","data":"<b64url>"}`: the cover downscaled to 160 px (JPEG q72, a few KB), sent once per new cover and before the `state` that names it. `coverId` = FNV-1a of the JPEG; the phone caches recent covers by id.
+- `module:"launch"`: one tap starts apps on the PC. **The phone only ever sends an id.** Launchers (name, icon, program/URI/browser, optional page) and presets (ordered launcher ids) are defined and stored on the PC (`launch.json`, edited in the desktop UI). Unknown ids are rejected, the same id is debounced (2.5 s), and every run is logged on the PC. Windows is the target; Linux works via xdg-open for testing; elsewhere opens fail per item.
+  - PC -> phone: `{"type":"catalog","presets":[{"id","name","icon","items":[launcherId...]}],"launchers":[{"id","name","icon"}]}` on attach and whenever the PC settings change. No paths or URLs are ever sent. `icon` is a key (`discord|spotify|browser|jam|rocket|app|link`); unknown keys draw as `app`.
+  - Phone -> PC: `{"type":"command","command":"launch.run","id":"<presetId|launcherId>","req":"<opaque>"}`. Extra fields are ignored.
+  - PC -> phone, per item: `{"type":"progress","req","id":<what was asked>,"item":<launcherId>,"state":"launching|launched|already-running|failed","error":str|null}`; then `{"type":"result","req","id","ok":bool,"code":null|"unknown-id"|"too-fast"|"failed"}`.
+  - Spotify Jam: Spotify has no public API to create, name, start or stop a Jam, so we do not. The user pastes a Jam invite link once on the PC; it is validated (`https://open.spotify.com/...` or `spotify:` only) and opened as the launcher id `jam` (listed only while a link is set), which makes the Spotify app join that Jam. Links expire when the host ends the Jam.
 - Future modules use their own `module` name; the app must ignore unknown modules.
 
 ## Pairing (QR)
@@ -21,7 +26,7 @@ Kön shows QR with JSON: `{"v":1,"name":"<pc name>","bt":"<BT MAC>","secret":"<3
 ## Handshake (every connection)
 1. Kön -> `{"module":"core","type":"challenge","nonce":"<b64url 16B>"}`
 2. Phone -> `{"module":"core","type":"auth","nonce":"<phone nonce>","mac":"<b64url HMAC-SHA256(secret, companionNonce)>"}`
-3. Kön -> `{"module":"core","type":"ready","mac":"<HMAC-SHA256(secret, phoneNonce)>","modules":["sounddeck","media"],"sounddeck":{"status":"connected|disabled|not-running"},"media":{"status":"connected|unavailable"}}`
+3. Kön -> `{"module":"core","type":"ready","mac":"<HMAC-SHA256(secret, phoneNonce)>","modules":["sounddeck","media","launch"],"sounddeck":{"status":"connected|disabled|not-running"},"media":{"status":"connected|unavailable"}}`
 Phone verifies the mac; mismatch => close. Wrong auth => companion closes (no detail). `sounddeck.status:"disabled"` means External control is off in SoundDeck: phone shows "turn on External control in SoundDeck settings".
 Auto-reconnect: phone retries known transports; USB preferred when attached, else Bluetooth.
 

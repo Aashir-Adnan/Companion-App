@@ -14,6 +14,7 @@ let screen = "home", prevScreen = null;        // welcome | home | pair | bt | s
 let pair = { st: "waiting", view: null, known: null, name: "", timer: 0 }; // st: waiting | success | expired
 let upd = null;                                // { v, st: avail | busy | fail }
 let autostart = false, upToDate = false;
+let L = null, lerr = "";                      // launcher settings from Rust (launch_get) + last error
 const seen = () => { try { return localStorage.getItem("kon_seen") === "1"; } catch { return true; } };
 const markSeen = () => { try { localStorage.setItem("kon_seen", "1"); } catch {} };
 
@@ -218,9 +219,20 @@ const SCREENS = {
     const b = bt();
     return [["bar", bar(back)], ["body", `<div class="center">${btVis(1)}<div class="t">${b.t}</div>${btDetail()}${b.st === "error" || b.st === "off" ? retry("Check again") : ""}${b.st === "off" ? '<span class="dots shim"><i></i><i></i><i></i></span>' : ""}${btLog()}</div>`]];
   },
+  launch: () => {
+    const c = L && L.config, pre = c && c.presets[0];
+    const rows = !c ? "" : [
+      `<div class="row"><b>Browser</b><select data-lbrowser aria-label="Browser"><option value="">System default</option>${L.browsers.map((b) => `<option value="${esc(b.id)}" ${c.browser === b.id ? "selected" : ""}>${esc(b.name)}</option>`).join("")}</select></div>`,
+      `<div class="row"><b>Spotify Jam link</b><input data-ljam value="${esc(c.jamUrl || "")}" placeholder="https://open.spotify.com/…" aria-label="Spotify Jam invite link"><button class="ibtn sm" data-ljamsave aria-label="Save Jam link">${ic("check", "s20")}</button></div>`,
+      `<div class="dim d" style="font-size:12px;padding:0 var(--space-xs)">Paste a Jam invite link here and it joins that Jam. Spotify does not let apps create, name or stop a Jam.</div>`,
+      ...c.launchers.concat(c.jamUrl ? [{ id: "jam", name: "Spotify Jam", target: { kind: "uri" } }] : []).map((l) => `<div class="row"><b>${esc(l.name)}</b><label class="toggle" title="In “${esc(pre.name)}”"><input type="checkbox" data-lpre="${esc(l.id)}" ${pre.launchers.includes(l.id) ? "checked" : ""}><i></i></label>${l.target.kind === "exe" ? `<button class="ibtn sm" data-ldel="${esc(l.id)}" aria-label="Remove ${esc(l.name)}">${ic("l-x", "s20")}</button>` : ""}</div>`),
+      `<div class="row"><input data-lname placeholder="Name" aria-label="Program name" style="flex:1"><input data-lpath placeholder="C:\\Path\\program.exe" aria-label="Program path" style="flex:2"><button class="ibtn sm" data-ladd aria-label="Add program">${ic("check", "s20")}</button></div>`,
+    ].join("");
+    return [["bar", bar(`<button class="ibtn" data-go="settings" aria-label="Back">${ic("l-back")}</button>`)], ["rows", `<div class="scroll">${rows}${lerr ? `<div class="codechip mono">${esc(lerr)}</div>` : ""}</div>`]];
+  },
   settings: () => [
     ["bar", bar(back)],
-    ["rows", `<div class="row">${ic("power")}<b>Start on login</b><label class="toggle"><input type="checkbox" id="auto" ${autostart ? "checked" : ""}><i></i></label></div><button class="row tap" data-go="guide" style="width:100%;text-align:left">${ic("play")}<b>Guide</b>${ic("l-next", "dim")}</button><div class="row">${ic("refresh")}<b>v${esc(S.version)}${S.mock ? " · mock" : ""}</b>${upToDate ? `<span class="st-ok draw">${ic("check")}</span>` : ""}<button class="ibtn sm" data-check aria-label="Check for updates">${ic("download", "s20")}</button></div>`],
+    ["rows", `<div class="row">${ic("power")}<b>Start on login</b><label class="toggle"><input type="checkbox" id="auto" ${autostart ? "checked" : ""}><i></i></label></div><button class="row tap" data-go="launch" style="width:100%;text-align:left">${ic("play")}<b>Launcher</b>${ic("l-next", "dim")}</button><button class="row tap" data-go="guide" style="width:100%;text-align:left">${ic("play")}<b>Guide</b>${ic("l-next", "dim")}</button><div class="row">${ic("refresh")}<b>v${esc(S.version)}${S.mock ? " · mock" : ""}</b>${upToDate ? `<span class="st-ok draw">${ic("check")}</span>` : ""}<button class="ibtn sm" data-check aria-label="Check for updates">${ic("download", "s20")}</button></div>`],
   ],
 };
 
@@ -306,6 +318,21 @@ function enterStep() {
   if (guide.step === 3) { closePair(); ensurePair(); }
   if (guide.step === 4) guide.pressBase = S.presses;
 }
+// ---- launcher settings (what the phone's one-tap page may open; the phone sends ids only) ----
+const lload = () => invoke("launch_get").then((v) => { L = v; render(); }).catch(() => {});
+const lcall = (cmd, args) => invoke(cmd, args).then(() => { lerr = ""; return lload(); }).catch((e) => { lerr = String(e); lload(); });
+document.addEventListener("change", (e) => {
+  const t = e.target;
+  if (t.matches("[data-lbrowser]")) lcall("launch_set_browser", { id: t.value || null });
+  else if (t.matches("[data-lpre]")) lcall("launch_set_in_preset", { preset: L.config.presets[0].id, launcher: t.dataset.lpre, on: t.checked });
+});
+document.addEventListener("click", (e) => {
+  const t = e.target.closest("[data-ljamsave],[data-ladd],[data-ldel]");
+  if (!t) return;
+  if (t.matches("[data-ljamsave]")) lcall("launch_set_jam", { url: $("[data-ljam]").value || null });
+  else if (t.matches("[data-ladd]")) lcall("launch_add_exe", { name: $("[data-lname]").value, path: $("[data-lpath]").value });
+  else lcall("launch_remove", { id: t.dataset.ldel });
+});
 // ---- events --------------------------------------------------------------
 document.addEventListener("click", async (e) => {
   const pp = e.target.closest("[data-pop]");
@@ -333,6 +360,7 @@ document.addEventListener("click", async (e) => {
     if (d.go === "guide") { markSeen(); startGuide(1); return render(); }
     if (screen === "guide" && d.go !== "guide") closePair();
     closePop();
+    if (d.go === "launch") lload();
     if (d.go === "settings") invoke("get_autostart").then((v) => { autostart = v; render(); }).catch(() => {});
     upToDate = false;
     screen = d.go;
