@@ -18,6 +18,9 @@ data class ClaudeState(
     val supported: Boolean = true,
     /** snapshot of the sessions on the PC; empty = no Claude Code running (or not connected) */
     val sessions: List<ClaudeSession> = emptyList(),
+    /** bumped when a session newly finishes / needs the user: the page celebrates / re-centres on these */
+    val finishedTick: Int = 0,
+    val urgentTick: Int = 0,
 )
 
 /** Something the user should hear about. */
@@ -48,8 +51,10 @@ class ClaudeModule(
         if (msg.optString("type") != "state") return
         val next = parseSessions(msg, clock())
         val prev = _state.value.sessions
-        _state.update { it.copy(sessions = next) }
-        if (baseline) alerts(prev, next).forEach(onAlert)
+        val news = if (baseline) alerts(prev, next) else emptyList()
+        _state.update { it.copy(sessions = next, finishedTick = it.finishedTick + news.count { a -> a.kind == ClaudeKind.Finished },
+            urgentTick = it.urgentTick + news.count { a -> a.kind != ClaudeKind.Finished }) }
+        news.forEach(onAlert)
         baseline = true
     }
 }

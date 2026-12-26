@@ -130,7 +130,7 @@ class MainActivity : ComponentActivity() {
             { id, on -> disabled = if (on) disabled - id else disabled + id; store.disabledPages = disabled }) }
         val deckActions = remember { DeckActions(link.soundDeck) }
         val mediaActions = remember { MediaActions(link.media) }
-        val host = PageHost(deck, deckActions, media, mediaActions, garage, garageActions)
+        val host = PageHost(deck, deckActions, media, mediaActions, garage, garageActions, claudeSessions)
         var scanNow by remember { mutableStateOf(false) }
         val guide = @Composable { onScan: () -> Unit, onSkip: () -> Unit ->
             GuideScreen(btGranted, camGranted, { if (Build.VERSION.SDK_INT >= 31) btPerm.launch(Manifest.permission.BLUETOOTH_CONNECT) }, { camPerm.launch(Manifest.permission.CAMERA) }, onScan, onSkip)

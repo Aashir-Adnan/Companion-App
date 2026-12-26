@@ -14,7 +14,7 @@ class PageRegistryTest {
 
     @Test fun disabledPagesLeaveThePagerButRequiredOnesStay() {
         val on = enabledPages(HomePages, setOf("living", "garage", "unknown"))
-        assertEquals(listOf("club", "garage"), on.map { it.id })
+        assertEquals(HomePages.map { it.id } - "living", on.map { it.id }) // pages added later stay enabled
         assertEquals(listOf("garage"), enabledPages(HomePages, HomePages.map { it.id }.toSet()).map { it.id })
     }
 }

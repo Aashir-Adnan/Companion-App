@@ -5,6 +5,7 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.material3.Surface
+import app.companion.claude.*
 import app.companion.media.MediaState
 import app.companion.media.dominantColor
 import app.companion.sounddeck.*
@@ -38,10 +39,13 @@ class DemoActivity : ComponentActivity() {
             for (y in 0 until 160) for (x in 0 until 160) setPixel(x, y, android.graphics.Color.rgb(232 - x / 3, 106 + y / 4, 168 + x / 4)) }
         val px = IntArray(160 * 160).also { cover.getPixels(it, 0, 160, 0, 0, 160, 160) }
         val media = MediaState(available = true, playing = true, title = "Neon Tides", artist = "Aria Vale", volume = .62f, cover = cover, glow = dominantColor(px))
+        val now = System.currentTimeMillis()
+        val claude = ClaudeState(sessions = listOf(ClaudeSession("1", "Companion-App", ClaudeKind.Working, "Edit", now - 71_000), ClaudeSession("2", "sound-deck-studio", ClaudeKind.Waiting, null, now - 24_000),
+            ClaudeSession("3", "website", ClaudeKind.Finished, null, now - 300_000)).let { if (intent.getBooleanExtra("noclaude", false)) emptyList() else it })
         setContent {
             var off by remember { mutableStateOf(setOf<String>()) }
             val g = GarageState("Aashir-PC", "Bluetooth", BuildConfig.VERSION_NAME, disabled = off)
-            val host = PageHost(deck, DeckActions(), media, MediaActions(), g, GarageActions(setPage = { id, on -> off = if (on) off - id else off + id }))
+            val host = PageHost(deck, DeckActions(), media, MediaActions(), g, GarageActions(setPage = { id, on -> off = if (on) off - id else off + id }), claude)
             CompanionTheme { Surface(color = Deck.bg) { HomeScreen(host, enabledPages(HomePages, off), intent.getIntExtra("page", 0)) } }
         }
     }
