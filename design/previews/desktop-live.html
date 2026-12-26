@@ -25,6 +25,7 @@ window.addEventListener("load",()=>setTimeout(()=>{
  if(P.get("gstep")){startGuide(+P.get("gstep"));render()}
  if(P.get("pop")){document.head.insertAdjacentHTML("beforeend","<style>.pop{animation:none!important}</style>");setTimeout(()=>{openPop(P.get("pop"),true);document.title=innerWidth+"x"+innerHeight},200)}
  if(P.get("press"))setTimeout(()=>{S.presses+=1;L.state({payload:S})},300);
+ if(P.get("screen")){screen=P.get("screen");render()}
  const go=P.get("go");if(go)document.querySelector(`[data-go=${go}]`)?.click();
  if(P.get("pair")==="success")setTimeout(()=>{S.phones=[...S.phones,{id:"3",label:"Phone 3",lastSeenMs:Date.now(),connected:true}];L.state({payload:S})},300);
  if(P.get("pair")==="expired")setTimeout(()=>{pair.st="expired";render();},0);
