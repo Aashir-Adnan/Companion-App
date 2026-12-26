@@ -114,10 +114,10 @@ private fun Pad(s: Sound, st: DeckState, a: DeckActions, boardId: String) {
     val img = st.images[s.id]
     val voice = st.voices.firstOrNull { it.soundId == s.id }
     val shape = RoundedCornerShape(14.dp)
+    val shade = androidx.compose.ui.graphics.lerp(color, Color.Black, .38f)
     Box(Modifier.aspectRatio(1f).pressable(onDown = { a.press(s, boardId) }, onUp = { a.release(s.id) }).clip(shape)
-        .background(Deck.panel.copy(alpha = .6f)).border(2.dp, color.copy(alpha = 0.55f), shape)) { // glassy, so the controller shows through like the preview
+        .background(color)) { // flat fill + a hard darker band for the title: the scene kit's flat 2D look
         if (img != null) Image(img.asImageBitmap(), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
-        else Box(Modifier.fillMaxSize().background(Brush.radialGradient(listOf(color.copy(alpha = .4f), color.copy(alpha = .12f)))))
         if (voice != null) {
             val glow = infinite(900, .25f, .8f, Tokens.Motion.easeInOut, reverse = true)
             Box(Modifier.fillMaxSize().graphicsLayer { alpha = glow.value }.border(3.dp, color, shape))
@@ -125,7 +125,7 @@ private fun Pad(s: Sound, st: DeckState, a: DeckActions, boardId: String) {
             Box(Modifier.align(Alignment.TopStart).fillMaxWidth().height(5.dp).graphicsLayer { scaleX = progress(); transformOrigin = TransformOrigin(0f, 0f) }.background(Tokens.Colors.accentBright))
             if (voice.loop) Ic(R.drawable.ic_refresh, Modifier.align(Alignment.TopEnd).padding(top = 10.dp, end = 6.dp), Deck.text.copy(alpha = .7f), 14.dp)
         }
-        Text(s.title, Modifier.align(Alignment.BottomStart).fillMaxWidth().background(Brush.verticalGradient(listOf(Color.Transparent, Color(0xBB000000)))).padding(start = 8.dp, end = 8.dp, top = 16.dp, bottom = 6.dp),
+        Text(s.title, Modifier.align(Alignment.BottomStart).fillMaxWidth().background(shade).padding(horizontal = 8.dp, vertical = 6.dp),
             color = Deck.text, maxLines = 1, overflow = TextOverflow.Ellipsis, fontSize = 12.sp, fontWeight = FontWeight.Medium)
     }
 }
