@@ -132,19 +132,20 @@ class MainActivity : ComponentActivity() {
 
         Surface(Modifier.fillMaxSize(), color = Deck.bg) {
             Box(Modifier.fillMaxSize()) {
+                var bannerAt = Alignment.TopEnd // the update banner goes where this screen has a free corner
                 when {
-                    page == Page.Pair -> PairFlow({ store.save(it); justPaired = true; page = Page.Main; link.restart() }, startScanning = true, onClose = { page = Page.Main })
-                    page == Page.Guide -> guide({ page = Page.Pair }, { page = Page.Main })
+                    page == Page.Pair -> { bannerAt = Alignment.BottomEnd; PairFlow({ store.save(it); justPaired = true; page = Page.Main; link.restart() }, startScanning = true, onClose = { page = Page.Main }) }
+                    page == Page.Guide -> { bannerAt = Alignment.BottomCenter; guide({ page = Page.Pair }, { page = Page.Main }) } // stepper + close on top, next bottom-right
                     page == Page.Settings -> GaragePage(garage, garageActions, active = true) // from the checklist, outside the pager
-                    state is LinkState.NotPaired && !onboarded -> guide({ store.onboarded = true; onboarded = true; scanNow = true }, { store.onboarded = true; onboarded = true })
-                    state is LinkState.NotPaired -> PairFlow({ store.save(it); justPaired = true; link.restart() }, startScanning = scanNow)
+                    state is LinkState.NotPaired && !onboarded -> { bannerAt = Alignment.BottomCenter; guide({ store.onboarded = true; onboarded = true; scanNow = true }, { store.onboarded = true; onboarded = true }) }
+                    state is LinkState.NotPaired -> { bannerAt = Alignment.BottomEnd; PairFlow({ store.save(it); justPaired = true; link.restart() }, startScanning = scanNow) }
                     state is LinkState.Connecting && justPaired && rows.none { it.status == StageStatus.Bad } -> PairingWaitScreen(pc) { store.clear(); justPaired = false; link.restart() }
-                    rows.any { it.status != StageStatus.Ok } -> ChecklistScreen(pc, rows, onFix, gear)
+                    rows.any { it.status != StageStatus.Ok } -> { bannerAt = Alignment.TopCenter; ChecklistScreen(pc, rows, onFix, gear) } // name left, gear right
                     else -> HomeScreen(host, enabledPages(HomePages, disabled))
                 }
                 // On every screen, not only the deck: an update must be reachable while disconnected too.
                 update?.takeIf { !dismissed }?.let { u ->
-                    UpdateBanner(u.version, { dialog = true }, { dismissed = true }, Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(start = 12.dp, end = 12.dp, top = 8.dp))
+                    UpdateBanner(u.version, { dialog = true }, { dismissed = true }, Modifier.align(bannerAt).statusBarsPadding().navigationBarsPadding().padding(12.dp, 8.dp)) // home: top-right, clear of the board chips
                     if (dialog) UpdateDialog(u.version, { install(u) }, { dialog = false })
                 }
                 if (flash && state is LinkState.Connected) ConnectedFlash() // overlay: the deck below is live, no input blocked

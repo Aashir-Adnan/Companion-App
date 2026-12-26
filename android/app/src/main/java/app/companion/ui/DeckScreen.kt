@@ -64,13 +64,13 @@ fun ClubPage(st: DeckState, a: DeckActions, active: Boolean) {
     }) { sc ->
         val navTop = sc.h - WindowInsets.navigationBars.getBottom(LocalDensity.current) - with(LocalDensity.current) { 52.dp.toPx() }
         with(sc) { Box(Modifier.anchor("pads", maxBottom = navTop)) { PadArea(st, a) } }
-        if (st.boards.size > 1) BoardChips(st, a, Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(top = 6.dp))
+        if (st.boards.size > 1) BoardChips(st, a, Modifier.align(Alignment.TopStart).statusBarsPadding().padding(top = 6.dp))
     }
 }
 
 @Composable
 private fun BoardChips(st: DeckState, a: DeckActions, modifier: Modifier) =
-    LazyRow(modifier.fillMaxWidth(), contentPadding = PaddingValues(horizontal = Tokens.Space.md), horizontalArrangement = Arrangement.spacedBy(Tokens.Space.sm, Alignment.CenterHorizontally)) {
+    LazyRow(modifier.fillMaxWidth(), contentPadding = PaddingValues(horizontal = Tokens.Space.md), horizontalArrangement = Arrangement.spacedBy(Tokens.Space.sm)) { // left-aligned: the update banner sits top-right
         items(st.boards, key = { it.id }) { b ->
             val on = b.id == st.active?.id
             Box(Modifier.heightIn(min = 48.dp).pressable(onTap = { a.board(b.id) }), Alignment.Center) { // 48dp touch box, 36dp chip

@@ -34,7 +34,7 @@ private const val SPEC = "spec:width=800dp,height=360dp,dpi=420"
 @Preview(device = SPEC) @Composable fun PvDeckPlaying() = P { ClubPage(demo.copy(voices = listOf(Voice("Airhorn", now - 800, 2000, false), Voice("Crickets", now - 500, 4000, true))), DeckActions(), false) }
 @Preview(device = SPEC) @Composable fun PvDeckLoading() = P { ClubPage(DeckState(), DeckActions(), false) }
 @Preview(device = SPEC) @Composable fun PvDeckEmpty() = P { ClubPage(demo.copy(activeBoardId = "c"), DeckActions(), false) }
-@Preview(device = SPEC) @Composable fun PvUpdateBanner() = P { Box { ClubPage(demo, DeckActions(), false); UpdateBanner("0.2.0", {}, {}, Modifier.androidx_top()) } }
+@Preview(device = SPEC) @Composable fun PvUpdateBanner() = P { Box { ClubPage(demo, DeckActions(), false); UpdateBanner("0.2.0", {}, {}, Modifier.align(androidx.compose.ui.Alignment.TopEnd).androidx_top()) } }
 @Preview(device = SPEC) @Composable fun PvUpdateDialog() = P { Box { ClubPage(demo, DeckActions(), false); UpdateDialog("0.2.0", {}, {}) } }
 @Preview(device = SPEC) @Composable fun PvSettings() = P { GaragePage(GarageState("Studio-PC", "Bluetooth", "0.1.0"), GarageActions(), false) }
 @Preview(device = SPEC) @Composable fun PvMedia() = P { LivingPage(MediaState(available = true, playing = true, title = "Neon Tides", artist = "Aria Vale", volume = .6f, glow = 0xFFE86AA8.toInt()), MediaActions(), false) }
