@@ -30,6 +30,12 @@
   --dur-fast: 120ms;
   --dur-med: 240ms;
   --dur-hold: 600ms;
+  --dur-glow: 1200ms;
+  --loop-bob: 1250ms;
+  --loop-sway: 6000ms;
+  --loop-breathe: 5000ms;
+  --loop-hue: 30000ms;
+  --loop-gear: 40000ms;
   --ease-out: cubic-bezier(0.2, 0, 0, 1);
   --ease-in-out: cubic-bezier(0.4, 0, 0.2, 1);
 }
