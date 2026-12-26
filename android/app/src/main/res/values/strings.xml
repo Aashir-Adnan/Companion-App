@@ -124,4 +124,34 @@
     <string name="credits_art">Art</string>
     <string name="credits_art_body">Scenes rendered for Kön in Blender. Vase shapes from Poly Haven (CC0).</string>
     <string name="credits_licence">Show licence</string>
+
+    <!-- league page -->
+    <string name="lg_update_t">Update Kön on your PC</string>
+    <string name="lg_update_s">This PC app is too old</string>
+    <string name="lg_closed_t">League isn\'t running</string>
+    <string name="lg_closed_s">Open League on your PC</string>
+    <string name="lg_accepted_t">Accepted</string>
+    <string name="lg_accepted_s">Waiting for the others</string>
+    <string name="lg_declined_t">Declined</string>
+    <string name="lg_declined_s">You declined this match</string>
+    <string name="lg_found_t">Match found!</string>
+    <string name="lg_found_s">Accept now, or on your PC</string>
+    <string name="lg_lobby_t">In lobby</string>
+    <string name="lg_lobby_s">Start the queue on your PC</string>
+    <string name="lg_queue_t">In queue</string>
+    <string name="lg_queue_s">We buzz when a match is found</string>
+    <string name="lg_champ_t">Champion select</string>
+    <string name="lg_champ_s">Pick on your PC</string>
+    <string name="lg_game_t">In game</string>
+    <string name="lg_game_s">Game running on your PC</string>
+    <string name="lg_over_t">Game over</string>
+    <string name="lg_over_s">Back to idle shortly</string>
+    <string name="lg_idle_t">Not in a queue</string>
+    <string name="lg_idle_s">Start a game on your PC</string>
+    <string name="lg_accept">Accept</string>
+    <string name="lg_accept_desc">Accept match</string>
+    <string name="lg_decline_desc">Decline match</string>
+    <string name="lg_seconds">%1$ds</string>
+    <string name="lg_err_late">Too late: the ready check already ended</string>
+    <string name="lg_err_fail">Couldn\'t reach the League client</string>
 </resources>

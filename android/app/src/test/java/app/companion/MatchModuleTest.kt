@@ -65,14 +65,14 @@ class LeagueViewTest {
         app.companion.ui.leagueView(app.companion.match.MatchState(supported, running, phase, timer, resp))
 
     @Test fun honestStatesNotErrors() {
-        assertEquals("League isn't running", v(false, "None").title)
-        assertEquals("Update Kön on your PC", v(false, "None", supported = false).title)
-        assertEquals("In queue", v(true, "Matchmaking").title)
-        assertEquals("Match found!", v(true, "ReadyCheck", "None", 8).title)
-        assertEquals("Accepted", v(true, "ReadyCheck", "Accepted", 6).title)
-        assertEquals("In game", v(true, "InProgress").title)
-        assertEquals("Game over", v(true, "EndOfGame").title)
-        assertEquals("Not in a queue", v(true, "None").title)
+        assertEquals(app.companion.R.string.lg_closed_t, v(false, "None").title)
+        assertEquals(app.companion.R.string.lg_update_t, v(false, "None", supported = false).title)
+        assertEquals(app.companion.R.string.lg_queue_t, v(true, "Matchmaking").title)
+        assertEquals(app.companion.R.string.lg_found_t, v(true, "ReadyCheck", "None", 8).title)
+        assertEquals(app.companion.R.string.lg_accepted_t, v(true, "ReadyCheck", "Accepted", 6).title)
+        assertEquals(app.companion.R.string.lg_game_t, v(true, "InProgress").title)
+        assertEquals(app.companion.R.string.lg_over_t, v(true, "EndOfGame").title)
+        assertEquals(app.companion.R.string.lg_idle_t, v(true, "None").title)
     }
 
     @Test fun pageIsRegisteredBeforeGarageAndFakeableWithDefaults() {
