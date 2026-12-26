@@ -114,6 +114,12 @@ private val conn = LinkState.Connected("bluetooth", app.companion.proto.Ready(em
 @Preview(device = SPEC) @Composable fun PvChecklistNoPc() = P { ChecklistScreen("Studio-PC", stageRows(LinkState.Failed("Can't reach the PC", "bluetooth: connect timed out"), true, true, null), {}, {}) }
 @Preview(device = SPEC) @Composable fun PvChecklistRepair() = P { ChecklistScreen("Studio-PC", stageRows(LinkState.Failed("Pairing rejected. Pair again.", null, Stage.SecureLink, true), true, true, null), {}, {}) }
 @Preview(device = SPEC) @Composable fun PvChecklistSdOff() = P { ChecklistScreen("Studio-PC", stageRows(conn, true, true, "disabled"), {}, {}) }
+// Wi-Fi link: looking, firewall, not on this Wi-Fi, and the Bluetooth path with the header note
+@Preview(device = SPEC) @Composable fun PvChecklistWifi() = P { ChecklistScreen("Studio-PC", stageRows(LinkState.Connecting("wifi", Stage.Network), true, true, null), {}, {}) }
+@Preview(device = SPEC) @Composable fun PvChecklistWifiFirewall() = P { ChecklistScreen("Studio-PC", stageRows(LinkState.Failed("Blocked", "wifi: connection refused", Stage.Computer, wifi = app.companion.transport.NetFail.Kind.Refused), false, true, null), {}, {}) }
+@Preview(device = SPEC) @Composable fun PvChecklistWifiNotFound() = P { ChecklistScreen("Studio-PC", stageRows(LinkState.Failed("Not found", null, Stage.Network, wifi = app.companion.transport.NetFail.Kind.PcNotFound), false, true, null), {}, {}) }
+@Preview(device = SPEC) @Composable fun PvChecklistBtWifiNote() = P { ChecklistScreen("Studio-PC", stageRows(LinkState.Failed("Can't reach the PC", "bluetooth: connect timed out"), true, true, null), {}, {}, "Not on Wi-Fi") }
+@Preview(device = SPEC) @Composable fun PvGarageWifi() = P { GaragePage(GarageState("Studio-PC", "wifi", "0.4.1"), GarageActions(), false) }
 @Preview(device = SPEC) @Composable fun PvChecklistSdDown() = P { ChecklistScreen("Studio-PC", stageRows(conn, true, true, "not-running"), {}, {}) }
 @Preview(device = SPEC) @Composable fun PvGuide() = P { GuideScreen(false, false, {}, {}, {}, {}) }
 @Preview(device = SPEC) @Composable fun PvGuidePerms() = P { GuideScreen(true, false, {}, {}, {}, {}) }
@@ -141,6 +147,11 @@ val PREVIEWS: Map<String, @Composable () -> Unit> = mapOf<String, @Composable ()
     "PvChecklistRepair" to { PvChecklistRepair() },
     "PvChecklistSdOff" to { PvChecklistSdOff() },
     "PvChecklistSdDown" to { PvChecklistSdDown() },
+    "PvChecklistWifi" to { PvChecklistWifi() },
+    "PvChecklistWifiFirewall" to { PvChecklistWifiFirewall() },
+    "PvChecklistWifiNotFound" to { PvChecklistWifiNotFound() },
+    "PvChecklistBtWifiNote" to { PvChecklistBtWifiNote() },
+    "PvGarageWifi" to { PvGarageWifi() },
     "PvGuide" to { PvGuide() },
     "PvGuidePerms" to { PvGuidePerms() },
     "PvLauncherCarousel" to { PvLauncherCarousel() },
