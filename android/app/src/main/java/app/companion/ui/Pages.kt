@@ -10,7 +10,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
@@ -48,23 +47,8 @@ class MediaActions(val toggle: () -> Unit = {}, val next: () -> Unit = {}, val p
     constructor(m: MediaModule) : this(m::toggle, m::next, m::prev, m::setVolume)
 }
 
-class GarageState(val pc: String?, val via: String?, val keepAwake: Boolean, val version: String, val upToDate: Boolean = false, val checking: Boolean = false)
-class GarageActions(val keep: (Boolean) -> Unit = {}, val forget: () -> Unit = {}, val pair: () -> Unit = {}, val guide: () -> Unit = {}, val check: () -> Unit = {})
-
-private val HomeNav = listOf(NavItem(R.drawable.ic_soundboard, "Soundboard"), NavItem(R.drawable.ic_music, "Spotify"), NavItem(R.drawable.ic_settings, "Settings"))
-
-/** Connected home: club (soundboard), living room (what the PC plays), garage (settings, all the way right). */
-@Composable
-fun HomeScreen(deck: DeckState, da: DeckActions, media: MediaState, ma: MediaActions, g: GarageState, ga: GarageActions, initialPage: Int = 0) {
-    val pager = rememberPagerState(initialPage) { HomeNav.size }
-    HomePager(HomeNav, pager) { i, active ->
-        when (i) {
-            0 -> ClubPage(deck, da, active)
-            1 -> LivingPage(media, ma, active)
-            else -> GaragePage(g, ga, active)
-        }
-    }
-}
+class GarageState(val pc: String?, val via: String?, val version: String, val upToDate: Boolean = false, val checking: Boolean = false, val disabled: Set<String> = emptySet())
+class GarageActions(val forget: () -> Unit = {}, val pair: () -> Unit = {}, val guide: () -> Unit = {}, val check: () -> Unit = {}, val setPage: (id: String, on: Boolean) -> Unit = { _, _ -> })
 
 // ---------- living room ----------
 
@@ -147,7 +131,6 @@ private fun SoundbarVolume(value: Float, onChange: (Float) -> Unit, modifier: Mo
 fun GaragePage(g: GarageState, a: GarageActions, active: Boolean) {
     val t = rememberSceneClock(active)
     val reduced = rememberReducedMotion()
-    val lamp by animateFloatAsState(if (g.keepAwake) 1f else 0f, Motion.spec(reduced, Tokens.Motion.DurMed), label = "lamp")
     var gone by remember { mutableStateOf(false) }
     val fade by animateFloatAsState(if (gone) 0f else 1f, Motion.spec(reduced, Tokens.Motion.DurMed), finishedListener = { if (gone) { a.forget(); gone = false } }, label = "forget")
     var hint by remember { mutableStateOf(false) }
@@ -155,7 +138,6 @@ fun GaragePage(g: GarageState, a: GarageActions, active: Boolean) {
     SceneView(SceneData.garage, fx = { l, s ->
         when (l.name) {
             "gear" -> { rot = (t.value % Tokens.Motion.LoopGear) * 360f / Tokens.Motion.LoopGear; pivot = s.center("gear") }
-            "lampon" -> alpha = lamp
         }
     }) { sc ->
         with(sc) {
@@ -183,9 +165,6 @@ fun GaragePage(g: GarageState, a: GarageActions, active: Boolean) {
             }
             Box(Modifier.anchor("pair", 56.dp).semantics { contentDescription = "Pair a computer"; role = Role.Button }.pressable(onTap = a.pair), Alignment.Center) {
                 Ic(R.drawable.ic_pair, tint = Deck.text, size = 30.dp)
-            }
-            Row(Modifier.anchor("keep", 56.dp), Arrangement.SpaceEvenly, Alignment.CenterVertically) {
-                Ic(R.drawable.ic_eye, tint = Deck.dim, size = 20.dp); Toggle(g.keepAwake, a.keep, "Keep screen on")
             }
             if (g.pc != null) {
                 val r = rect("forget")
