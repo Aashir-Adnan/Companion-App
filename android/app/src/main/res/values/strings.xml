@@ -140,4 +140,20 @@
     <string name="claude_notif_finished">Finished</string>
     <string name="claude_notif_waiting">Needs your attention</string>
     <string name="claude_notif_error">Stopped with an error</string>
+    <string name="launch_starting">Starting…</string>
+    <string name="launch_opened">Opened</string>
+    <string name="launch_already">Already open</string>
+    <string name="launch_failed">Couldn\'t start</string>
+    <string name="launch_pc_off">PC not connected</string>
+    <string name="launch_wait">One moment…</string>
+    <string name="launch_didnt_work">That didn\'t work</string>
+    <string name="launch_empty">Add an app or a link</string>
+    <string name="launch_add_title">Add a gateway</string>
+    <string name="launch_link_hint">https:// link or Spotify Jam invite</string>
+    <string name="launch_link_add">Add link</string>
+    <string name="launch_asking">Asking the PC…</string>
+    <string name="launch_add">Add</string>
+    <string name="launch_remove">Remove %1$s</string>
+    <string name="launch_earlier">Move earlier</string>
+    <string name="launch_later">Move later</string>
 </resources>

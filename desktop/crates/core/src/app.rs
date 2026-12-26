@@ -1,6 +1,6 @@
 use crate::{
     claude_module::{ClaudeCtl, ClaudeModule, ClaudeView},
-    module::{MediaModule, Registry, SoundDeckModule},
+    module::{LaunchModule, MediaModule, Registry, SoundDeckModule},
     session,
     transport::{bluetooth::BluetoothTransport, tcp::TcpTransport, usb::UsbAoaTransport, Accept, Io, Log, Report, State, Transport, Unavailable},
 };
@@ -94,6 +94,8 @@ pub struct Companion {
     pub store: Store,
     pub registry: Registry,
     pub claude: Arc<ClaudeCtl>,
+    /// Launcher settings + engine; the desktop UI edits it, the phone can only run ids from it.
+    pub launch: Arc<launch::Engine>,
     pub version: String,
     pc_name: String,
     mock: bool,
@@ -119,7 +121,10 @@ impl Companion {
         std::fs::create_dir_all(&cfg.data_dir)?;
         let claude = ClaudeCtl::start(&cfg.data_dir).await;
         registry.add(Arc::new(ClaudeModule(claude.clone())));
+        let launch = launch::Engine::open(cfg.data_dir.join("launch.json"), if cfg.mock { launch::mock::Mock::new() } else { launch::default_backend() });
+        registry.add(Arc::new(LaunchModule(launch.clone())));
         let me = Arc::new(Self {
+            launch,
             store: Store::open(&cfg.data_dir)?,
             registry,
             claude,

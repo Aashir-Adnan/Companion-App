@@ -161,3 +161,6 @@ body{position:relative}
 .cc{background:var(--c-surface);border-radius:var(--radius-md);padding:var(--space-md) var(--space-lg);display:flex;flex-direction:column;gap:var(--space-sm);font-size:13px}
 .cc p{margin:0;color:var(--c-dim);line-height:1.45}.cc code{color:var(--c-text);word-break:break-all;font-size:12px}
 .cc .acts{display:flex;justify-content:flex-end;gap:var(--space-sm)}.cc .skip.on{color:var(--c-accent-bright)}
+/* launcher settings inputs */
+.row input:not([type]),.row select{min-width:0;flex:1;background:var(--c-raised);color:var(--c-text);border:0;border-radius:var(--radius-sm);padding:8px 10px;font:inherit;user-select:text;-webkit-user-select:text}
+.row input:focus-visible,.row select:focus-visible{outline:2px solid var(--c-accent-bright)}

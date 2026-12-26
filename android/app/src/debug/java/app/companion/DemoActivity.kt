@@ -45,7 +45,8 @@ class DemoActivity : ComponentActivity() {
         setContent {
             var off by remember { mutableStateOf(setOf<String>()) }
             val g = GarageState("Aashir-PC", "Bluetooth", BuildConfig.VERSION_NAME, disabled = off)
-            val host = PageHost(deck, DeckActions(), media, MediaActions(), g, GarageActions(setPage = { id, on -> off = if (on) off - id else off + id }), claude)
+            val launch = app.companion.launch.LaunchState(launchers = listOf(app.companion.launch.LaunchItem("discord", "Discord", "discord"), app.companion.launch.LaunchItem("browser", "Browser", "browser"), app.companion.launch.LaunchItem("spotify", "Spotify", "spotify")))
+            val host = PageHost(deck, DeckActions(), media, MediaActions(), g, GarageActions(setPage = { id, on -> off = if (on) off - id else off + id }), claude, launch)
             CompanionTheme { Surface(color = Deck.bg) { HomeScreen(host, enabledPages(HomePages, off), intent.getIntExtra("page", 0)) } }
         }
     }

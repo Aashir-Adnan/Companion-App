@@ -35,7 +35,7 @@ async fn phone_pairs_presses_pad_and_gets_playback() {
     let (app, port, secret, _d) = start().await;
     let mut s = TcpStream::connect(("127.0.0.1", port)).await.unwrap();
     let ready = client_handshake(&mut s, &secret).await.unwrap();
-    assert_eq!(ready["modules"], json!(["sounddeck", "media", "claude"]));
+    assert_eq!(ready["modules"], json!(["sounddeck", "media", "claude", "launch"]));
     assert_eq!(ready["companionVersion"], "test");
 
     let mut seen = vec![];
@@ -181,4 +181,22 @@ async fn claude_hooks_reach_the_phone_and_install_edits_only_our_entries() {
     assert_eq!(app.claude_uninstall().unwrap(), 10);
     assert_eq!(serde_json::from_str::<Value>(&std::fs::read_to_string(&settings).unwrap()).unwrap(), json!({"model":"opus"}));
     drop(d);
+}
+
+#[tokio::test]
+async fn phone_launches_by_id_only() {
+    let (_app, port, secret, _d) = start().await;
+    let mut s = TcpStream::connect(("127.0.0.1", port)).await.unwrap();
+    client_handshake(&mut s, &secret).await.unwrap();
+    let mut seen = vec![];
+    let cat = until(&mut s, &mut seen, |m| m["module"] == "launch" && m["type"] == "catalog").await;
+    assert_eq!(cat["presets"][0]["id"], "session");
+    assert!(!cat.to_string().contains("http"), "no URLs or paths in the catalog");
+    write_frame(&mut s, &wrap("launch", json!({"type":"command","command":"launch.run","id":"C:\\Windows\\notepad.exe","req":"a"}))).await.unwrap();
+    let r = until(&mut s, &mut seen, |m| m["module"] == "launch" && m["type"] == "result").await;
+    assert_eq!((r["ok"].clone(), r["code"].clone()), (json!(false), json!("unknown-id")));
+    write_frame(&mut s, &wrap("launch", json!({"type":"command","command":"launch.run","id":"session","req":"b"}))).await.unwrap();
+    let r = until(&mut s, &mut seen, |m| m["module"] == "launch" && m["type"] == "result" && m["req"] == "b").await;
+    assert_eq!(r["ok"], true);
+    assert_eq!(seen.iter().filter(|m| m["type"] == "progress" && m["state"] == "launched").count(), 3);
 }

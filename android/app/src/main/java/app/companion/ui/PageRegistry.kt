@@ -15,6 +15,7 @@ class PageHost(
     val media: MediaState = MediaState(), val mediaActions: MediaActions = MediaActions(),
     val garage: GarageState = GarageState(null, null, "0"), val garageActions: GarageActions = GarageActions(),
     val claude: ClaudeState = ClaudeState(),
+    val launch: app.companion.launch.LaunchState = app.companion.launch.LaunchState(), val launchActions: LaunchActions = LaunchActions(),
 )
 
 /**
@@ -33,6 +34,7 @@ val HomePages: List<HomePage> = listOf(
     HomePage("club", R.string.page_soundboard, R.drawable.ic_soundboard) { h, active -> ClubPage(h.deck, h.deckActions, active) },
     HomePage("living", R.string.page_spotify, R.drawable.ic_music) { h, active -> LivingPage(h.media, h.mediaActions, active) },
     HomePage("claude", R.string.page_claude, R.drawable.ic_claude) { h, active -> ClaudePage(h.claude, active) },
+    HomePage("launch", R.string.page_launcher, R.drawable.ic_gateway) { h, active -> LaunchPage(h.launch, h.launchActions, active) },
     HomePage("garage", R.string.page_settings, R.drawable.ic_settings, required = true) { h, active -> GaragePage(h.garage, h.garageActions, active) },
 )
 

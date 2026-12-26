@@ -12,6 +12,7 @@ import app.companion.proto.Ready
 import app.companion.proto.Session
 import app.companion.claude.ClaudeModule
 import app.companion.claude.ClaudeNotifier
+import app.companion.launch.LaunchModule
 import app.companion.media.MediaModule
 import app.companion.sounddeck.SoundDeckModule
 import app.companion.transport.BluetoothTransport
@@ -35,7 +36,8 @@ class ConnectionManager(private val ctx: Context, private val store: PairingStor
     val media = MediaModule()
     val claudeNotifier = ClaudeNotifier(ctx)
     val claude = ClaudeModule(onAlert = { claudeNotifier.show(it) })
-    private val modules: Map<String, Module> = listOf<Module>(soundDeck, media, claude).associateBy { it.name } // module registry
+    val launch = LaunchModule()
+    private val modules: Map<String, Module> = listOf<Module>(soundDeck, media, claude, launch).associateBy { it.name } // module registry
     private val _state = MutableStateFlow<LinkState>(if (store.load() == null) LinkState.NotPaired else LinkState.Connecting("..."))
     val state: StateFlow<LinkState> = _state
     private val usb = UsbAccessoryTransport(ctx)

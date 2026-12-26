@@ -111,6 +111,7 @@ class MainActivity : ComponentActivity() {
         @Suppress("UNUSED_VARIABLE") val tick = permTick
         val deck by link.soundDeck.state.collectAsState()
         val media by link.media.state.collectAsState()
+        val launchSt by link.launch.state.collectAsState()
         val p = store.load()
         val granted = { perm: String -> checkSelfPermission(perm) == android.content.pm.PackageManager.PERMISSION_GRANTED }
         val btGranted = Build.VERSION.SDK_INT < 31 || granted(Manifest.permission.BLUETOOTH_CONNECT)
@@ -130,7 +131,8 @@ class MainActivity : ComponentActivity() {
             { id, on -> disabled = if (on) disabled - id else disabled + id; store.disabledPages = disabled }, credits = { page = Page.Credits }) }
         val deckActions = remember { DeckActions(link.soundDeck) }
         val mediaActions = remember { MediaActions(link.media) }
-        val host = PageHost(deck, deckActions, media, mediaActions, garage, garageActions, claudeSessions)
+        val launchActions = remember { LaunchActions(link.launch::run, link.launch::dismissResult, link.launch::requestOffers, link.launch::add, link.launch::addLink, link.launch::remove, link.launch::move, link.launch::clearOp) }
+        val host = PageHost(deck, deckActions, media, mediaActions, garage, garageActions, claudeSessions, launchSt, launchActions)
         var scanNow by remember { mutableStateOf(false) }
         val guide = @Composable { onScan: () -> Unit, onSkip: () -> Unit ->
             GuideScreen(btGranted, camGranted, { if (Build.VERSION.SDK_INT >= 31) btPerm.launch(Manifest.permission.BLUETOOTH_CONNECT) }, { camPerm.launch(Manifest.permission.CAMERA) }, onScan, onSkip)

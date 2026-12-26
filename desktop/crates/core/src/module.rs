@@ -85,3 +85,20 @@ impl Module for MediaModule {
         }
     }
 }
+
+/// One-tap launcher: the phone sends ids only; what they open lives on the PC (see the `launch` crate).
+pub struct LaunchModule(pub Arc<launch::Engine>);
+impl Module for LaunchModule {
+    fn name(&self) -> &'static str {
+        "launch"
+    }
+    fn status(&self) -> &'static str {
+        "connected"
+    }
+    fn watch(&self) -> watch::Receiver<&'static str> {
+        watch::channel(self.status()).1
+    }
+    fn attach(&self, from_phone: mpsc::Receiver<Value>, to_phone: mpsc::Sender<Value>) {
+        tokio::spawn(launch::run_session(self.0.clone(), from_phone, to_phone));
+    }
+}
