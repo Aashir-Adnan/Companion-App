@@ -1,16 +1,29 @@
 # One quote per line: text | attribution (attribution optional, only where sure). Lines starting with # are ignored.
-Patience. The statues have waited centuries. Your build can wait a minute.
+# Code and programming themed, short, light-hearted, original. Only the Claude avatar says these.
 I wore the laurel for the big diffs.
-Fear not the long task. Marble is only slow stone.
 Even Sisyphus would call that a reasonable test suite.
-A short walk, a long thought. Claude is on it.
-Shall we sit and think? Or at least pause very thoughtfully.
 Slow and steady, and no merge conflicts.
-The unexamined life is not worth living. | Socrates
-Nothing endures but change. | Heraclitus
-You cannot step into the same river twice. | Heraclitus
-Life is short, the art long. | Hippocrates
-Man is by nature a social animal. | Aristotle
-The beginning is the most important part of the work. | Plato
-Men are disturbed not by things, but by the views they take of them. | Epictetus
-Give me a place to stand, and I will move the earth. | Archimedes
+Patience. The statues have waited centuries. Your build can wait a minute.
+A short walk, a long thought. Claude is on it.
+It works on my machine. Let me check the other machine.
+Off by one? Count the columns again, and the statues.
+Have you tried turning the pedestal off and on again?
+Every bug is an undocumented feature waiting for a statue.
+A comment is a letter to your future self. Write kindly.
+Read the error message. No, the whole one.
+Tabs or spaces? The statues stay neutral.
+First make it work, then make it right, then make it marble.
+A green test is a small victory. Wear the laurel.
+git blame says it was me. As usual.
+Small commits, calm mind.
+The best code is the code never written. Ask the statues.
+Delete code like a sculptor: take away everything that is not the statue.
+Premature optimisation is carving the toes before the torso.
+A null pointer is only a dragon you have not named yet.
+Does it compile? Take a breath and find out.
+Rubber duck, meet laurel wreath. Explain it to me.
+Fix the root cause, not the symptom. Even the hydra agrees.
+A flaky test is a temperamental oracle.
+When in doubt, add a log line, not a prayer.
+Athens was not coded in a day.
+Ship it, then watch it. Calmly.

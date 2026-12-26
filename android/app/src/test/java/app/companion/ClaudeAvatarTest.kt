@@ -11,12 +11,12 @@ class ClaudeAvatarTest {
     private val bank = (1..5).map { Quote("q$it", null) }
     private fun s(id: String, k: ClaudeKind, since: Long = 0, name: String = id) = ClaudeSession(id, name, k, null, since)
 
-    @Test fun quoteBankFileParsesAndHasAttributionsOnlyWhereGiven() {
+    @Test fun quoteBankFileParsesAndIsCodeThemed() {
         val q = parseQuotes(File("src/main/res/raw/claude_quotes.txt").readText())
-        assertTrue(q.size >= 12)
-        assertTrue(q.all { it.text.isNotBlank() && !it.text.contains("|") })
-        assertEquals("Socrates", q.first { it.text.startsWith("The unexamined") }.by)
-        assertNull(q.first { it.text.startsWith("Patience") }.by)
+        assertTrue(q.size >= 20)
+        assertEquals(q.size, q.map { it.text }.toSet().size) // no duplicates
+        assertTrue(q.all { it.text.isNotBlank() && it.text.length <= 90 && !it.text.contains("|") })
+        assertTrue(q.none { it.by != null }) // only original lines now: nothing to misattribute
         assertEquals(listOf(Quote("a", null), Quote("b c", "X")), parseQuotes("# c\n\na\n b c | X \n"))
     }
 

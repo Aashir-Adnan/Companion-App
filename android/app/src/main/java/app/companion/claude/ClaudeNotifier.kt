@@ -21,8 +21,8 @@ class ClaudeNotifier(private val ctx: Context) {
     fun show(a: ClaudeAlert) {
         if (!allowed()) return
         val nm = ctx.getSystemService(NotificationManager::class.java) ?: return
-        nm.createNotificationChannel(NotificationChannel(channel, "Claude Code", NotificationManager.IMPORTANCE_DEFAULT))
-        val text = when (a.kind) { ClaudeKind.Finished -> "Finished"; ClaudeKind.Waiting -> "Needs your attention"; else -> "Stopped with an error" }
+        nm.createNotificationChannel(NotificationChannel(channel, ctx.getString(R.string.claude_channel), NotificationManager.IMPORTANCE_DEFAULT))
+        val text = ctx.getString(when (a.kind) { ClaudeKind.Finished -> R.string.claude_notif_finished; ClaudeKind.Waiting -> R.string.claude_notif_waiting; else -> R.string.claude_notif_error })
         val open = PendingIntent.getActivity(ctx, 0, Intent(ctx, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         val n = NotificationCompat.Builder(ctx, channel).setSmallIcon(R.drawable.ic_mark_small).setContentTitle(a.name).setContentText(text)
             .setContentIntent(open).setAutoCancel(true).setCategory(NotificationCompat.CATEGORY_STATUS).build()

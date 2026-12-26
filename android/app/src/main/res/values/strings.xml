@@ -1,4 +1,19 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Kön</string>
+    <!-- Claude Code page -->
+    <string name="claude_idle">Idle</string>
+    <string name="claude_working">Working</string>
+    <string name="claude_waiting">Needs you</string>
+    <string name="claude_finished">Finished</string>
+    <string name="claude_error">Error</string>
+    <string name="claude_none">No Claude Code running</string>
+    <string name="claude_unavailable">Not available on this PC</string>
+    <string name="claude_empty_pedestal">Empty pedestal</string>
+    <string name="claude_avatar_desc">Claude. Tap to hear a quote</string>
+    <string name="claude_state_desc">%1$s: %2$s</string>
+    <string name="claude_channel">Claude Code</string>
+    <string name="claude_notif_finished">Finished</string>
+    <string name="claude_notif_waiting">Needs your attention</string>
+    <string name="claude_notif_error">Stopped with an error</string>
 </resources>

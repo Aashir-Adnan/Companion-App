@@ -25,6 +25,7 @@ import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -45,6 +46,18 @@ import kotlinx.coroutines.delay
 import kotlin.math.abs
 
 /** Statue / glow colour for a session state. */
+@androidx.annotation.StringRes
+fun claudeLabelRes(k: ClaudeKind): Int = when (k) {
+    ClaudeKind.Idle -> R.string.claude_idle; ClaudeKind.Working -> R.string.claude_working; ClaudeKind.Waiting -> R.string.claude_waiting
+    ClaudeKind.Finished -> R.string.claude_finished; ClaudeKind.Error -> R.string.claude_error
+}
+
+/** Darker shade of the state colour for text on the cream plaque. */
+private fun claudeInk(k: ClaudeKind): Color = when (k) {
+    ClaudeKind.Working -> Color(0xFF0F7A6E); ClaudeKind.Waiting -> Color(0xFF9A5F0B); ClaudeKind.Finished -> Color(0xFF1B7A4B); ClaudeKind.Error -> Color(0xFFA32B27)
+    else -> ParchmentInk
+}
+
 fun claudeColor(k: ClaudeKind?): Color = when (k) {
     ClaudeKind.Working -> Tokens.Colors.accent
     ClaudeKind.Waiting -> Tokens.Colors.warn
@@ -111,13 +124,14 @@ private fun Stage(view: CarouselView, st: State<AvatarState>, clock: State<Long>
             if (!reduced && diff != 0f && view.centre >= 0) { slide.snapTo(diff.coerceIn(-1f, 1f)); slide.animateTo(0f, tween(Tokens.Motion.DurMed, easing = Tokens.Motion.easeOut)) } else slide.snapTo(0f)
         }
         val offsets = if (view.centre < 0) listOf(null to 0) else (-2..2).mapNotNull { o -> view.ordered.getOrNull(view.centre + o)?.let { it to o } }
-        if (view.centre < 0) Statue(null, 0, w, h, slide, false, second, if (supported) "No Claude Code running" else "Not available on this PC")
+        if (view.centre < 0) Statue(null, 0, w, h, slide, false, second, stringResource(if (supported) R.string.claude_none else R.string.claude_unavailable))
         else offsets.forEach { (s, o) -> Statue(s, o, w, h, slide, true, second) }
 
         // avatar on the ground line, in front of the pedestals (feet 6dp below the edge like the sprite's own padding)
         val aH = h * .26f; val aW = aH * ClaudeArt.AvatarAspect
+        val avatarDesc = stringResource(R.string.claude_avatar_desc)
         Box(Modifier.offset(y = h - aH + 6.dp).size(aW, aH).graphicsLayer { translationX = st.value.x * with(d) { w.toPx() } - with(d) { aW.toPx() } / 2 }
-            .semantics { contentDescription = "Claude. Tap to hear a quote" }
+            .semantics { contentDescription = avatarDesc }
             .clickable(remember { MutableInteractionSource() }, null) { avatar.tap(System.currentTimeMillis()) }) {
             Avatar(st, clock)
         }
@@ -136,9 +150,11 @@ private fun BoxWithConstraintsScope.Statue(s: ClaudeSession?, o: Int, w: android
     val a = when (abs(o)) { 0 -> 1f; 1 -> .75f; else -> .45f }
     val pose = when (s?.kind) { ClaudeKind.Working -> ClaudeArt.statueChisel; ClaudeKind.Waiting -> ClaudeArt.statueRaised; else -> ClaudeArt.statue }
     val idle = s == null || s.kind == ClaudeKind.Idle
+    val label = s?.let { stringResource(claudeLabelRes(it.kind)) }
+    val desc = if (s == null) stringResource(R.string.claude_empty_pedestal) else stringResource(R.string.claude_state_desc, s.name, label!!)
     Box(Modifier.offset(x = w * (.5f + o * STATUE_STEP) - pw / 2, y = h - ph - sh * 1.05f).size(pw, ph + sh * 1.05f)
         .graphicsLayer { translationX = slide.value * STATUE_STEP * with(d) { w.toPx() }; alpha = a }
-        .semantics { contentDescription = if (s == null) "Empty pedestal" else "${s.name}: ${ClaudePageModel.label(s.kind)}" }) {
+        .semantics { contentDescription = desc }) {
         // glow behind the statue: tinted by state, plain dim marble for idle / empty
         Image(painterResource(ClaudeArt.glow), null, Modifier.align(Alignment.TopCenter).offset(y = -sh * .02f).size(sh * 1.1f),
             colorFilter = if (idle) null else ColorFilter.tint(color, BlendMode.Modulate), alpha = if (idle) .22f else 1f)
@@ -146,14 +162,15 @@ private fun BoxWithConstraintsScope.Statue(s: ClaudeSession?, o: Int, w: android
         if (s?.kind == ClaudeKind.Error) Image(painterResource(ClaudeArt.statueCrack), null, Modifier.align(Alignment.TopCenter).offset(y = sh * .05f).size(sw, sh))
         Image(painterResource(ClaudeArt.pedestal), null, Modifier.align(Alignment.BottomCenter).size(pw, ph))
         Box(Modifier.align(Alignment.BottomCenter).offset(y = -ph * (1f - ClaudeArt.Plaque.bottom)).size(pw * ClaudeArt.Plaque.width, ph * ClaudeArt.Plaque.height), Alignment.Center) {
-            Text(s?.name ?: emptyText, color = ParchmentInk, fontSize = (9 * scale + 1).sp, maxLines = if (s == null) 2 else 1, overflow = TextOverflow.Ellipsis,
-                textAlign = TextAlign.Center, lineHeight = (10 * scale + 1).sp, fontWeight = FontWeight.Medium, modifier = Modifier.padding(horizontal = 3.dp))
+            // the plaque holds all text: folder name, and for the centre statue the state line (no bars behind text)
+            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+                Text(s?.name ?: emptyText, color = ParchmentInk, fontSize = (9 * scale + 1).sp, maxLines = if (s == null) 2 else 1, overflow = TextOverflow.Ellipsis,
+                    textAlign = TextAlign.Center, lineHeight = (10 * scale + 1).sp, fontWeight = FontWeight.Medium, modifier = Modifier.padding(horizontal = 3.dp))
+                if (s != null && o == 0) Text(
+                    label + (s.tool?.let { " · $it" } ?: "") + " · " + ClaudePageModel.elapsed(s.since, System.currentTimeMillis().also { @Suppress("UNUSED_EXPRESSION") second }),
+                    color = claudeInk(s.kind), fontSize = 9.sp, maxLines = 1, softWrap = false, textAlign = TextAlign.Center, fontWeight = FontWeight.SemiBold)
+            }
         }
-        if (s != null && o == 0) Text(
-            ClaudePageModel.label(s.kind) + (s.tool?.let { " · $it" } ?: "") + " · " + ClaudePageModel.elapsed(s.since, System.currentTimeMillis().also { @Suppress("UNUSED_EXPRESSION") second }),
-            color = Deck.text, fontSize = 11.sp, maxLines = 1, softWrap = false, textAlign = TextAlign.Center,
-            modifier = Modifier.align(Alignment.TopCenter).offset(y = -16.dp).requiredWidth(pw * 1.6f)
-                .clip(RoundedCornerShape(8.dp)).background(color.copy(alpha = .85f)).padding(vertical = 1.dp))
     }
 }
 
