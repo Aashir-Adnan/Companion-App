@@ -20,7 +20,6 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.dp
 import app.companion.ui.*
 import app.companion.update.UpdateInfo
@@ -36,6 +35,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         app.link.start()
+        window.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) // the screen stays on while the app is in front (no setting)
         setContent { CompanionTheme { Root() } }
     }
 
@@ -54,7 +54,7 @@ class MainActivity : ComponentActivity() {
         val ctx = LocalContext.current
         val scope = rememberCoroutineScope()
         val state by link.state.collectAsState()
-        var keepAwake by remember { mutableStateOf(store.keepAwake) }
+        var disabled by remember { mutableStateOf(store.disabledPages) }
         var onboarded by remember { mutableStateOf(store.onboarded) }
         var page by remember { mutableStateOf(Page.Main) }
         var justPaired by remember { mutableStateOf(false) }
@@ -75,8 +75,6 @@ class MainActivity : ComponentActivity() {
         val btEnable = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { permTick++; link.restart() }
         // Re-keyed on paired-ness so the prompt appears right after the first QR pairing, before any connect attempt.
         LaunchedEffect(state is LinkState.NotPaired) { if (state !is LinkState.NotPaired && Build.VERSION.SDK_INT >= 31 && checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT) != android.content.pm.PackageManager.PERMISSION_GRANTED) btPerm.launch(Manifest.permission.BLUETOOTH_CONNECT) }
-        val view = LocalView.current
-        SideEffect { view.keepScreenOn = keepAwake && state is LinkState.Connected }
         BackHandler(page != Page.Main) { page = Page.Main }
 
         // Brief "connected" check before the deck (once per connection).
@@ -121,10 +119,12 @@ class MainActivity : ComponentActivity() {
             Fix.Retry -> link.restart()
             Fix.PairAgain -> page = Page.Pair
         }; Unit }
-        val garage = GarageState(store.load()?.name, (state as? LinkState.Connected)?.via, keepAwake, BuildConfig.VERSION_NAME, upToDate, checking)
-        val garageActions = remember { GarageActions({ keepAwake = it; store.keepAwake = it }, { store.clear(); link.restart(); page = Page.Main }, { page = Page.Pair }, { page = Page.Guide }, { checkNow() }) }
+        val garage = GarageState(store.load()?.name, (state as? LinkState.Connected)?.via, BuildConfig.VERSION_NAME, upToDate, checking, disabled)
+        val garageActions = remember { GarageActions({ store.clear(); link.restart(); page = Page.Main }, { page = Page.Pair }, { page = Page.Guide }, { checkNow() },
+            { id, on -> disabled = if (on) disabled - id else disabled + id; store.disabledPages = disabled }) }
         val deckActions = remember { DeckActions(link.soundDeck) }
         val mediaActions = remember { MediaActions(link.media) }
+        val host = PageHost(deck, deckActions, media, mediaActions, garage, garageActions)
         var scanNow by remember { mutableStateOf(false) }
         val guide = @Composable { onScan: () -> Unit, onSkip: () -> Unit ->
             GuideScreen(btGranted, camGranted, { if (Build.VERSION.SDK_INT >= 31) btPerm.launch(Manifest.permission.BLUETOOTH_CONNECT) }, { camPerm.launch(Manifest.permission.CAMERA) }, onScan, onSkip)
@@ -140,7 +140,7 @@ class MainActivity : ComponentActivity() {
                     state is LinkState.NotPaired -> PairFlow({ store.save(it); justPaired = true; link.restart() }, startScanning = scanNow)
                     state is LinkState.Connecting && justPaired && rows.none { it.status == StageStatus.Bad } -> PairingWaitScreen(pc) { store.clear(); justPaired = false; link.restart() }
                     rows.any { it.status != StageStatus.Ok } -> ChecklistScreen(pc, rows, onFix, gear)
-                    else -> HomeScreen(deck, deckActions, media, mediaActions, garage, garageActions)
+                    else -> HomeScreen(host, enabledPages(HomePages, disabled))
                 }
                 // On every screen, not only the deck: an update must be reachable while disconnected too.
                 update?.takeIf { !dismissed }?.let { u ->

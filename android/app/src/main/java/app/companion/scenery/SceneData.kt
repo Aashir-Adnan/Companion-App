@@ -7,61 +7,32 @@ import app.companion.R
 class Layer(val name: String, val res: Int, val rect: FloatArray, val additive: Boolean)
 /** One composition: full render size, layers back to front, control anchors as fractions (l, t, r, b). */
 class Comp(val w: Int, val h: Int, val layers: List<Layer>, val anchors: Map<String, FloatArray>)
-class Scene(val portrait: Comp, val landscape: Comp)
 
 object SceneData {
-    val club = Scene(
-        Comp(900, 1800, listOf(
-            Layer("bg", R.drawable.scn_club_p_bg, floatArrayOf(0.0000f, 0.0000f, 1.0000f, 1.0000f), false),
-            Layer("beams", R.drawable.scn_club_p_beams, floatArrayOf(0.0000f, 0.0756f, 1.0000f, 0.5811f), true),
-            Layer("crowd_back_0", R.drawable.scn_club_p_crowd_back_0, floatArrayOf(0.0044f, 0.3867f, 1.0000f, 0.4544f), false),
-            Layer("crowd_back_1", R.drawable.scn_club_p_crowd_back_1, floatArrayOf(0.0567f, 0.3861f, 0.9522f, 0.4533f), false),
-            Layer("crowd_back_2", R.drawable.scn_club_p_crowd_back_2, floatArrayOf(0.0789f, 0.3878f, 1.0000f, 0.4556f), false),
-            Layer("crowd_front_0", R.drawable.scn_club_p_crowd_front_0, floatArrayOf(0.0000f, 0.3972f, 0.9700f, 0.4867f), false),
-            Layer("crowd_front_1", R.drawable.scn_club_p_crowd_front_1, floatArrayOf(0.0122f, 0.3950f, 1.0000f, 0.4900f), false),
-            Layer("crowd_front_2", R.drawable.scn_club_p_crowd_front_2, floatArrayOf(0.1211f, 0.3878f, 0.8422f, 0.4872f), false),
-            Layer("desk", R.drawable.scn_club_p_desk, floatArrayOf(0.0000f, 0.4967f, 1.0000f, 1.0000f), false)),
-            mapOf("pads" to floatArrayOf(0.0935f, 0.5142f, 0.9065f, 0.8849f))),
-        Comp(1800, 900, listOf(
-            Layer("bg", R.drawable.scn_club_l_bg, floatArrayOf(0.0000f, 0.0000f, 1.0000f, 1.0000f), false),
-            Layer("beams", R.drawable.scn_club_l_beams, floatArrayOf(0.0456f, 0.0000f, 0.9611f, 0.9156f), true),
-            Layer("crowd_back_0", R.drawable.scn_club_l_crowd_back_0, floatArrayOf(0.0628f, 0.2367f, 0.9928f, 0.4700f), false),
-            Layer("crowd_back_1", R.drawable.scn_club_l_crowd_back_1, floatArrayOf(0.0000f, 0.2389f, 1.0000f, 0.4667f), false),
-            Layer("crowd_back_2", R.drawable.scn_club_l_crowd_back_2, floatArrayOf(0.0000f, 0.2433f, 0.9472f, 0.4744f), false),
-            Layer("crowd_front_0", R.drawable.scn_club_l_crowd_front_0, floatArrayOf(0.0333f, 0.3000f, 0.8867f, 0.5867f), false),
-            Layer("crowd_front_1", R.drawable.scn_club_l_crowd_front_1, floatArrayOf(0.1006f, 0.2922f, 0.9817f, 0.5967f), false),
-            Layer("crowd_front_2", R.drawable.scn_club_l_crowd_front_2, floatArrayOf(0.0000f, 0.2600f, 1.0000f, 0.5889f), false),
-            Layer("desk", R.drawable.scn_club_l_desk, floatArrayOf(0.0000f, 0.3389f, 1.0000f, 1.0000f), false)),
-            mapOf("pads" to floatArrayOf(0.1996f, 0.3686f, 0.8004f, 0.8012f))))
-    val living = Scene(
-        Comp(900, 1800, listOf(
-            Layer("bg", R.drawable.scn_living_p_bg, floatArrayOf(0.0000f, 0.0000f, 1.0000f, 1.0000f), false),
-            Layer("glow", R.drawable.scn_living_p_glow, floatArrayOf(0.0000f, 0.1267f, 1.0000f, 0.7733f), true),
-            Layer("tv", R.drawable.scn_living_p_tv, floatArrayOf(0.0678f, 0.2533f, 0.9322f, 0.5039f), false),
-            Layer("soundbar", R.drawable.scn_living_p_soundbar, floatArrayOf(0.0978f, 0.5444f, 0.9022f, 0.5856f), false)),
-            mapOf("screen" to floatArrayOf(0.0807f, 0.2599f, 0.9193f, 0.4962f), "volume" to floatArrayOf(0.1214f, 0.5542f, 0.8786f, 0.5798f))),
-        Comp(1800, 900, listOf(
-            Layer("bg", R.drawable.scn_living_l_bg, floatArrayOf(0.0000f, 0.0000f, 1.0000f, 1.0000f), false),
-            Layer("glow", R.drawable.scn_living_l_glow, floatArrayOf(0.1500f, 0.0000f, 0.8500f, 1.0000f), true),
-            Layer("plant", R.drawable.scn_living_l_plant, floatArrayOf(0.0000f, 0.2144f, 0.1761f, 1.0000f), false),
-            Layer("tv", R.drawable.scn_living_l_tv, floatArrayOf(0.2667f, 0.0744f, 0.7333f, 0.6144f), false),
-            Layer("soundbar", R.drawable.scn_living_l_soundbar, floatArrayOf(0.2856f, 0.7078f, 0.7144f, 0.7989f), false)),
-            mapOf("screen" to floatArrayOf(0.2737f, 0.0885f, 0.7263f, 0.5988f), "volume" to floatArrayOf(0.2988f, 0.7328f, 0.7012f, 0.7871f))))
-    val garage = Scene(
-        Comp(900, 1800, listOf(
-            Layer("bg", R.drawable.scn_garage_p_bg, floatArrayOf(0.0000f, 0.0000f, 1.0000f, 1.0000f), false),
-            Layer("gear", R.drawable.scn_garage_p_gear, floatArrayOf(0.8400f, 0.1417f, 1.0000f, 0.2606f), false),
-            Layer("beam", R.drawable.scn_garage_p_beam, floatArrayOf(0.0978f, 0.2639f, 0.9089f, 0.7033f), true),
-            Layer("bench", R.drawable.scn_garage_p_bench, floatArrayOf(0.0000f, 0.4611f, 1.0000f, 0.8461f), false),
-            Layer("lampon", R.drawable.scn_garage_p_lampon, floatArrayOf(0.6411f, 0.4944f, 0.9144f, 0.6172f), true),
-            Layer("props", R.drawable.scn_garage_p_props, floatArrayOf(0.0000f, 0.8033f, 0.2811f, 0.9411f), false)),
-            mapOf("check" to floatArrayOf(0.5841f, 0.3646f, 0.7536f, 0.4492f), "forget" to floatArrayOf(0.1372f, 0.6956f, 0.3317f, 0.7905f), "gear" to floatArrayOf(0.8286f, 0.1316f, 1.0978f, 0.2665f), "guide" to floatArrayOf(0.1802f, 0.311f, 0.381f, 0.4471f), "keep" to floatArrayOf(0.6225f, 0.6995f, 0.8975f, 0.7739f), "monitor" to floatArrayOf(0.1016f, 0.4711f, 0.5f, 0.5876f), "pair" to floatArrayOf(0.5469f, 0.5497f, 0.7072f, 0.6197f), "plate" to floatArrayOf(0.496f, 0.2881f, 0.8396f, 0.3424f))),
-        Comp(1800, 900, listOf(
-            Layer("bg", R.drawable.scn_garage_l_bg, floatArrayOf(0.0000f, 0.0000f, 1.0000f, 1.0000f), false),
-            Layer("gear", R.drawable.scn_garage_l_gear, floatArrayOf(0.6800f, 0.0000f, 0.7867f, 0.0656f), false),
-            Layer("beam", R.drawable.scn_garage_l_beam, floatArrayOf(0.2967f, 0.0678f, 0.7122f, 0.9622f), true),
-            Layer("bench", R.drawable.scn_garage_l_bench, floatArrayOf(0.0094f, 0.2789f, 1.0000f, 1.0000f), false),
-            Layer("lampon", R.drawable.scn_garage_l_lampon, floatArrayOf(0.5711f, 0.5400f, 0.7144f, 0.7933f), true),
-            Layer("props", R.drawable.scn_garage_l_props, floatArrayOf(0.9389f, 0.9067f, 1.0000f, 1.0000f), false)),
-            mapOf("check" to floatArrayOf(0.5432f, 0.2757f, 0.6298f, 0.4488f), "forget" to floatArrayOf(0.1787f, 0.2871f, 0.2621f, 0.453f), "gear" to floatArrayOf(0.6677f, -0.1957f, 0.8037f, 0.0765f), "guide" to floatArrayOf(0.3366f, 0.1668f, 0.4389f, 0.4448f), "keep" to floatArrayOf(0.7703f, 0.3063f, 0.8888f, 0.4366f), "monitor" to floatArrayOf(0.2953f, 0.4922f, 0.5f, 0.7325f), "pair" to floatArrayOf(0.5242f, 0.6529f, 0.6067f, 0.7978f), "plate" to floatArrayOf(0.498f, 0.1203f, 0.6734f, 0.2308f))))
+    val club = Comp(1800, 900, listOf(
+        Layer("bg", R.drawable.scn_club_l_bg, floatArrayOf(0.0000f, 0.0000f, 1.0000f, 1.0000f), false),
+        Layer("beams", R.drawable.scn_club_l_beams, floatArrayOf(0.0456f, 0.0000f, 0.9611f, 0.9156f), true),
+        Layer("crowd_back_0", R.drawable.scn_club_l_crowd_back_0, floatArrayOf(0.0628f, 0.2367f, 0.9928f, 0.4700f), false),
+        Layer("crowd_back_1", R.drawable.scn_club_l_crowd_back_1, floatArrayOf(0.0000f, 0.2389f, 1.0000f, 0.4667f), false),
+        Layer("crowd_back_2", R.drawable.scn_club_l_crowd_back_2, floatArrayOf(0.0000f, 0.2433f, 0.9472f, 0.4744f), false),
+        Layer("crowd_front_0", R.drawable.scn_club_l_crowd_front_0, floatArrayOf(0.0333f, 0.3000f, 0.8867f, 0.5867f), false),
+        Layer("crowd_front_1", R.drawable.scn_club_l_crowd_front_1, floatArrayOf(0.1006f, 0.2922f, 0.9817f, 0.5967f), false),
+        Layer("crowd_front_2", R.drawable.scn_club_l_crowd_front_2, floatArrayOf(0.0000f, 0.2600f, 1.0000f, 0.5889f), false),
+        Layer("desk", R.drawable.scn_club_l_desk, floatArrayOf(0.0000f, 0.3389f, 1.0000f, 1.0000f), false)),
+        mapOf("pads" to floatArrayOf(0.1996f, 0.3686f, 0.8004f, 0.8012f)))
+    val living = Comp(1800, 900, listOf(
+        Layer("bg", R.drawable.scn_living_l_bg, floatArrayOf(0.0000f, 0.0000f, 1.0000f, 1.0000f), false),
+        Layer("glow", R.drawable.scn_living_l_glow, floatArrayOf(0.1500f, 0.0000f, 0.8500f, 1.0000f), true),
+        Layer("plant", R.drawable.scn_living_l_plant, floatArrayOf(0.0000f, 0.2144f, 0.1761f, 1.0000f), false),
+        Layer("tv", R.drawable.scn_living_l_tv, floatArrayOf(0.2667f, 0.0744f, 0.7333f, 0.6144f), false),
+        Layer("soundbar", R.drawable.scn_living_l_soundbar, floatArrayOf(0.2856f, 0.7078f, 0.7144f, 0.7989f), false)),
+        mapOf("screen" to floatArrayOf(0.2737f, 0.0885f, 0.7263f, 0.5988f), "volume" to floatArrayOf(0.2988f, 0.7328f, 0.7012f, 0.7871f)))
+    val garage = Comp(1800, 900, listOf(
+        Layer("bg", R.drawable.scn_garage_l_bg, floatArrayOf(0.0000f, 0.0000f, 1.0000f, 1.0000f), false),
+        Layer("gear", R.drawable.scn_garage_l_gear, floatArrayOf(0.6800f, 0.0000f, 0.7867f, 0.0656f), false),
+        Layer("beam", R.drawable.scn_garage_l_beam, floatArrayOf(0.2967f, 0.0678f, 0.7122f, 0.9622f), true),
+        Layer("bench", R.drawable.scn_garage_l_bench, floatArrayOf(0.0094f, 0.2789f, 1.0000f, 1.0000f), false),
+        Layer("lampon", R.drawable.scn_garage_l_lampon, floatArrayOf(0.5711f, 0.5400f, 0.7144f, 0.7933f), true),
+        Layer("props", R.drawable.scn_garage_l_props, floatArrayOf(0.9389f, 0.9067f, 1.0000f, 1.0000f), false)),
+        mapOf("check" to floatArrayOf(0.5432f, 0.2757f, 0.6298f, 0.4488f), "forget" to floatArrayOf(0.1787f, 0.2871f, 0.2621f, 0.453f), "gear" to floatArrayOf(0.6677f, -0.1957f, 0.8037f, 0.0765f), "guide" to floatArrayOf(0.3366f, 0.1668f, 0.4389f, 0.4448f), "keep" to floatArrayOf(0.7703f, 0.3063f, 0.8888f, 0.4366f), "monitor" to floatArrayOf(0.2953f, 0.4922f, 0.5f, 0.7325f), "pair" to floatArrayOf(0.5242f, 0.6529f, 0.6067f, 0.7978f), "plate" to floatArrayOf(0.498f, 0.1203f, 0.6734f, 0.2308f)))
 }

@@ -66,21 +66,20 @@ class SceneScope(val comp: Comp, val w: Float, val h: Float, private val density
  * (BlendMode.Plus), every effect applied in the draw phase. [overlay] places the live controls.
  */
 @Composable
-fun SceneView(scene: Scene, modifier: Modifier = Modifier, fx: LayerFx.(layer: Layer, s: SceneScope) -> Unit = { _, _ -> },
+fun SceneView(comp: Comp, modifier: Modifier = Modifier, fx: LayerFx.(layer: Layer, s: SceneScope) -> Unit = { _, _ -> },
               overlay: @Composable BoxScope.(SceneScope) -> Unit = {}) {
     BoxWithConstraints(modifier.fillMaxSize().clipToBounds()) { // Crop overflows the box; without the clip it paints over the neighbouring page
         val d = LocalDensity.current
         val wpx = constraints.maxWidth.toFloat(); val hpx = constraints.maxHeight.toFloat()
-        val comp = if (wpx > hpx) scene.landscape else scene.portrait
         val scope = remember(comp, wpx, hpx) { SceneScope(comp, wpx, hpx, d.density) }
         val ctx = LocalContext.current
         // decoded off the main thread; the pager composes the next page early, so it is ready before it shows
-        val images by produceState<List<ImageBitmap>?>(null, comp) {
-            value = withContext(Dispatchers.IO) { comp.layers.map { BitmapFactory.decodeResource(ctx.resources, it.res, BitmapFactory.Options().apply { inScaled = false }).asImageBitmap() } }
+        val loaded by produceState<Pair<Comp, List<ImageBitmap>>?>(null, comp) {
+            value = comp to withContext(Dispatchers.IO) { comp.layers.map { BitmapFactory.decodeResource(ctx.resources, it.res, BitmapFactory.Options().apply { inScaled = false }).asImageBitmap() } }
         }
         val e = remember { LayerFx() }
         Canvas(Modifier.fillMaxSize()) {
-            val imgs = images ?: return@Canvas
+            val imgs = imagesFor(comp, loaded) ?: return@Canvas
             val s = maxOf(size.width / comp.w, size.height / comp.h)
             val ox = (size.width - comp.w * s) / 2; val oy = (size.height - comp.h * s) / 2
             comp.layers.forEachIndexed { i, l ->
@@ -97,6 +96,13 @@ fun SceneView(scene: Scene, modifier: Modifier = Modifier, fx: LayerFx.(layer: L
         overlay(scope)
     }
 }
+
+/**
+ * The decoded layers, only if they belong to [comp]. produceState keeps the previous value until the new
+ * decode finishes; drawing another comp's bitmaps against this comp's layer list crashed on rotation
+ * (IndexOutOfBounds when the layer counts differ).
+ */
+fun <T> imagesFor(comp: Comp, loaded: Pair<Comp, List<T>>?): List<T>? = loaded?.takeIf { it.first === comp && it.second.size == comp.layers.size }?.second
 
 /** Hue rotation as a colour matrix (the standard luminance-preserving one); [deg] in degrees. */
 fun hueRotate(deg: Float): ColorFilter {
