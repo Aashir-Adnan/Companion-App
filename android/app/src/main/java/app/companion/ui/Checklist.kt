@@ -29,24 +29,26 @@ import kotlinx.coroutines.launch
 private fun Stage.icon(bad: Boolean) = when (this) {
     Stage.Bluetooth -> if (bad) R.drawable.ic_bluetooth_off else R.drawable.ic_bluetooth
     Stage.Permission -> R.drawable.ic_lock
+    Stage.Network -> if (bad) R.drawable.ic_wifi_off else R.drawable.ic_wifi
     Stage.Computer -> R.drawable.ic_desktop
     Stage.SecureLink -> R.drawable.ic_link
     Stage.SoundDeck -> R.drawable.ic_soundboard
 }
-@Composable private fun Stage.label() = stringResource(when (this) { Stage.Bluetooth -> R.string.stage_bluetooth; Stage.Permission -> R.string.stage_permission; Stage.Computer -> R.string.stage_computer; Stage.SecureLink -> R.string.stage_secure_link; Stage.SoundDeck -> R.string.stage_sounddeck })
+@Composable private fun Stage.label() = stringResource(when (this) { Stage.Bluetooth -> R.string.stage_bluetooth; Stage.Permission -> R.string.stage_permission; Stage.Network -> R.string.stage_wifi; Stage.Computer -> R.string.stage_computer; Stage.SecureLink -> R.string.stage_secure_link; Stage.SoundDeck -> R.string.stage_sounddeck })
 private fun Fix.icon() = when (this) { Fix.TurnOnBluetooth -> R.drawable.ic_power; Fix.GrantPermission -> R.drawable.ic_check; Fix.Retry -> R.drawable.ic_refresh; Fix.PairAgain -> R.drawable.ic_pair }
 @Composable fun Fix.label() = stringResource(when (this) { Fix.TurnOnBluetooth -> R.string.fix_turn_on; Fix.GrantPermission -> R.string.fix_grant; Fix.Retry -> R.string.fix_retry; Fix.PairAgain -> R.string.fix_pair_again })
 
 /** 1-2 plain sentences for the tap-to-explain popover. */
 @Composable
 fun explain(r: StageRow, pc: String): String = when (r.status) {
-    StageStatus.Ok -> when (r.stage) { Stage.Bluetooth -> stringResource(R.string.ok_bluetooth); Stage.Permission -> stringResource(R.string.ok_permission); Stage.Computer -> stringResource(R.string.ok_computer, pc); Stage.SecureLink -> stringResource(R.string.ok_secure_link); Stage.SoundDeck -> stringResource(R.string.ok_sounddeck) }
-    StageStatus.Now -> when (r.stage) { Stage.Bluetooth -> stringResource(R.string.now_bluetooth); Stage.Permission -> stringResource(R.string.now_permission); Stage.Computer -> stringResource(R.string.now_computer, pc); Stage.SecureLink -> stringResource(R.string.now_secure_link); Stage.SoundDeck -> stringResource(R.string.now_sounddeck) }
+    StageStatus.Ok -> when (r.stage) { Stage.Bluetooth -> stringResource(R.string.ok_bluetooth); Stage.Permission -> stringResource(R.string.ok_permission); Stage.Network -> stringResource(R.string.ok_wifi, pc); Stage.Computer -> stringResource(R.string.ok_computer, pc); Stage.SecureLink -> stringResource(R.string.ok_secure_link); Stage.SoundDeck -> stringResource(R.string.ok_sounddeck) }
+    StageStatus.Now -> when (r.stage) { Stage.Bluetooth -> stringResource(R.string.now_bluetooth); Stage.Permission -> stringResource(R.string.now_permission); Stage.Network -> stringResource(R.string.now_wifi, pc); Stage.Computer -> stringResource(R.string.now_computer, pc); Stage.SecureLink -> stringResource(R.string.now_secure_link); Stage.SoundDeck -> stringResource(R.string.now_sounddeck) }
     StageStatus.Dim -> stringResource(R.string.waiting_above)
     StageStatus.Bad -> (when (r.stage) {
         Stage.Bluetooth -> stringResource(R.string.bad_bluetooth)
         Stage.Permission -> stringResource(R.string.bad_permission)
-        Stage.Computer -> stringResource(R.string.bad_computer, pc)
+        Stage.Network -> if (r.reason == "Not on Wi-Fi") stringResource(R.string.bad_not_on_wifi, pc) else stringResource(R.string.bad_wifi_not_found, pc)
+        Stage.Computer -> if (r.reason?.contains("firewall") == true) stringResource(R.string.bad_firewall, pc) else stringResource(R.string.bad_computer, pc)
         Stage.SecureLink -> if (r.fix == Fix.PairAgain) stringResource(R.string.bad_pair_again) else stringResource(R.string.bad_handshake, pc)
         Stage.SoundDeck -> if (r.reason?.contains("External") == true) stringResource(R.string.bad_external) else stringResource(R.string.bad_sounddeck)
     } + (r.detail?.let { " ($it)" } ?: ""))
@@ -65,10 +67,14 @@ fun Explain(text: String, fixIcon: Int? = null, fixDesc: String = "", onFix: () 
 }
 
 @Composable
-fun ChecklistScreen(pc: String, rows: List<StageRow>, onFix: (Fix) -> Unit, onSettings: () -> Unit) {
+fun ChecklistScreen(pc: String, rows: List<StageRow>, onFix: (Fix) -> Unit, onSettings: () -> Unit, wifiNote: String? = null) {
     Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
         Row(Modifier.fillMaxWidth().height(52.dp).padding(start = Tokens.Space.lg, end = 8.dp), Arrangement.SpaceBetween, Alignment.CenterVertically) {
-            Engraved(pc, size = 18.sp)
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Tokens.Space.md)) {
+                Engraved(pc, size = 18.sp)
+                // Bluetooth path shown: say why Wi-Fi isn't carrying the link (it keeps being retried)
+                wifiNote?.let { EngIc(R.drawable.ic_wifi_off, size = 18.dp, ink = Deck.dim); Prose(it, color = Deck.dim, size = 14.sp, maxLines = 1) }
+            }
             IconBtn(R.drawable.ic_settings, stringResource(R.string.settings), onSettings, ghost = true, size = 48.dp)
         }
         Column(Modifier.weight(1f).fillMaxWidth().padding(horizontal = Tokens.Space.xl), Arrangement.spacedBy(RowGap, Alignment.CenterVertically)) {

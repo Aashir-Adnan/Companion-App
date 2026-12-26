@@ -6,6 +6,7 @@ use tokio::io::{AsyncRead, AsyncWrite};
 pub mod bluetooth;
 pub mod tcp;
 pub mod usb;
+pub mod wifi;
 
 pub trait Duplex: AsyncRead + AsyncWrite + Unpin + Send {}
 impl<T: AsyncRead + AsyncWrite + Unpin + Send> Duplex for T {}
@@ -14,6 +15,7 @@ pub type Io = Box<dyn Duplex>;
 pub type Accept = Arc<dyn Fn(Io, String) + Send + Sync>;
 /// Where a transport stands, for the UI. `Ready`/`Off`: detail = the transport's address (BT MAC,
 /// host:port); `Off` = adapter present but radio switched off. Other states: detail = message.
+/// Wi-Fi: `Off` = not listening (no paired phone, detail = message), `NoAdapter` = not on a network.
 #[derive(serde::Serialize, Clone, Copy, PartialEq, Eq, Debug)]
 #[serde(rename_all = "kebab-case")]
 pub enum State {

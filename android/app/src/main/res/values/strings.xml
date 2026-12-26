@@ -81,6 +81,7 @@
     <!-- checklist -->
     <string name="stage_bluetooth">Bluetooth</string>
     <string name="stage_permission">Permission</string>
+    <string name="stage_wifi">Wi-Fi</string>
     <string name="stage_computer">Computer</string>
     <string name="stage_secure_link">Secure link</string>
     <string name="stage_sounddeck">SoundDeck</string>
@@ -101,6 +102,11 @@
     <string name="now_permission">Checking permission…</string>
     <string name="now_computer">Looking for %1$s…</string>
     <string name="now_secure_link">Verifying the secure link…</string>
+    <string name="ok_wifi">Found %1$s on Wi-Fi.</string>
+    <string name="now_wifi">Looking for %1$s on Wi-Fi…</string>
+    <string name="bad_not_on_wifi">Your phone isn\'t on Wi-Fi. Join the same network as %1$s, or stay in Bluetooth range.</string>
+    <string name="bad_wifi_not_found">%1$s isn\'t visible on this Wi-Fi. Is Kön open on it, and are both on the same network?</string>
+    <string name="bad_firewall">%1$s\'s firewall blocks Kön on this network. Open Kön on the PC and allow it there.</string>
     <string name="now_sounddeck">Waiting for SoundDeck…</string>
     <string name="waiting_above">Waiting for the steps above.</string>
     <string name="bad_bluetooth">Bluetooth is off, so your phone can\'t reach the PC.</string>

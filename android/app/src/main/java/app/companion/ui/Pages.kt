@@ -169,7 +169,7 @@ private fun GarageScene(g: GarageState, a: GarageActions, active: Boolean, pages
                 Arrangement.Center, Alignment.CenterHorizontally) {
                 if (g.pc != null) {
                     Engraved(g.pc, Face.Slate, Modifier.padding(horizontal = 6.dp), size = 11.sp)
-                    EngIc(if (g.via?.contains("USB", true) == true) R.drawable.ic_usb else R.drawable.ic_bluetooth, Face.Slate, size = 14.dp)
+                    EngIc(when { g.via?.contains("USB", true) == true -> R.drawable.ic_usb; g.via == "wifi" -> R.drawable.ic_wifi; else -> R.drawable.ic_bluetooth }, Face.Slate, size = 14.dp)
                 } else EngIc(R.drawable.ic_plus, Face.Slate, size = 18.dp)
             }
             Box(Modifier.anchor("pair", 48.dp).semantics { contentDescription = pairLabel; role = Role.Button }.pressable(onTap = a.pair), Alignment.Center) {
