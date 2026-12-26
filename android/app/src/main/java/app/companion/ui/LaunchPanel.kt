@@ -67,7 +67,7 @@ fun LaunchPage(st: LaunchState, a: LaunchActions, active: Boolean, connected: Bo
     Box(Modifier.fillMaxSize()) {
         KitScene(SceneData.launcher, active) { sc ->
             with(sc) {
-                Box(Modifier.anchor("focal")) {
+                Box(Modifier.anchor("focal", minH = 236.dp)) {
                     GatewayCarousel(st.launchers.size, Modifier.fillMaxSize(), list, onSelect = { sel = it },
                         onActivate = { if (!busy) a.run(st.launchers[it].id) }, desc = { st.launchers[it].name }, key = { st.launchers[it].id },
                         onAdd = if (connected) ({ a.offers(); adding = true }) else null,
