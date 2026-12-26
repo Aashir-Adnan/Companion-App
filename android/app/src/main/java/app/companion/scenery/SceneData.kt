@@ -68,10 +68,10 @@ object SceneData {
         mapOf("focal" to floatArrayOf(0.3385f, 0.2592f, 0.6615f, 0.6524f)))
     val garage = Comp(1800, 900, listOf(
         Layer("L2", R.drawable.kit_garage_l2, floatArrayOf(-0.1800f, 0.1478f, 1.1800f, 1.0000f), false),
-        Layer("light", R.drawable.kit_garage_light, floatArrayOf(0.3861f, 0.0000f, 0.5167f, 0.2578f), true),
-        Layer("L3", R.drawable.kit_garage_l3, floatArrayOf(0.0000f, 0.1033f, 1.0000f, 1.0000f), false),
+        Layer("light", R.drawable.kit_garage_light, floatArrayOf(0.1256f, 0.0000f, 0.2556f, 0.1522f), true),
+        Layer("L3", R.drawable.kit_garage_l3, floatArrayOf(0.0000f, 0.0000f, 1.0000f, 1.0000f), false),
         Layer("L4", R.drawable.kit_garage_l4, floatArrayOf(-0.1200f, 0.0000f, 1.1200f, 1.0000f), false)),
-        mapOf("board" to floatArrayOf(0.2823f, 0.2381f, 0.6194f, 0.5611f), "check" to floatArrayOf(0.7928f, 0.3322f, 0.8181f, 0.3828f), "forget" to floatArrayOf(0.7896f, 0.4628f, 0.8212f, 0.5260f), "guide" to floatArrayOf(0.7019f, 0.2732f, 0.7405f, 0.3715f), "monitor" to floatArrayOf(0.6984f, 0.4698f, 0.7580f, 0.5401f), "pair" to floatArrayOf(0.7036f, 0.5681f, 0.7528f, 0.6524f), "plate" to floatArrayOf(0.7809f, 0.2606f, 0.8300f, 0.2943f)))
+        mapOf("board" to floatArrayOf(0.1946f, 0.1328f, 0.6369f, 0.5892f), "check" to floatArrayOf(0.7928f, 0.3322f, 0.8181f, 0.3828f), "forget" to floatArrayOf(0.7896f, 0.4628f, 0.8212f, 0.5260f), "guide" to floatArrayOf(0.7019f, 0.2732f, 0.7405f, 0.3715f), "monitor" to floatArrayOf(0.6984f, 0.4698f, 0.7580f, 0.5401f), "pair" to floatArrayOf(0.7036f, 0.5681f, 0.7528f, 0.6524f), "plate" to floatArrayOf(0.7703f, 0.2564f, 0.8405f, 0.2985f)))
     /** Every page scene by id. */
     val scenes = mapOf("soundboard" to soundboard, "spotify" to spotify, "clock" to clock, "claude" to claude, "launcher" to launcher, "league" to league, "garage" to garage)
     val gateway = Sprite(R.drawable.kit_gateway, 360, 360, mapOf("opening" to floatArrayOf(0.3000f, 0.3167f, 0.7000f, 0.8500f)))

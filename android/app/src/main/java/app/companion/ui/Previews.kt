@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
@@ -39,10 +40,27 @@ private const val SPEC = "spec:width=800dp,height=360dp,dpi=420"
 @Preview(device = SPEC) @Composable fun PvSettings() = P { GaragePage(GarageState("Studio-PC", "Bluetooth", "0.1.0"), GarageActions(), false) }
 /** The board with the planned pages registered (stand-in icons): how it scales past four pages. */
 @Preview(device = SPEC) @Composable fun PvGarageMany() = P { GaragePage(GarageState("Studio-PC", "Bluetooth", "0.4.1", disabled = setOf("launcher", "living")), GarageActions(), false,
-    HomePages.dropLast(1) + listOf("clock" to "Clock face", "claude" to "Claude monitor", "launcher" to "Launcher", "clip" to "Clip", "match" to "Match alerts").map { (id, t) -> HomePage(id, t, R.drawable.ic_desktop) { _, _ -> } } + HomePages.last()) }
+    HomePages.dropLast(1) + listOf("clock" to "Clock", "claude" to "Claude monitor", "launcher" to "Launcher", "match" to "League").map { (id, t) -> HomePage(id, t, R.drawable.ic_desktop) { _, _ -> } } + HomePages.last()) }
 @Preview(device = SPEC) @Composable fun PvMedia() = P { LivingPage(MediaState(available = true, playing = true, title = "Neon Tides", artist = "Aria Vale", volume = .6f, glow = 0xFFE86AA8.toInt()), MediaActions(), false) }
 @Preview(device = SPEC) @Composable fun PvMediaUnsupported() = P { LivingPage(MediaState(supported = false), MediaActions(), false) }
 @Preview(device = SPEC) @Composable fun PvSettingsEmpty() = P { GaragePage(GarageState(null, null, "0.1.0"), GarageActions(), false) }
+/** A kit scene with no page component: the stage art the clock/claude/league sessions build on. */
+@Composable fun PvScene(id: String) = P { app.companion.scenery.KitScene(app.companion.scenery.SceneData.scenes.getValue(id), true) }
+/** The launcher scene with a sample gateway carousel (the launcher session owns the real entries and logic). */
+@Composable fun PvLauncherCarousel() = P {
+    val names = listOf("Discord", "Browser", "Spotify", "Jam link", "Steam")
+    app.companion.scenery.KitScene(app.companion.scenery.SceneData.launcher, true) { sc ->
+        with(sc) {
+            app.companion.scenery.GatewayCarousel(names.size, Modifier.anchor("focal"), desc = { names[it] }, onAdd = {},
+                addContent = { Ic(R.drawable.ic_plus, tint = Deck.text) }) { i ->
+                androidx.compose.foundation.layout.Column(horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally) {
+                    Ic(R.drawable.ic_desktop, tint = Deck.text, size = 22.dp)
+                    androidx.compose.material3.Text(names[i], color = Deck.text, fontSize = 11.sp, maxLines = 1)
+                }
+            }
+        }
+    }
+}
 private fun Modifier.androidx_top() = this.then(Modifier.padding(top = 56.dp, start = 12.dp, end = 12.dp))
 
 /** Name -> state, used by the debug DemoActivity (`--es s PvSdDown`) to put any designed state on a real screen. */
@@ -59,7 +77,7 @@ private val conn = LinkState.Connected("bluetooth", app.companion.proto.Ready(em
 @Preview(device = SPEC) @Composable fun PvGuide() = P { GuideScreen(false, false, {}, {}, {}, {}) }
 @Preview(device = SPEC) @Composable fun PvGuidePerms() = P { GuideScreen(true, false, {}, {}, {}, {}) }
 
-val PREVIEWS: Map<String, @Composable () -> Unit> = mapOf(
+val PREVIEWS: Map<String, @Composable () -> Unit> = mapOf<String, @Composable () -> Unit>(
     "PvNotPaired" to { PvNotPaired() },
     "PvGarageMany" to { PvGarageMany() },
     "PvCameraPerm" to { PvCameraPerm() },
@@ -83,4 +101,5 @@ val PREVIEWS: Map<String, @Composable () -> Unit> = mapOf(
     "PvChecklistSdOff" to { PvChecklistSdOff() },
     "PvChecklistSdDown" to { PvChecklistSdDown() },
     "PvGuide" to { PvGuide() },
-    "PvGuidePerms" to { PvGuidePerms() })
+    "PvGuidePerms" to { PvGuidePerms() },
+    "PvLauncherCarousel" to { PvLauncherCarousel() }) + listOf("clock", "claude", "launcher", "league").associate { id -> "PvScene_$id" to @Composable { PvScene(id) } }
