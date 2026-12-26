@@ -9,6 +9,10 @@ Transports (byte streams): USB (Android Open Accessory bulk pipe) and Bluetooth 
 `{"v":1,"module":"<name>"|"core","type":"<type>", ...}`
 - `module:"core"`: connection/pairing/update messages (below).
 - `module:"sounddeck"`: the payload is a Sound Deck Studio External control API v1 message passed through unchanged (see .claude/knowledge/desktop-api.md / the SoundDeck repo docs/control-api.md): phone sends `command`; companion forwards it over its own WS to 127.0.0.1:41730 (it owns the token, phone never sees it) and returns `result`/`event`/`welcome` as-is. Phone does not send `hello`; the companion answers `core.ready` then a `welcome`-equivalent snapshot. Images: `sound.image` works as in the API.
+- `module:"media"`: what the PC is playing (Spotify or any app that uses the Windows media controls). Windows only: the companion reads SMTC (`GlobalSystemMediaTransportControlsSessionManager`, preferring a Spotify session) and sets the master volume via Core Audio. No Spotify account or Web API. `core.ready` carries `"media":{"status":"connected"|"unavailable"}` (unavailable = not Windows; the phone shows that instead of controls).
+  - Phone -> PC: `{"type":"command","command":"media.toggle|media.play|media.pause|media.next|media.prev"}`, `{"type":"command","command":"media.volume","value":0..1}` (system volume, clamped).
+  - PC -> phone: `{"type":"state","available":bool,"playing":bool,"title":str,"artist":str,"volume":0..1,"coverId":str|null}`, pushed when it changes (polled once a second and right after a command). `available:false` = no media session.
+  - PC -> phone: `{"type":"cover","coverId":str,"mime":"image/jpeg","data":"<b64url>"}`: the cover downscaled to 160 px (JPEG q72, a few KB), sent once per new cover and before the `state` that names it. `coverId` = FNV-1a of the JPEG; the phone caches recent covers by id.
 - Future modules use their own `module` name; the app must ignore unknown modules.
 
 ## Pairing (QR)
@@ -17,7 +21,7 @@ Kön shows QR with JSON: `{"v":1,"name":"<pc name>","bt":"<BT MAC>","secret":"<3
 ## Handshake (every connection)
 1. Kön -> `{"module":"core","type":"challenge","nonce":"<b64url 16B>"}`
 2. Phone -> `{"module":"core","type":"auth","nonce":"<phone nonce>","mac":"<b64url HMAC-SHA256(secret, companionNonce)>"}`
-3. Kön -> `{"module":"core","type":"ready","mac":"<HMAC-SHA256(secret, phoneNonce)>","modules":["sounddeck"],"sounddeck":{"status":"connected|disabled|not-running"}}`
+3. Kön -> `{"module":"core","type":"ready","mac":"<HMAC-SHA256(secret, phoneNonce)>","modules":["sounddeck","media"],"sounddeck":{"status":"connected|disabled|not-running"},"media":{"status":"connected|unavailable"}}`
 Phone verifies the mac; mismatch => close. Wrong auth => companion closes (no detail). `sounddeck.status:"disabled"` means External control is off in SoundDeck: phone shows "turn on External control in SoundDeck settings".
 Auto-reconnect: phone retries known transports; USB preferred when attached, else Bluetooth.
 
