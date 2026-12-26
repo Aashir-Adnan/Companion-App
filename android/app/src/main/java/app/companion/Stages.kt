@@ -19,9 +19,12 @@ fun buildChecklist(pc: String, btRequired: Boolean, btEnabled: Boolean, permGran
     var status = StageStatus.Ok
     var reason: String? = null; var fix: Fix? = null; var detail: String? = null
     fun stop(s: Stage, st: StageStatus, r: String? = null, f: Fix? = null, d: String? = null) { at = s.ordinal; status = st; reason = r; fix = f; detail = d }
+    // One path at a time, so the list fits a landscape screen: Wi-Fi rows replace the two Bluetooth rows.
+    val wifi = link is LinkState.Connecting && link.via == "wifi" || link is LinkState.Connected && link.via == "wifi" || link is LinkState.Failed && link.wifi != null
+    val bt = btRequired && !wifi // on the Wi-Fi path Bluetooth is only the fallback: its rows are hidden, so it must not hide the Wi-Fi failure
     when {
-        btRequired && !btEnabled -> stop(Stage.Bluetooth, StageStatus.Bad, "Bluetooth is off", Fix.TurnOnBluetooth)
-        btRequired && !permGranted -> stop(Stage.Permission, StageStatus.Bad, "Nearby devices not allowed", Fix.GrantPermission)
+        bt && !btEnabled -> stop(Stage.Bluetooth, StageStatus.Bad, "Bluetooth is off", Fix.TurnOnBluetooth)
+        bt && !permGranted -> stop(Stage.Permission, StageStatus.Bad, "Nearby devices not allowed", Fix.GrantPermission)
         link is LinkState.Connecting -> stop(link.stage, StageStatus.Now)
         link is LinkState.Failed -> when (link.stage) {
             Stage.SecureLink -> if (link.repair) stop(Stage.SecureLink, StageStatus.Bad, "Pairing no longer valid", Fix.PairAgain, link.detail)
@@ -39,8 +42,6 @@ fun buildChecklist(pc: String, btRequired: Boolean, btEnabled: Boolean, permGran
         }
         else -> stop(Stage.Computer, StageStatus.Now)
     }
-    // One path at a time, so the list fits a landscape screen: Wi-Fi rows replace the two Bluetooth rows.
-    val wifi = link is LinkState.Connecting && link.via == "wifi" || link is LinkState.Connected && link.via == "wifi" || link is LinkState.Failed && link.wifi != null
     return Stage.entries.filter { if (wifi) it != Stage.Bluetooth && it != Stage.Permission else it != Stage.Network }.map { s ->
         when {
             s.ordinal < at -> StageRow(s, StageStatus.Ok)
