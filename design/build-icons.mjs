@@ -36,4 +36,5 @@ for (const f of readdirSync(dir).filter(f => f.endsWith('.svg')).sort()) {
 }
 sprite.push('</svg>', '');
 writeFileSync(join(root, 'desktop/ui/icons.svg'), sprite.join('\n'));
+writeFileSync(join(root, 'design/web/icons.svg'), sprite.join('\n')); // web export (Greek theme): same sprite
 console.log('icons built');
