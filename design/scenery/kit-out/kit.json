@@ -9,9 +9,9 @@
   "slots": {
    "L0": 220.0,
    "L1": 70.0,
-   "L2": 26.0,
+   "L2": 42.0,
    "L3": 18.0,
-   "L4": 5.0
+   "L4": 3.2
   },
   "pageSlots": [
    "L2",
@@ -24,13 +24,13 @@
    "L1"
   ],
   "globalPan": {
-   "L0": 0.06,
-   "L1": 0.2
+   "L0": 0.025,
+   "L1": 0.09
   },
   "pageLag": {
-   "L2": -0.18,
+   "L2": -0.34,
    "L3": 0.0,
-   "L4": 0.12,
+   "L4": 0.38,
    "light": 0.0
   },
   "pages": 7,
@@ -48,7 +48,7 @@
   "soundboard": {
    "layers": {
     "L2": {
-     "overscan": 1.3599999999999999,
+     "overscan": 1.6800000000000002,
      "additive": false
     },
     "light": {
@@ -60,7 +60,7 @@
      "additive": false
     },
     "L4": {
-     "overscan": 1.24,
+     "overscan": 1.76,
      "additive": false
     }
    },
@@ -76,7 +76,7 @@
   "spotify": {
    "layers": {
     "L2": {
-     "overscan": 1.3599999999999999,
+     "overscan": 1.6800000000000002,
      "additive": false
     },
     "light": {
@@ -88,7 +88,7 @@
      "additive": false
     },
     "L4": {
-     "overscan": 1.24,
+     "overscan": 1.76,
      "additive": false
     }
    },
@@ -110,7 +110,7 @@
   "clock": {
    "layers": {
     "L2": {
-     "overscan": 1.3599999999999999,
+     "overscan": 1.6800000000000002,
      "additive": false
     },
     "light": {
@@ -122,7 +122,7 @@
      "additive": false
     },
     "L4": {
-     "overscan": 1.24,
+     "overscan": 1.76,
      "additive": false
     }
    },
@@ -138,7 +138,7 @@
   "claude": {
    "layers": {
     "L2": {
-     "overscan": 1.3599999999999999,
+     "overscan": 1.6800000000000002,
      "additive": false
     },
     "light": {
@@ -150,7 +150,7 @@
      "additive": false
     },
     "L4": {
-     "overscan": 1.24,
+     "overscan": 1.76,
      "additive": false
     }
    },
@@ -166,7 +166,7 @@
   "launcher": {
    "layers": {
     "L2": {
-     "overscan": 1.3599999999999999,
+     "overscan": 1.6800000000000002,
      "additive": false
     },
     "light": {
@@ -178,7 +178,7 @@
      "additive": false
     },
     "L4": {
-     "overscan": 1.24,
+     "overscan": 1.76,
      "additive": false
     }
    },
@@ -194,7 +194,7 @@
   "league": {
    "layers": {
     "L2": {
-     "overscan": 1.3599999999999999,
+     "overscan": 1.6800000000000002,
      "additive": false
     },
     "light": {
@@ -206,7 +206,7 @@
      "additive": false
     },
     "L4": {
-     "overscan": 1.24,
+     "overscan": 1.76,
      "additive": false
     }
    },
@@ -222,7 +222,7 @@
   "garage": {
    "layers": {
     "L2": {
-     "overscan": 1.3599999999999999,
+     "overscan": 1.6800000000000002,
      "additive": false
     },
     "light": {
@@ -234,7 +234,7 @@
      "additive": false
     },
     "L4": {
-     "overscan": 1.24,
+     "overscan": 1.76,
      "additive": false
     }
    },
@@ -302,11 +302,11 @@
  },
  "world": {
   "L0": {
-   "overscan": 1.3599999999999999,
+   "overscan": 1.15,
    "additive": false
   },
   "L1": {
-   "overscan": 2.2,
+   "overscan": 1.54,
    "additive": false
   }
  }
