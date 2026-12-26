@@ -1,0 +1,33 @@
+/* Greek theme tokens for the desktop UI. Palette and faces from the scenery-ui Greek kit (design/scenery kit.py + Kit preview).
+   shortcut: hand-copied until scenery-ui exports design/ web tokens; replace this one file with that export. */
+@font-face{font-family:Cinzel;src:url(fonts/cinzel.woff2) format("woff2");font-weight:600 800;font-display:block}
+@font-face{font-family:Alegreya;src:url(fonts/alegreya.woff2) format("woff2");font-weight:400 700;font-display:block}
+:root{
+  --g-wall:#e4dccb;          /* window ground: marble wall */
+  --g-marble:#ece6da;        /* block face */
+  --g-marble-2:#d6cdbd;      /* block underside / recess */
+  --g-marble-3:#bfae93;      /* rim, grooves */
+  --g-paper:#f6f1e6;         /* popover tablet */
+  --g-ink:#2a2019;           /* carved text */
+  --g-ink-2:#4a4038;         /* secondary text */
+  --g-dim:#6b5d4c;           /* tertiary text, idle icons (5.4:1 on marble) */
+  --g-bronze:#a8743a;        /* rims, coins */
+  --g-bronze-face:#8c5c2a;   /* button face: kit bronze deepened so cream text passes 4.5:1 */
+  --g-bronze-hi:#c99556;     /* cast highlight */
+  --g-bronze-dk:#6e4a26;     /* cast shadow, icon ink */
+  --g-cream:#fff6e6;         /* text on bronze */
+  --g-terra:#c2643c;         /* terracotta: meander, destructive fill */
+  --g-terra-dk:#8e4128;      /* error ink */
+  --g-olive:#5f7048;         /* ok / on */
+  --g-ochre:#9a6a1f;         /* warn ink */
+  --g-groove:#a89679;        /* toggle groove off */
+  --g-radius:10px;
+  --g-font-head:Cinzel,"Trajan Pro",Georgia,serif;
+  --g-font-body:Alegreya,Georgia,serif;
+  --g-engrave:0 1px 0 rgb(255 255 255/.7),0 -1px 0 rgb(42 32 25/.22);   /* cut into marble */
+  --g-engrave-bronze:0 -1px 0 rgb(46 26 10/.65),0 1px 0 rgb(255 220 170/.25); /* cut into bronze */
+  /* static weathering: fine grain + soft blotches, baked alpha; never animated */
+  --g-grain:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .35 0 0 0 0 .27 0 0 0 0 .18 0 0 0 .09 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  --g-weather:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='520' height='760'%3E%3Cfilter id='w'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.012 .03' numOctaves='3' seed='7' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .42 0 0 0 0 .34 0 0 0 0 .24 0 0 0 -1.4 .54'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23w)'/%3E%3C/svg%3E");
+  --g-meander:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='10'%3E%3Cpath d='M0 9h12V1H4v5h5V4' fill='none' stroke='%23c2643c' stroke-width='1.6'/%3E%3C/svg%3E");
+}
