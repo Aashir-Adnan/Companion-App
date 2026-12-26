@@ -171,6 +171,14 @@ async fn fix_firewall(s: State<'_, App>) -> Result<companion_core::firewall::Fir
     s.core.set_firewall(f);
     Ok(f)
 }
+/// Windows network settings (where a Public network can be set to Private); Kön never changes it itself.
+#[tauri::command]
+fn open_network_settings() -> Result<(), String> {
+    if !cfg!(windows) {
+        return Err("only on Windows".into());
+    }
+    std::process::Command::new("cmd").args(["/C", "start", "", "ms-settings:network-status"]).spawn().map(|_| ()).map_err(err)
+}
 #[tauri::command]
 fn app_qr() -> Result<String, String> {
     companion_core::qr_svg(&format!("https://github.com/{REPO}/releases/latest")).map_err(err)
@@ -201,7 +209,7 @@ fn main() {
         .plugin(tauri_plugin_single_instance::init(|app, _, _| show(app)))
         .plugin(tauri_plugin_autostart::init(MacosLauncher::LaunchAgent, Some(vec!["--minimized"])))
         .plugin(tauri_plugin_updater::Builder::new().build())
-        .invoke_handler(tauri::generate_handler![get_state, start_pairing, forget_phone, get_autostart, set_autostart, install_update, check_update_now, open_log_folder, open_bt_settings, app_qr, fix_firewall])
+        .invoke_handler(tauri::generate_handler![get_state, start_pairing, forget_phone, get_autostart, set_autostart, install_update, check_update_now, open_log_folder, open_bt_settings, app_qr, fix_firewall, open_network_settings])
         .on_window_event(|w, e| {
             // close = hide to tray; Quit lives in the tray menu
             if let tauri::WindowEvent::CloseRequested { api, .. } = e {
