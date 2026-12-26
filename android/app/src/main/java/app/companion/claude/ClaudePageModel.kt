@@ -24,3 +24,41 @@ object ClaudePageModel {
     /** Text for the empty page. */
     const val EMPTY = "No Claude Code running"
 }
+
+/** What the statue carousel draws: the focused statue in the centre, the rest either side in stable order. */
+data class CarouselView(val ordered: List<ClaudeSession>, val centre: Int) {
+    val centreSession get() = ordered.getOrNull(centre)
+    /** Neighbours left / right of the centre, nearest first. */
+    val left get() = ordered.subList(0, centre.coerceAtLeast(0)).asReversed()
+    val right get() = if (centre < 0) emptyList() else ordered.subList(centre + 1, ordered.size)
+}
+
+/**
+ * Statue carousel. Slots keep a stable order (by folder name) so statues never jump; the centre follows [ClaudePageModel.focus]
+ * (waiting, error, working...) until the user swipes, then stays on their pick for [PIN_MS] and returns to following focus.
+ * A pick whose session ended is dropped. No sessions = empty view (the empty pedestal).
+ */
+class StatueCarousel(private val clock: () -> Long = System::currentTimeMillis) {
+    companion object { const val PIN_MS = 20_000L }
+    private var pinned: String? = null
+    private var pinnedAt = 0L
+
+    fun view(sessions: List<ClaudeSession>): CarouselView {
+        val order = ClaudePageModel.lampOrder(sessions)
+        if (pinned != null && (order.none { it.id == pinned } || clock() - pinnedAt >= PIN_MS)) pinned = null
+        val id = pinned ?: ClaudePageModel.focus(sessions)?.id
+        return CarouselView(order, order.indexOfFirst { it.id == id })
+    }
+
+    /** Swipe one statue: +1 = next to the right, -1 = left. Stops at the ends. Returns the new view. */
+    fun swipe(sessions: List<ClaudeSession>, delta: Int): CarouselView {
+        val v = view(sessions)
+        if (v.ordered.isEmpty()) return v
+        pinned = v.ordered[(v.centre + delta).coerceIn(0, v.ordered.size - 1)].id
+        pinnedAt = clock()
+        return view(sessions)
+    }
+
+    /** A new waiting/error alert pulls the carousel back to what needs the user. */
+    fun release() { pinned = null }
+}

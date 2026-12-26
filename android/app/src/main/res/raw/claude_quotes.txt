@@ -1,0 +1,16 @@
+# One quote per line: text | attribution (attribution optional, only where sure). Lines starting with # are ignored.
+Patience. The statues have waited centuries. Your build can wait a minute.
+I wore the laurel for the big diffs.
+Fear not the long task. Marble is only slow stone.
+Even Sisyphus would call that a reasonable test suite.
+A short walk, a long thought. Claude is on it.
+Shall we sit and think? Or at least pause very thoughtfully.
+Slow and steady, and no merge conflicts.
+The unexamined life is not worth living. | Socrates
+Nothing endures but change. | Heraclitus
+You cannot step into the same river twice. | Heraclitus
+Life is short, the art long. | Hippocrates
+Man is by nature a social animal. | Aristotle
+The beginning is the most important part of the work. | Plato
+Men are disturbed not by things, but by the views they take of them. | Epictetus
+Give me a place to stand, and I will move the earth. | Archimedes
