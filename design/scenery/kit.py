@@ -45,6 +45,8 @@ C = dict(
     stone="#bfae93", stone2="#a89679", stone_dk="#7d6f5e", moss="#7d9a52", leaf="#5d7f45", leaf_dk="#34503b",
     near="#22352c", near2="#2e4636", wood="#7a5a3a", wood_dk="#5b412a", lantern="#ffb35c", cool="#7fd1c7",
     red="#c8463a", cloth="#3e6f8a", gold="#d9a441", paper="#efe6d2", dark="#1c2227",
+    marble="#ece6da", marble2="#d6cdbd", bronze="#a8743a", bronze_dk="#6e4a26", terra="#c2643c", terra_dk="#8e4128",
+    figure="#2a1d17", olive="#8c9a66", olive_dk="#5f7048", cypress="#2f4a37", flame="#ffcf6e", shadow="#5a4c3e",
 )
 
 
@@ -82,10 +84,10 @@ def new_scene():
     return sc
 
 
-def toon(col, slot, shade=True, grad=0.16, noise=0.07, emit=1.0):
+def toon(col, slot, shade=True, grad=0.16, noise=0.07, emit=1.0, tones=2):
     """Flat paint: one fill colour, at most a hard two-tone split (cool shadow by N.L through a constant ramp),
     mixed toward the haze colour by the slot's depth. No gradients, no noise (grad/noise kept for call compatibility)."""
-    key = (col, slot, shade, grad, noise, emit)
+    key = (col, slot, shade, grad, noise, emit, tones)
     if key in _mats: return _mats[key]
     m = bpy.data.materials.new(f"t{len(_mats)}"); m.use_nodes = True
     nt = m.node_tree; n = nt.nodes; L = nt.links; n.clear()
@@ -94,6 +96,8 @@ def toon(col, slot, shade=True, grad=0.16, noise=0.07, emit=1.0):
     ramp = n.new("ShaderNodeValToRGB"); ramp.color_ramp.interpolation = "CONSTANT"
     ramp.color_ramp.elements[0].color = shadow if shade else base
     ramp.color_ramp.elements[1].position = 0.12; ramp.color_ramp.elements[1].color = base
+    if tones == 3:   # fluting: a third, lit step so alternating facets read as flutes (still hard steps, no gradient)
+        e = ramp.color_ramp.elements.new(0.62); e.color = tuple(min(1, c * 1.16) for c in base[:3]) + (1,)
     geo = n.new("ShaderNodeNewGeometry"); dot = n.new("ShaderNodeVectorMath"); dot.operation = "DOT_PRODUCT"
     dot.inputs[1].default_value = LIGHT
     L.new(geo.outputs["Normal"], dot.inputs[0]); L.new(dot.outputs["Value"], ramp.inputs[0])
@@ -228,6 +232,138 @@ def anchor(name, x, z, w, h, y):
     return o
 
 
+# ---------------- Greek pieces ----------------
+def lathe(slot, profile, x, y, z0, seg=24, mat=None, col="marble", flutes=0, name="lathe"):
+    """Solid of revolution from [(r, z)] (bottom to top). flutes>0 alternates the radius so the shaft is fluted."""
+    bm = bmesh.new(); rings = []
+    n = flutes * 2 if flutes else seg
+    for r, z in profile:
+        ring = []
+        for i in range(n):
+            a = 2 * math.pi * i / n; rr = r * (0.9 if flutes and i % 2 else 1.0)
+            ring.append(bm.verts.new((x + rr * math.cos(a), y + rr * math.sin(a), z0 + z)))
+        rings.append(ring)
+    for a, b in zip(rings, rings[1:]):
+        for i in range(n): bm.faces.new((a[i], a[(i + 1) % n], b[(i + 1) % n], b[i]))
+    bm.faces.new(rings[0][::-1]); bm.faces.new(rings[-1])
+    me = bpy.data.meshes.new(name); bm.to_mesh(me); bm.free()
+    return _obj(name, me, slot, mat or toon(C[col], slot))
+
+
+def greek_column(slot, x, y, h, r=0.35, order="doric", broken=0.0, col="marble", rng=None):
+    """Fluted column with entasis, a capital (doric echinus + abacus, or ionic volutes) and a stepped base.
+    broken > 0 snaps the shaft at that fraction and drops the capital; moss and a crack on the shaft."""
+    rng = rng or random.Random(int(x * 10 + h))
+    hs = h * (1 - broken) if broken else h - r * 1.1
+    lathe(slot, [(r * 1.0, 0), (r * 0.97, hs * .4), (r * 0.82, hs)], x, y, r * .3, flutes=10, mat=toon(C[col], slot, tones=3))
+    for k in range(-2, 3):   # flutes: thin hard lines on the shaft face, following the entasis
+        fx0, fx1 = x + k * r * .34, x + k * r * .34 * .82
+        prism(slot, C["marble2"] if k else C["stone2"], [(fx0 - r * .05, r * .3), (fx0 + r * .05, r * .3), (fx1 + r * .04, r * .3 + hs), (fx1 - r * .04, r * .3 + hs)], y - r * 1.01, .01, shade=False)
+    prism(slot, C["marble2"], [(x + r * .55, r * .3), (x + r, r * .3), (x + r * .82, r * .3 + hs), (x + r * .45, r * .3 + hs)], y - r * 1.012, .01, shade=False)   # shaded side
+    rect(slot, C["marble2"], x, 0, r * 2.9, r * .18, y - r * 1.4, depth=r * 2.8)          # plinth
+    lathe(slot, [(r * 1.25, r * .18), (r * 1.25, r * .3), (r * 1.05, r * .34)], x, y, 0, seg=20, col="marble2")   # torus
+    if not broken:
+        top = r * .3 + hs
+        lathe(slot, [(r * .84, 0), (r * 1.2, r * .32), (r * 1.25, r * .36)], x, y, top, seg=20, col=col)      # echinus
+        rect(slot, C["marble2"], x, top + r * .36, r * 2.7, r * .3, y - r * 1.35, depth=r * 2.7)               # abacus
+        if order == "ionic":
+            for side in (-1, 1):   # volutes: flat spirals on the capital's face
+                pts = [(x + side * (r * 1.15 + r * .42 * (1 - t / 18) * math.cos(t * .62)), top + r * .2 + r * .42 * (1 - t / 18) * math.sin(t * .62)) for t in range(19)]
+                pts += [(px + side * r * .07, pz) for px, pz in pts[::-1]]
+                prism(slot, C["marble2"], pts, y - r * 1.45, .05)
+    else:   # jagged break
+        top = r * .3 + hs
+        prism(slot, C[col], [(x - r * .84, top), (x + r * .84, top), (x + r * .5, top + r * .5), (x + r * .1, top + r * .15), (x - r * .4, top + r * .7)], y - r, r * 2)
+    # crack + moss (flat shapes on the face)
+    cz = r * .3 + hs * rng.uniform(.3, .7)
+    pts = [(x - r * .3 + k % 2 * r * .25, cz + k * r * .35) for k in range(5)]
+    prism(slot, C["stone_dk"], pts + [(px + .04, pz) for px, pz in pts[::-1]], y - r * 1.02, .02)
+    for k in range(3): blob(slot, C["moss"] if k else C["leaf"], (x + rng.uniform(-r, r), y - r * .9, r * .3 + rng.uniform(0, .3)), r * rng.uniform(.35, .6), (1, .3, .5))
+
+
+def entablature(slot, x0, x1, z, y, h=.9, col="marble", pediment=True):
+    """Architrave, triglyph frieze, cornice and (optionally) a pediment with a raking cornice."""
+    w = x1 - x0; cx = (x0 + x1) / 2
+    rect(slot, C[col], cx, z, w, h * .34, y, .6)                                    # architrave
+    rect(slot, C["marble2"], cx, z + h * .34, w, h * .4, y + .05, .55)              # frieze ground
+    n = max(4, int(w / .9))
+    for i in range(n + 1):                                                          # triglyphs
+        tx = x0 + w * i / n
+        for k in (-1, 0, 1): rect(slot, C["stone_dk"] if k else C["stone2"], tx + k * .09, z + h * .37, .07, h * .34, y - .02, .05)
+    rect(slot, C[col], cx, z + h * .74, w * 1.04, h * .26, y - .05, .7)             # cornice
+    meander(slot, x0 + .2, x1 - .2, z + h * .78, y - .1, h * .16, col="terra")
+    if pediment:
+        top = z + h + w * .16
+        prism(slot, C[col], [(x0 - w * .03, z + h), (x1 + w * .03, z + h), (cx, top + .25)], y, .6)
+        prism(slot, C["marble2"], [(x0 + w * .06, z + h + .12), (x1 - w * .06, z + h + .12), (cx, top - .12)], y - .02, .05)
+        for k in (-1, 1): blob(slot, C["terra"], (cx + k * w * .28, y - .1, z + h + .25), .16, (1, .3, 1))   # acroteria buds
+
+
+def meander(slot, x0, x1, z, y, s=0.2, col="terra"):
+    """Greek key band: repeating hooked squares as thin flat strips."""
+    u = s / 4; n = max(1, int((x1 - x0) / s))
+    for i in range(n):
+        x = x0 + i * s
+        for (a, b, c, d) in ((0, 0, 4, .8), (3.2, 0, 4, 4), (1, 3.2, 4, 4), (1, 1.6, 1.8, 4), (1, 1.6, 2.6, 2.4)):
+            rect(slot, C[col], x + (a + c) / 2 * u, z + b * u, (c - a) * u, (d - b) * u, y, .02, shade=False)
+
+
+def amphora(slot, x, z, y, s=1.0, col="terra", band=True):
+    """Lathe-turned amphora with handles and a black-figure band."""
+    prof = [(.18, 0), (.22, .06), (.12, .1), (.34, .4), (.42, .75), (.36, 1.05), (.16, 1.3), (.13, 1.55), (.2, 1.62)]
+    lathe(slot, [(r * s, h * s) for r, h in prof], x, y, z, seg=22, col=col)
+    for side in (-1, 1):
+        pts = [(x + side * s * (.14 + .22 * math.sin(math.radians(a))), z + s * (1.45 - .35 * (1 - math.cos(math.radians(a))))) for a in range(0, 181, 20)]
+        prism(slot, C[col], pts + [(px + side * .05 * s, pz) for px, pz in pts[::-1]], y - .05 * s, .06 * s)
+    if band:
+        rect(slot, C["figure"], x, z + .62 * s, .78 * s, .2 * s, y - .43 * s, .02, shade=False)
+        meander(slot, x - .3 * s, x + .3 * s, z + .66 * s, y - .44 * s, .12 * s, col="terra_dk" if col == "terra" else "terra")
+
+
+def olive_tree(slot, x, y, h, rng):
+    """Gnarled olive: twisted trunk and silver-green crown clusters (flat toon puffs)."""
+    pts = [(x + math.sin(i * 1.7) * .25 * (1 - i / 6), h * .55 * i / 5) for i in range(6)]
+    vine(slot, pts, y, r=.16 * h / 4, leaves=False)
+    for k in range(2):
+        bx = x + (k * 2 - 1) * h * .18
+        vine(slot, [pts[3], (bx, h * .62), (bx + (k * 2 - 1) * h * .1, h * .72)], y, r=.07 * h / 4, leaves=False)
+    for i in range(9):
+        a = rng.uniform(0, 2 * math.pi); d = rng.uniform(.1, .5) * h * .45
+        blob(slot, C["olive"] if i % 3 else C["olive_dk"], (x + math.cos(a) * d * 1.4, y - .2, h * .72 + math.sin(a) * d * .5), h * rng.uniform(.12, .2), (1.3, .3, .75))
+
+
+def cypress(slot, x, y, h):
+    prism(slot, C["cypress"], [(x - h * .09, 0)] + [(x + h * .11 * math.sin(math.pi * t / 10) * (1 - t / 12), h * t / 10) for t in range(11)] + [(x + h * .09, 0)], y, .3)
+
+
+def brazier(x, z, y, slot="L3", light=True):
+    """Bronze tripod brazier with a flat, layered flame and a stepped halo (replaces the lanterns)."""
+    for k in (-1, 0, 1): prism(slot, C["bronze_dk"], [(x + k * .06, z + .5), (x + k * .2, z), (x + k * .2 + .05, z), (x + k * .06 + .05, z + .5)], y, .04)
+    lathe(slot, [(.08, 0), (.26, .12), (.3, .2)], x, y - .2, z + .5, seg=18, col="bronze")
+    for k, (c, f) in enumerate(((C["lantern"], 1.0), (C["flame"], .6))):
+        prism(slot, c, [(x - .2 * f, z + .7), (x - .1 * f, z + .95 + .2 * f), (x, z + .82 + .5 * f), (x + .12 * f, z + 1.0 + .15 * f), (x + .2 * f, z + .7)], y - .5 - k * .01, .02, mat=toon(c, slot, shade=False))
+    if light: halo(x, y - .8, z + .9, 1.0, C["lantern"], 1.3)
+
+
+_glb = {}
+def poly_prop(slot, name, x, z, y, height, col):
+    """A CC0 Poly Haven model (scratch download, never shipped) re-painted with the flat toon material and scaled to `height`."""
+    path = os.environ.get("KON_MODELS", "") + f"/{name}/{name}_1k.gltf"
+    if not os.path.exists(path): return amphora(slot, x, z, y, height / 1.62, col)   # pipeline still runs without the downloads
+    before = set(bpy.data.objects)
+    bpy.ops.import_scene.gltf(filepath=path)
+    new = [o for o in bpy.data.objects if o not in before and o.type == "MESH"]
+    for o in bpy.data.objects:
+        if o not in before and o.type != "MESH": bpy.data.objects.remove(o)
+    zs = [(o.matrix_world @ v.co).z for o in new for v in o.data.vertices]
+    k = height / (max(zs) - min(zs))
+    for o in new:
+        o.parent = None; o["slot"] = slot; o.data.materials.clear(); o.data.materials.append(toon(C[col], slot))
+        for p in o.data.polygons: p.use_smooth = False
+        o.scale = (o.scale.x * k, o.scale.y * k, o.scale.z * k); o.location = (x + o.location.x * k, y + o.location.y * k, z - min(zs) * k + o.location.z * k)
+    return new
+
+
 # ---------------- shared pieces ----------------
 def fw(slot, extra=0.0):
     """Half width (m) of the base frame at the slot's distance, plus overscan."""
@@ -268,10 +404,12 @@ def near_frame(rng, left=True, right=True, top=True, warm=False):
 
 
 def lantern(x, z, y, slot="L3", light=True):
-    rect(slot, C["dark"], x, z, 0.18, 0.28, y, 0.18)
-    rect(slot, C["lantern"], x, z + .05, 0.12, 0.17, y - .02, 0.1, mat=toon(C["lantern"], slot, shade=False, grad=0, noise=0))
+    """Fire bowl (was a lantern): a small bronze bowl with a flat flame and a stepped halo."""
+    lathe(slot, [(.05, 0), (.2, .1), (.24, .16)], x, y - .1, z, seg=16, col="bronze")
+    for k, (c, f) in enumerate(((C["lantern"], 1.0), (C["flame"], .6))):
+        prism(slot, c, [(x - .16 * f, z + .16), (x - .08 * f, z + .34 + .14 * f), (x, z + .26 + .36 * f), (x + .1 * f, z + .4 + .1 * f), (x + .16 * f, z + .16)], y - .35 - k * .01, .02, mat=toon(c, slot, shade=False))
     if light:
-        halo(x, y - .3, z + .14, .9, C["lantern"], 1.4)
+        halo(x, y - .5, z + .3, .9, C["lantern"], 1.4)
 
 
 def rays(x, z, y, length=9, spread=18, n=4, col="sun", strength=.18):
@@ -304,6 +442,13 @@ def world():
         x = -hw + (i + rng.random()) * 2 * hw / 16; h = rng.uniform(6, 16); w = rng.uniform(2, 4)
         prism("L1", C["stone_dk"], [(x - w / 2, 0), (x + w / 2, 0), (x + w / 2, h * .8), (x + w * .1, h), (x - w / 2, h * .9)], y, 1)
         if rng.random() > .5: arch("L1", C["stone_dk"], x + w * 1.4, y + .5, w * 1.4, h * .6, .5, .5, broken=1)
+    for i in range(5):   # far temples on the hills
+        tx = -hw + (i + .5) * 2 * hw / 5 + rng.uniform(-6, 6); tw = rng.uniform(10, 16); base = 2 + rng.uniform(0, 3)
+        rect("L1", C["stone_dk"], tx, base, tw, 1, y - 2, 1)
+        for c in range(7): rect("L1", C["stone_dk"], tx - tw / 2 + .8 + c * (tw - 1.6) / 6, base + 1, .7, 5, y - 2, .5)
+        rect("L1", C["stone_dk"], tx, base + 6, tw, 1.2, y - 2, 1)
+        prism("L1", C["stone_dk"], [(tx - tw / 2, base + 7.2), (tx + tw / 2, base + 7.2), (tx, base + 9.4)], y - 2, 1)
+    for i in range(24): cypress("L1", rng.uniform(-hw, hw), y - 1.5, rng.uniform(6, 11))
     for i in range(40):
         x = rng.uniform(-hw, hw); h = rng.uniform(3, 8)
         blob("L1", C["leaf_dk"], (x, y - 1, h), rng.uniform(1.6, 3), (1, .3, 1.3))
@@ -318,8 +463,13 @@ def stage_base(rng, w=7.0, h=0.9, col="stone"):
     prism("L3", C["stone2"], [(-1.3, -.4), (1.3, -.4), (2.9, -2.6), (-2.9, -2.6)], y - 1.0, .05)   # flat path toward the viewer
     prism("L3", C["stone"], [(-.9, -.4), (.9, -.4), (1.1, -.9), (-1.1, -.9)], y - 1.05, .05)
     ground("L3", C["moss"], z=-0.15, amp=.1, extra=.05, seed=rng.randint(0, 99))
-    rect("L3", C[col], 0, -0.4, w, h + .4, y - .6, 1.2)
-    rect("L3", C["stone2"], 0, h - .12, w + .3, .22, y - .7, 1.4)
+    for k in range(3):   # krepidoma: three marble steps, each with a hard shadow line under its nose
+        sh = (h + .4) / 3; z0 = -0.4 + k * sh
+        rect("L3", (C["marble"] if k % 2 == 0 else C["marble2"]) if col == "stone" else C[col], 0, z0 - .2, w + (2 - k) * .6, sh + .2, y - .6 - (2 - k) * .12, 1.2)
+        rect("L3", C["shadow"], 0, z0 + sh - .07, w + (2 - k) * .6 - .1, .06, y - .6 - (2 - k) * .12 - .01, .01, shade=False)
+    rect("L3", C["marble2"], 0, h - .12, w + .3, .22, y - .7, 1.4)
+    meander("L3", -w / 2 + .3, w / 2 - .3, h - .3, y - 1.0, .18, col="terra")
+    rect("L3", C["shadow"], 0, h - .44, w - .2, .08, y - .98, .02, shade=False)   # hard cast shadow under the top step
     for x in (-w / 2 - .2, w / 2 + .2): tufts("L3", [x], y - .9, rng, z=0, size=.7)
     ground("L2", C["leaf"], z=-0.2, amp=.35, extra=abs(PAGE_LAG["L2"]) * 2 + .05, seed=rng.randint(0, 99))
 
@@ -329,10 +479,11 @@ def mid_ruins(rng, kind="columns"):
     for side in (-1, 1):
         for k in range(3):
             x = side * (6.5 + k * 4.4 + rng.uniform(-.6, .6))
-            if kind == "columns": column("L2", x, y, rng.uniform(4, 9), .5)
+            if kind == "columns": greek_column("L2", x, y, rng.uniform(4, 9), .5, broken=rng.choice((0, 0, .35, .55)), rng=rng)
             elif kind == "arches": arch("L2", C["stone"], x, y, 3.6, 6.5 + rng.uniform(-1, 1.5), .7, broken=rng.random() > .6)
             blob("L2", C["leaf"], (x + rng.uniform(-1, 1), y - .8, rng.uniform(1, 3)), rng.uniform(1, 1.8), (1.3, .4, .9))
         hang("L2", side * 7, side * 11.2, 7.5, 1.2, y - 1, rng)
+        olive_tree("L2", side * 9.6, y - 1.5, 5.5, rng); cypress("L2", side * 16, y + 1, 9)
     for x in (-hw * .9, hw * .9): blob("L2", C["leaf_dk"], (x, y, 3), 4, (1, .4, 1.2))
 
 
@@ -352,9 +503,10 @@ def soundboard(rng):
     stage_base(rng, 10.2)
     tablet(7.4, 3.5, 0.95)
     for side in (-1, 1):
-        column("L3", side * 4.6, SLOTS["L3"] - .5, 4.6, .28, broken=False)
+        greek_column("L3", side * 4.6, SLOTS["L3"] - .5, 4.6, .28, order="ionic", rng=rng)
         lantern(side * 4.6, 4.88, SLOTS["L3"] - .9)
         hang("L3", side * 4.6, side * 1.6, 5.05, .4, SLOTS["L3"] - .95, rng, 4)
+        poly_prop("L3", "antique_ceramic_vase_01" if side < 0 else "ceramic_vase_02", side * 5.5, .9, SLOTS["L3"] - 1.2, 1.1, "terra")
     rays(-7, 8, SLOTS["L3"] - 2, strength=.035)
     near_frame(rng)
 
@@ -376,26 +528,31 @@ def spotify(rng):
 def clock(rng):
     mid_ruins(rng, "columns")
     y = SLOTS["L2"]
-    rect("L2", C["stone"], 0, 0, 4.4, 11, y + 3, 1.5)  # tower behind
-    prism("L2", C["stone2"], [(-2.6, 11), (2.6, 11), (0, 13.5)], y + 2.9, 1.6)
+    for k in range(6): greek_column("L2", -5 + k * 2, y + 3, 7.5, .42, broken=0, rng=rng)   # temple front behind the clock
+    entablature("L2", -5.8, 5.8, 7.5, y + 2.6, 1.4)
     stage_base(rng, 6.4)
     rect("L3", C["stone"], 0, .9, 1.4, .8, SLOTS["L3"] - .6, .6)
     prism("L3", C["stone"], ellipse(0, 2.95, 1.75, 1.75, 48), SLOTS["L3"] - .5, .5)
     prism("L3", C["dark"], ellipse(0, 2.95, 1.5, 1.5, 48), SLOTS["L3"] - .56, .05, mat=toon(C["dark"], "L3", shade=False, grad=0, noise=.02))
     anchor("focal", 0, 2.95, 3.0, 3.0, SLOTS["L3"] - .6)
-    for side in (-1, 1): lantern(side * 2.6, 1.0, SLOTS["L3"] - .9)
+    for side in (-1, 1): brazier(side * 2.6, .9, SLOTS["L3"] - .9)
+    poly_prop("L3", "brass_diya_lantern", 1.6, .9, SLOTS["L3"] - 1.1, .35, "bronze")
     near_frame(rng)
 
 
 def claude(rng):
     """Statue field: an open dais; the app draws one statue on a pedestal per Claude Code session (a carousel)
     and the walking avatar along the focal rect's bottom edge (the ground line). Nothing in the middle."""
-    mid_ruins(rng, "arches")
+    mid_ruins(rng, "columns")
+    y2 = SLOTS["L2"]
+    for k in range(8): greek_column("L2", -8.4 + k * 2.4, y2 + 4, 5.6, .42, order="ionic", broken=(.4 if k == 6 else 0), rng=rng)   # temple porch behind
+    entablature("L2", -9.2, 6.0, 5.6, y2 + 3.6, 1.3)
     stage_base(rng, 12.0)
     y = SLOTS["L3"] - .5
     for side in (-1, 1):
-        column("L3", side * 6.3, y, 4.4, .3, broken=False)
+        greek_column("L3", side * 6.3, y, 4.4, .3, order="ionic", rng=rng)
         lantern(side * 6.3, 4.68, y - .4)
+        amphora("L3", side * 5.4, .9, y - .8, .7)
     hang("L3", -6.3, 6.3, 4.85, .9, y - .6, rng, 10)
     anchor("focal", 0, .9 + 2.0, 11.0, 4.0, y)   # bottom edge = dais top = the ground line
     halo(0, y + .6, 2.6, 3.4, "#ffffff", .45, rx=5.2)  # backlight, white: the app tints it by the focused session's state
