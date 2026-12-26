@@ -11,7 +11,7 @@ class SceneDataTest {
     private val needs = mapOf(
         SceneData.club to listOf("pads"),
         SceneData.living to listOf("screen", "volume"),
-        SceneData.garage to listOf("guide", "plate", "check", "monitor", "pair", "keep", "forget"),
+        SceneData.garage to listOf("board", "guide", "plate", "check", "monitor", "pair", "forget"),
     )
 
     @Test fun controlsHaveAnchorsInsideTheFrame() {

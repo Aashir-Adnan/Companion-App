@@ -1,5 +1,5 @@
 """Kön scenery: builds the three scenes procedurally in Blender (no imported assets, no licences)
-and renders each as separate transparent WebP layers for portrait and landscape, plus anchors.json
+and renders each as separate transparent WebP layers (landscape only: the app is locked to landscape), plus anchors.json
 (where the Compose controls sit, as fractions of the frame).
 
   flatpak run --filesystem=/home/aashir/work org.blender.Blender -b --factory-startup \
@@ -333,7 +333,6 @@ def club():
         person("crowd_front_%d" % (i % 3), skin2, i * 0.75 - 6.0 + random.uniform(-0.15, 0.15), 4.4 + random.uniform(-0.3, 0.3), random.uniform(0.97, 1.08), arm=random.choice([0, 0, 1, -1, 2]), lean=random.uniform(-0.05, 0.05))
     light("AREA", (0, 0.2, 2.6), 50, "#3FE0CD", (0, 1.3, 1.2), size=1.6)
     cams = {
-        "portrait": camera("cp", (0, -0.5, 2.3), (0, 4.2, 0.59), 24),
         "landscape": camera("cl", (0, -1.9, 2.75), (0, 5.0, 1.0), 26),
     }
     bpy.context.view_layer.update()
@@ -411,7 +410,6 @@ def living():
     light("AREA", (0.3, 1.0, 2.9), 130, "#e8e0d0", (0.3, 1.0, 0), size=3)
     light("AREA", (0.3, -1.6, 1.6), 6, "#9fb0d0", (0.3, 3, 1.0), size=2)
     cams = {
-        "portrait": camera("cp", (0, 0.5, 0.96), (0, 3.4, 0.96), 40),  # TV ~84% wide: still whole on 21:9 phones
         "landscape": camera("cl", (0, 0.04, 1.22), (0, 3.4, 1.22), 25),
     }
     return sc, cams, ["bg", "glow", "plant", "tv", "soundbar"]
@@ -419,6 +417,9 @@ def living():
 
 # ---------- GARAGE ----------
 def garage():
+    """Settings = a garage. Hero: a big corkboard (the app's pages are pinned on it live in the app).
+    Small secondary objects on the right: clipboard (guide), plate (version) + knob (check), monitor + pair box,
+    wall e-stop (forget; its red cap is its own layer so it can physically press in). Landscape only."""
     sc = new_scene()
     conc = M_noise("conc", "#1a1b1e", "#26272b", scale=14, rough=0.6, bump=0.1)
     plane("bg", conc, (14, 10), (0, 1.5, 0), rot=(0, 0, 0))
@@ -426,110 +427,66 @@ def garage():
     box("bg", corr, (14, 0.15, 5), (0, 4.2, 2.5), bev=0)
     box("bg", corr, (0.15, 8, 5), (-3.0, 0, 2.5), bev=0)
     box("bg", corr, (0.15, 8, 5), (3.2, 0, 2.5), bev=0)
-    # roller door slats (upper wall band)
     slat = M("slat", "#2b3033", rough=0.4, metal=0.7)
     for i in range(7): box("bg", slat, (6.0, 0.06, 0.14), (0.2, 4.1, 2.75 + i * 0.15), bev=0.01)
     box("bg", M("hazard", "#E8A33D", rough=0.5), (14, 0.02, 0.06), (0, 4.11, 2.62), bev=0)
-    # pegboard with tools, clipboard (guide), licence plate (version) + check knob
-    peg = M_noise("peg", "#6b5a43", "#7a6750", scale=40, rough=0.8, bump=0.1)
-    box("bg", peg, (2.6, 0.03, 1.15), (-0.95, 4.1, 1.95), bev=0.005)
-    holes = M("holes", "#0b0b0b", rough=1)
-    for ix in range(25):
-        for iz in range(10):
-            cyl("bg", holes, 0.01, 0.005, (-2.15 + ix * 0.1, 4.083, 1.45 + iz * 0.1), rot=(90, 0, 0), v=8, bev=0)
     steel = M("steel", "#9aa0a8", rough=0.25, metal=1)
-    red = M("red", "#a8322d", rough=0.4)
-    # wrench, hammer, screwdrivers, pliers
-    box("bg", steel, (0.04, 0.02, 0.55), (-2.25, 4.07, 1.95), bev=0.006); tor("bg", steel, 0.05, 0.018, (-2.25, 4.07, 2.25), rot=(90, 0, 0))
-    box("bg", M("handle", "#5a3a22", rough=0.6), (0.04, 0.03, 0.5), (-2.05, 4.07, 1.9), bev=0.008); box("bg", steel, (0.2, 0.04, 0.06), (-2.05, 4.06, 2.17), bev=0.008)
-    for k, c in enumerate(("#a8322d", "#1DB7A6", "#E8A33D")):
-        cyl("bg", M("sd%d" % k, c, rough=0.4), 0.02, 0.14, (-1.9 + k * 0.08, 4.06, 2.12), v=16); cyl("bg", steel, 0.006, 0.18, (-1.9 + k * 0.08, 4.06, 1.97), v=8)
+    # the board (hero): cork in a wooden frame; the app pins one card per page on anchor "board"
+    bx, bz, bw, bh = -0.68, 1.82, 2.7, 1.4
+    frame = M_noise("frame", "#5a4128", "#6e5132", scale=5, rough=0.5, stripes=True, bump=0.05)
+    box("bg", frame, (bw + 0.1, 0.05, bh + 0.1), (bx, 4.08, bz), bev=0.012)
+    box("bg", M_noise("cork", "#8a6a45", "#9c7a52", scale=90, rough=0.9, bump=0.25), (bw, 0.02, bh), (bx, 4.05, bz), bev=0.003)
+    anchor("board", (bw - 0.12, bh - 0.12), (bx, 4.035, bz))
     # clipboard (guide)
-    box("bg", M("board", "#4a3a2a", rough=0.7), (0.52, 0.02, 0.7), (-0.55, 4.07, 2.06), bev=0.01)
-    plane("bg", M("paper", "#e8e6df", rough=0.9), (0.45, 0.58), (-0.55, 4.058, 2.03))
-    box("bg", steel, (0.2, 0.025, 0.06), (-0.55, 4.05, 2.38), bev=0.006)
-    anchor("guide", (0.5, 0.68), (-0.55, 4.05, 2.06))
-    # licence plate (version) + big check-for-updates knob under it
-    box("bg", M("plate", "#e8e9ec", rough=0.35, metal=0.2), (0.9, 0.015, 0.3), (0.42, 4.07, 2.38), bev=0.012)
-    anchor("plate", (0.86, 0.27), (0.42, 4.06, 2.38))
-    cyl("bg", M("knobring", "#2b3033", rough=0.35, metal=0.7), 0.21, 0.03, (0.42, 4.06, 1.92), rot=(90, 0, 0))
-    cyl("bg", M("knob", "#16171a", rough=0.3, metal=0.4), 0.17, 0.06, (0.42, 4.04, 1.92), rot=(90, 0, 0))
-    anchor("check", (0.42, 0.42), (0.42, 4.0, 1.92))
-    # gear on the wall (slowly turns in app: own layer)
-    gear = M("gear", "#3a3d44", rough=0.35, metal=1)
-    cyl("gear", gear, 0.22, 0.04, (1.15, 4.1, 2.95), rot=(90, 0, 0))
-    for i in range(10):
-        a = i * math.pi / 5
-        box("gear", gear, (0.07, 0.04, 0.08), (1.15 + math.cos(a) * 0.25, 4.1, 2.95 + math.sin(a) * 0.25), rot=(0, -math.degrees(a), 0), bev=0.005)
-    cyl("gear", M("hub", "#1a1b1e"), 0.07, 0.06, (1.15, 4.08, 2.95), rot=(90, 0, 0))
-    anchor("gear", (0.66, 0.66), (1.15, 4.05, 2.95))
+    box("bg", M("cboard", "#4a3a2a", rough=0.7), (0.34, 0.02, 0.44), (1.05, 4.07, 1.95), bev=0.008)
+    plane("bg", M("paper", "#e8e6df", rough=0.9), (0.29, 0.36), (1.05, 4.058, 1.93))
+    box("bg", steel, (0.13, 0.025, 0.04), (1.05, 4.05, 2.15), bev=0.005)
+    anchor("guide", (0.32, 0.42), (1.05, 4.05, 1.95))
+    # licence plate (version) + check-for-updates knob under it
+    box("bg", M("plate", "#e8e9ec", rough=0.35, metal=0.2), (0.44, 0.015, 0.15), (1.7, 4.07, 2.15), bev=0.008)
+    anchor("plate", (0.42, 0.13), (1.7, 4.06, 2.15))
+    cyl("bg", M("knobring", "#2b3033", rough=0.35, metal=0.7), 0.12, 0.03, (1.7, 4.06, 1.9), rot=(90, 0, 0))
+    cyl("bg", M("knob", "#16171a", rough=0.3, metal=0.4), 0.1, 0.05, (1.7, 4.04, 1.9), rot=(90, 0, 0))
+    anchor("check", (0.24, 0.24), (1.7, 4.0, 1.9))
+    # e-stop on the wall (forget): yellow box in "bg", the red cap alone in "cap" (pressed in by the app)
+    ex, ez = 2.0, 1.48
+    box("bg", M("estop", "#d9a31f", rough=0.45), (0.3, 0.04, 0.3), (ex, 4.07, ez), bev=0.02)
+    cyl("bg", M("collar", "#2b2b2b", rough=0.4, metal=0.5), 0.12, 0.02, (ex, 4.045, ez), rot=(90, 0, 0))
+    cyl("cap", M("estopRed", "#c62e28", rough=0.25, coat=0.6), 0.1, 0.07, (ex, 4.0, ez), rot=(90, 0, 0))
+    anchor("forget", (0.28, 0.28), (ex, 3.95, ez))
     # workbench
     oak = M_noise("oak", "#5a4128", "#6e5132", scale=5, rough=0.5, stripes=True, bump=0.05)
-    box("bench", oak, (4.2, 0.85, 0.07), (0.15, 3.5, 0.92), bev=0.01)
+    box("bench", oak, (4.6, 0.85, 0.07), (0.0, 3.5, 0.92), bev=0.01)
     cab = M("cab", "#20262a", rough=0.35, metal=0.6)
-    box("bench", cab, (4.0, 0.7, 0.86), (0.15, 3.55, 0.45), bev=0.01)
-    hand = M("hand", "#8a8f99", metal=1, rough=0.3)
-    for x in (-1.25, 0.15, 1.55):
-        box("bench", M("seam", "#0b0d0f"), (0.005, 0.01, 0.84), (x + 0.7, 3.195, 0.45), bev=0)
-    for x, z in ((-1.25, 0.8), (1.55, 0.8), (1.55, 0.25)):
-        box("bench", hand, (0.3, 0.025, 0.025), (x, 3.18, z), bev=0.005)
-    # monitor (paired computer)
+    box("bench", cab, (4.4, 0.7, 0.86), (0.0, 3.55, 0.45), bev=0.01)
+    # monitor (paired computer) + pair box
     mon = M("mon", "#0a0b0d", rough=0.3, metal=0.3)
-    box("bench", mon, (0.98, 0.05, 0.62), (-0.45, 3.55, 1.34), bev=0.012)
-    plane("bench", M("monscr", "#06080b", rough=0.08, coat=1), (0.92, 0.55), (-0.45, 3.522, 1.35))
-    box("bench", mon, (0.06, 0.06, 0.12), (-0.45, 3.6, 0.99), bev=0.005)
-    box("bench", mon, (0.32, 0.2, 0.02), (-0.45, 3.6, 0.965), bev=0.005)
-    anchor("monitor", (0.9, 0.53), (-0.45, 3.518, 1.35))
-    # pair box
-    box("bench", M("pairbox", "#2c3236", rough=0.4, metal=0.5), (0.4, 0.34, 0.36), (0.27, 3.4, 1.14), bev=0.025)
-    anchor("pair", (0.34, 0.3), (0.27, 3.228, 1.14))
-    # desk lamp (its light = Keep screen on)
-    arm = M("arm", "#1DB7A6", rough=0.35, metal=0.4)
-    cyl("bench", arm, 0.1, 0.03, (0.98, 3.6, 0.97), v=32)
-    cyl("bench", arm, 0.014, 0.46, (0.96, 3.6, 1.19), rot=(0, -8, 0), v=12)
-    cyl("bench", arm, 0.014, 0.3, (0.84, 3.6, 1.47), rot=(0, 62, 0), v=12)
-    bpy.ops.mesh.primitive_cone_add(radius1=0.09, radius2=0.035, depth=0.13, location=(0.7, 3.6, 1.5), rotation=(0, math.radians(150), 0), vertices=32)
-    _fin(bpy.context.object, "bench", arm, smooth=True)
-    sph("lampon", M("bulb", "#ffffff", emit="#F0B23E", es=30), 0.035, (0.68, 3.6, 1.46))
-    cone("lampon", M_beam("lampbeam", "#F0B23E", 0.35), 0.36, 0.5, (0.68, 3.6, 1.46), (0.62, 3.5, 0.95))
-    # switch panel (keep screen on) + e-stop (forget): on the cabinet front in portrait; on the wall either
-    # side of the pegboard in landscape, so both stay clear of the nav at the bottom of a short screen
-    for o_, (kx, kz, ky, fx, fz, fy) in (("p", (0.55, 0.5, 3.19, -0.55, 0.5, 3.18)), ("l", (1.62, 1.9, 4.08, -1.35, 1.9, 4.07))):
-        ORIENT[0] = o_
-        box("bench", M("panel", "#0e0f11", rough=0.4), (0.62, 0.03, 0.36), (kx, ky, kz), bev=0.012)
-        anchor("keep", (0.58, 0.32), (kx, ky - 0.02, kz))
-        box("bench", M("estop", "#d9a31f", rough=0.45), (0.44, 0.04, 0.44), (fx, fy, fz), bev=0.025)
-        cyl("bench", M("estopRed", "#c62e28", rough=0.25, coat=0.6), 0.15, 0.08, (fx, fy - 0.05, fz), rot=(90, 0, 0))
-        anchor("forget", (0.4, 0.4), (fx, fy - 0.1, fz))
-    ORIENT[0] = None
-    # pendant light + beam
+    box("bench", mon, (0.62, 0.04, 0.38), (1.05, 3.55, 1.2), bev=0.01)
+    plane("bench", M("monscr", "#06080b", rough=0.08, coat=1), (0.57, 0.33), (1.05, 3.528, 1.205))
+    box("bench", mon, (0.05, 0.05, 0.08), (1.05, 3.6, 0.99), bev=0.004)
+    box("bench", mon, (0.22, 0.14, 0.015), (1.05, 3.6, 0.962), bev=0.004)
+    anchor("monitor", (0.56, 0.32), (1.05, 3.52, 1.205))
+    box("bench", M("pairbox", "#2c3236", rough=0.4, metal=0.5), (0.24, 0.22, 0.22), (1.62, 3.4, 1.065), bev=0.018)
+    anchor("pair", (0.2, 0.18), (1.62, 3.285, 1.065))
+    # pendant light over the board + its beam
     shade = M("pshade", "#2b3033", rough=0.4, metal=0.8)
-    cyl("bg", M("cord", "#0a0a0a"), 0.005, 0.9, (0.1, 3.0, 3.05), v=8, bev=0)
-    bpy.ops.mesh.primitive_cone_add(radius1=0.22, radius2=0.05, depth=0.2, location=(0.1, 3.0, 2.55), vertices=32)
+    cyl("bg", M("cord", "#0a0a0a"), 0.005, 0.9, (bx, 3.0, 3.05), v=8, bev=0)
+    bpy.ops.mesh.primitive_cone_add(radius1=0.22, radius2=0.05, depth=0.2, location=(bx, 3.0, 2.55), vertices=32)
     _fin(bpy.context.object, "bg", shade, smooth=True)
-    sph("bg", M("pbulb", "#ffffff", emit="#F0B23E", es=25), 0.05, (0.1, 3.0, 2.45))
-    light("SPOT", (0.1, 3.0, 2.44), 300, "#F5C27A", (0.0, 3.4, 0.9), spot=80)
-    cone("beam", M_beam("pbeam", "#F0B23E", 0.2), 1.1, 1.5, (0.1, 3.0, 2.44), (0.0, 3.3, 0.95))
+    sph("bg", M("pbulb", "#ffffff", emit="#F0B23E", es=25), 0.05, (bx, 3.0, 2.45))
+    light("SPOT", (bx, 3.0, 2.44), 360, "#F5C27A", (bx, 4.0, 1.7), spot=75)
+    cone("beam", M_beam("pbeam", "#F0B23E", 0.16), 1.3, 1.5, (bx, 3.0, 2.44), (bx, 3.7, 1.1))
     light("AREA", (0.2, 0.8, 2.9), 160, "#d9e0ff", (0.2, 3.5, 0.5), size=3)
     box("bg", M("gceil", "#15171a", rough=0.9), (14, 12, 0.1), (0, 0, 3.4), bev=0)
-    light("AREA", (1.0, 2.6, 0.2), 10, "#1DB7A6", (0.5, 3.6, 1.2), size=1.0)
-    # props (foreground): tyre stack + oil drum
+    light("AREA", (1.6, 2.6, 0.4), 12, "#1DB7A6", (1.4, 3.6, 1.4), size=1.0)
+    # props (foreground): tyre stack, low left, out of the board's way
     tyre = M_noise("tyre", "#0a0a0b", "#121214", scale=80, rough=0.85, bump=0.3)
     rimm = M("rim2", "#55595f", metal=1, rough=0.3)
-    for i in range(3):
-        tor("props", tyre, 0.3, 0.12, (-1.55, 1.9, 0.12 + i * 0.24), rot=(0, 0, 0))
-        cyl("props", rimm, 0.2, 0.18, (-1.55, 1.9, 0.12 + i * 0.24), v=32)
-    drum = M("drum", "#2a3238", rough=0.4, metal=0.5)
-    cyl("props", drum, 0.3, 0.9, (1.75, 2.3, 0.45), v=48)
-    for z in (0.3, 0.6): tor("props", M("drumring", "#1c2226", metal=0.6, rough=0.4), 0.302, 0.012, (1.75, 2.3, z), rot=(0, 0, 0))
-    tor("props", tyre, 0.3, 0.12, (-0.85, 2.75, 0.12), rot=(0, 0, 0)); cyl("props", rimm, 0.2, 0.18, (-0.85, 2.75, 0.12), v=32)
-    box("bg", M("tube", "#ffffff", emit="#e8eeff", es=6), (1.6, 0.06, 0.04), (0.1, 2.0, 3.3), bev=0.01)
-    box("bg", M("fixture", "#2b3033", metal=0.6, rough=0.4), (1.7, 0.14, 0.05), (0.1, 2.0, 3.34), bev=0.01)
-    cams = {
-        "portrait": camera("cp", (0, -1.0, 1.75), (0, 4.1, 1.45), 72),
-        "landscape": camera("cl", (0, -1.0, 1.713), (0, 4.1, 1.583), 37),
-    }
-    return sc, cams, ["bg", "gear", "beam", "bench", "lampon", "props"]
+    for i in range(2):
+        tor("props", tyre, 0.3, 0.12, (-1.75, 1.9, 0.12 + i * 0.24), rot=(0, 0, 0))
+        cyl("props", rimm, 0.2, 0.18, (-1.75, 1.9, 0.12 + i * 0.24), v=32)
+    cams = {"landscape": camera("cl", (0, -1.0, 1.713), (0, 4.1, 1.583), 37)}
+    return sc, cams, ["bg", "beam", "cap", "bench", "props"]
 
 
 # ---------- render ----------

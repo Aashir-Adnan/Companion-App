@@ -29,10 +29,8 @@ object SceneData {
         mapOf("screen" to floatArrayOf(0.2737f, 0.0885f, 0.7263f, 0.5988f), "volume" to floatArrayOf(0.2988f, 0.7328f, 0.7012f, 0.7871f)))
     val garage = Comp(1800, 900, listOf(
         Layer("bg", R.drawable.scn_garage_l_bg, floatArrayOf(0.0000f, 0.0000f, 1.0000f, 1.0000f), false),
-        Layer("gear", R.drawable.scn_garage_l_gear, floatArrayOf(0.6800f, 0.0000f, 0.7867f, 0.0656f), false),
-        Layer("beam", R.drawable.scn_garage_l_beam, floatArrayOf(0.2967f, 0.0678f, 0.7122f, 0.9622f), true),
-        Layer("bench", R.drawable.scn_garage_l_bench, floatArrayOf(0.0094f, 0.2789f, 1.0000f, 1.0000f), false),
-        Layer("lampon", R.drawable.scn_garage_l_lampon, floatArrayOf(0.5711f, 0.5400f, 0.7144f, 0.7933f), true),
-        Layer("props", R.drawable.scn_garage_l_props, floatArrayOf(0.9389f, 0.9067f, 1.0000f, 1.0000f), false)),
-        mapOf("check" to floatArrayOf(0.5432f, 0.2757f, 0.6298f, 0.4488f), "forget" to floatArrayOf(0.1787f, 0.2871f, 0.2621f, 0.453f), "gear" to floatArrayOf(0.6677f, -0.1957f, 0.8037f, 0.0765f), "guide" to floatArrayOf(0.3366f, 0.1668f, 0.4389f, 0.4448f), "keep" to floatArrayOf(0.7703f, 0.3063f, 0.8888f, 0.4366f), "monitor" to floatArrayOf(0.2953f, 0.4922f, 0.5f, 0.7325f), "pair" to floatArrayOf(0.5242f, 0.6529f, 0.6067f, 0.7978f), "plate" to floatArrayOf(0.498f, 0.1203f, 0.6734f, 0.2308f)))
+        Layer("beam", R.drawable.scn_garage_l_beam, floatArrayOf(0.1022f, 0.0678f, 0.5700f, 0.9622f), true),
+        Layer("cap", R.drawable.scn_garage_l_cap, floatArrayOf(0.8861f, 0.4989f, 0.9356f, 0.5889f), false),
+        Layer("bench", R.drawable.scn_garage_l_bench, floatArrayOf(0.0000f, 0.5889f, 1.0000f, 1.0000f), false)),
+        mapOf("board" to floatArrayOf(0.0962f, 0.1413f, 0.625f, 0.6648f), "check" to floatArrayOf(0.825f, 0.3211f, 0.8748f, 0.42f), "forget" to floatArrayOf(0.8856f, 0.4862f, 0.9443f, 0.6023f), "guide" to floatArrayOf(0.6812f, 0.2651f, 0.7469f, 0.4366f), "monitor" to floatArrayOf(0.6745f, 0.6057f, 0.8019f, 0.7504f), "pair" to floatArrayOf(0.8631f, 0.7146f, 0.9113f, 0.8003f), "plate" to floatArrayOf(0.8033f, 0.243f, 0.8891f, 0.2961f)))
 }
