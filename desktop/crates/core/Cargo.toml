@@ -15,6 +15,7 @@ protocol = { path = "../protocol" }
 pairing = { path = "../pairing" }
 sounddeck = { path = "../sounddeck" }
 media = { path = "../media" }
+league = { path = "../league" }
 tokio = { workspace = true, features = ["signal"] }
 serde = { workspace = true }
 serde_json = { workspace = true }

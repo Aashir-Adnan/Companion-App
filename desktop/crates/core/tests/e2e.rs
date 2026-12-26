@@ -35,7 +35,7 @@ async fn phone_pairs_presses_pad_and_gets_playback() {
     let (app, port, secret, _d) = start().await;
     let mut s = TcpStream::connect(("127.0.0.1", port)).await.unwrap();
     let ready = client_handshake(&mut s, &secret).await.unwrap();
-    assert_eq!(ready["modules"], json!(["sounddeck", "media"]));
+    assert_eq!(ready["modules"], json!(["sounddeck", "media", "match"]));
     assert_eq!(ready["companionVersion"], "test");
 
     let mut seen = vec![];
@@ -141,4 +141,18 @@ async fn phone_controls_media_over_the_link() {
     assert_eq!((st["title"].clone(), st["coverId"].clone()), (json!("Neon Tides"), c["coverId"].clone()));
     write_frame(&mut s, &wrap("media", json!({"type":"command","command":"media.next"}))).await.unwrap();
     until(&mut s, &mut seen, |m| m["module"] == "media" && m["type"] == "state" && m["title"] == "Paper Lanterns").await;
+}
+
+#[tokio::test]
+async fn phone_gets_league_match_state() {
+    let (_app, port, secret, _d) = start().await;
+    let mut s = TcpStream::connect(("127.0.0.1", port)).await.unwrap();
+    let ready = client_handshake(&mut s, &secret).await.unwrap();
+    assert!(ready["match"]["status"].is_string());
+    // the mock client is picked up within a few seconds; phase is a known name
+    let st = timeout(Duration::from_secs(10), async { loop {
+        let m = read_frame(&mut s).await.unwrap();
+        if m["module"] == "match" && m["running"] == true { return m }
+    }}).await.expect("league running");
+    assert!(st["phase"].is_string());
 }

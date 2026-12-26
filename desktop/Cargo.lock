@@ -527,6 +527,7 @@ dependencies = [
  "dirs 6.0.0",
  "futures-util",
  "gethostname",
+ "league",
  "media",
  "objc2",
  "objc2-foundation",
@@ -2107,6 +2108,20 @@ name = "lazy_static"
 version = "1.5.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "20870f649af7073d53e38067b2a84312175d56ea15217e1b15bc83506ec50afb"
+
+[[package]]
+name = "league"
+version = "0.4.1"
+dependencies = [
+ "base64 0.22.1",
+ "futures-util",
+ "rustls",
+ "serde_json",
+ "tokio",
+ "tokio-rustls",
+ "tokio-tungstenite",
+ "tracing",
+]
 
 [[package]]
 name = "libappindicator"

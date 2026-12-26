@@ -85,3 +85,40 @@ impl Module for MediaModule {
         }
     }
 }
+
+/// League of Legends queue/match state (read-only, see the `league` crate). Status `connected` =
+/// the League client is open; `not-running` is a normal state.
+pub struct MatchModule {
+    league: Arc<league::League>,
+    status: watch::Sender<&'static str>,
+}
+fn league_status(s: &league::Snapshot) -> &'static str {
+    if s.running { "connected" } else { "not-running" }
+}
+impl MatchModule {
+    pub fn new(league: Arc<league::League>) -> Arc<Self> {
+        let m = Arc::new(Self { status: watch::channel(league_status(&league.snapshot())).0, league: league.clone() });
+        let (me, mut rx) = (m.clone(), league.watch());
+        tokio::spawn(async move {
+            while rx.changed().await.is_ok() {
+                let s = league_status(&rx.borrow_and_update());
+                me.status.send_replace(s);
+            }
+        });
+        m
+    }
+}
+impl Module for MatchModule {
+    fn name(&self) -> &'static str {
+        "match"
+    }
+    fn status(&self) -> &'static str {
+        *self.status.borrow()
+    }
+    fn watch(&self) -> watch::Receiver<&'static str> {
+        self.status.subscribe()
+    }
+    fn attach(&self, from_phone: mpsc::Receiver<Value>, to_phone: mpsc::Sender<Value>) {
+        tokio::spawn(league::run_session(self.league.clone(), from_phone, to_phone));
+    }
+}
