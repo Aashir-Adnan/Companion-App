@@ -32,7 +32,9 @@ CAM_Z, LENS, SENSOR, SHIFT_Y = 1.6, 35.0, 36.0, 0.06   # eye height, lens, senso
 SLOTS = {"L0": 220.0, "L1": 70.0, "L2": 26.0, "L3": 18.0, "L4": 5.0}   # distance from the camera (m)
 GLOBAL_PAN = {"L0": 0.06, "L1": 0.20}   # global panoramas: frame widths moved per page swiped
 PAGE_LAG = {"L2": -0.18, "L3": 0.0, "L4": 0.12, "light": 0.0}  # per-page layers: extra shift (frame widths) at a full page offset
-PAGES = 8                                # panoramas are wide enough for this many pages
+PAGES = 7                                # panoramas are wide enough for this many pages
+PAGE_SLOTS = ["L2", "light", "L3", "L4"]   # EXACTLY these layers, in draw order, for every page (light sits behind the stage: a backlight that never washes the controls) (enforced below + KitDataTest)
+WORLD_SLOTS = ["L0", "L1"]               # shared panoramas behind every page
 HAZE = {"L0": 0.0, "L1": 0.62, "L2": 0.30, "L3": 0.06, "L4": 0.0}   # aerial perspective toward the haze colour
 FOCAL = 1.3                              # L3 stages are built at 1/FOCAL and scaled up about the ground centre
 LIGHT = Vector((-0.55, -0.55, 0.63)).normalized()   # warm key from upper left, same in every scene
@@ -81,8 +83,8 @@ def new_scene():
 
 
 def toon(col, slot, shade=True, grad=0.16, noise=0.07, emit=1.0):
-    """Two-tone flat paint: lit / cool shadow by N.L (constant ramp), lighter toward the top, a little brush noise,
-    then mixed toward the haze colour by the slot's depth."""
+    """Flat paint: one fill colour, at most a hard two-tone split (cool shadow by N.L through a constant ramp),
+    mixed toward the haze colour by the slot's depth. No gradients, no noise (grad/noise kept for call compatibility)."""
     key = (col, slot, shade, grad, noise, emit)
     if key in _mats: return _mats[key]
     m = bpy.data.materials.new(f"t{len(_mats)}"); m.use_nodes = True
@@ -95,39 +97,28 @@ def toon(col, slot, shade=True, grad=0.16, noise=0.07, emit=1.0):
     geo = n.new("ShaderNodeNewGeometry"); dot = n.new("ShaderNodeVectorMath"); dot.operation = "DOT_PRODUCT"
     dot.inputs[1].default_value = LIGHT
     L.new(geo.outputs["Normal"], dot.inputs[0]); L.new(dot.outputs["Value"], ramp.inputs[0])
-    tc = n.new("ShaderNodeTexCoord"); sep = n.new("ShaderNodeSeparateXYZ"); L.new(tc.outputs["Generated"], sep.inputs[0])
-    g = n.new("ShaderNodeMapRange"); g.inputs[3].default_value = 1 - grad; g.inputs[4].default_value = 1 + grad * .4
-    L.new(sep.outputs["Z"], g.inputs[0])
-    nz = n.new("ShaderNodeTexNoise"); nz.inputs["Scale"].default_value = 2.2; nz.inputs["Detail"].default_value = 3
-    L.new(tc.outputs["Object"], nz.inputs["Vector"])
-    nm = n.new("ShaderNodeMapRange"); nm.inputs[3].default_value = 1 - noise; nm.inputs[4].default_value = 1 + noise
-    L.new(nz.outputs["Fac"], nm.inputs[0])
-    mul = n.new("ShaderNodeMath"); mul.operation = "MULTIPLY"; L.new(g.outputs[0], mul.inputs[0]); L.new(nm.outputs[0], mul.inputs[1])
-    comb = n.new("ShaderNodeCombineColor")
-    for i in range(3): L.new(mul.outputs[0], comb.inputs[i])
-    mm = n.new("ShaderNodeMix"); mm.data_type = "RGBA"; mm.blend_type = "MULTIPLY"; mm.inputs[0].default_value = 1
-    L.new(ramp.outputs["Color"], mm.inputs[6]); L.new(comb.outputs[0], mm.inputs[7])
     hz = n.new("ShaderNodeMix"); hz.data_type = "RGBA"; hz.inputs[0].default_value = HAZE.get(slot, 0)
     hz.inputs[7].default_value = rgb(C["haze"])
-    L.new(mm.outputs[2], hz.inputs[6]); L.new(hz.outputs[2], em.inputs[0])
+    L.new(ramp.outputs["Color"], hz.inputs[6]); L.new(hz.outputs[2], em.inputs[0])
     L.new(em.outputs[0], out.inputs[0])
     _mats[key] = m
     return m
 
 
 def glow(col, strength=1.0):
-    """Additive light: emission whose brightness falls off radially (for halos, lantern glows, rays)."""
+    """Additive light: one flat emission colour (no falloff); halo() stacks a few of these into hard steps."""
     m = bpy.data.materials.new("glow"); m.use_nodes = True
-    nt = m.node_tree; n = nt.nodes; L = nt.links; n.clear()
-    out = n.new("ShaderNodeOutputMaterial"); em = n.new("ShaderNodeEmission"); em.inputs[0].default_value = rgb(col)
-    tc = n.new("ShaderNodeTexCoord"); grad = n.new("ShaderNodeTexGradient"); grad.gradient_type = "SPHERICAL"
-    mp = n.new("ShaderNodeMapping"); mp.inputs["Location"].default_value = (-1, -1, -1); mp.inputs["Scale"].default_value = (2, 2, 2)
-    L.new(tc.outputs["Generated"], mp.inputs[0]); L.new(mp.outputs[0], grad.inputs[0])  # bbox -> -1..1: 1 at the centre, 0 at the rim
-    pw = n.new("ShaderNodeMath"); pw.operation = "POWER"; pw.inputs[1].default_value = 2.2
-    L.new(grad.outputs["Fac"], pw.inputs[0])
-    st = n.new("ShaderNodeMath"); st.operation = "MULTIPLY"; st.inputs[1].default_value = strength
-    L.new(pw.outputs[0], st.inputs[0]); L.new(st.outputs[0], em.inputs[1]); L.new(em.outputs[0], out.inputs[0])
+    nt = m.node_tree; n = nt.nodes; n.clear()
+    out = n.new("ShaderNodeOutputMaterial"); em = n.new("ShaderNodeEmission")
+    em.inputs[0].default_value = rgb(col); em.inputs[1].default_value = strength
+    nt.links.new(em.outputs[0], out.inputs[0])
     return m
+
+
+def halo(x, y, z, r, col, strength=1.0, rx=None, steps=(1.0, .68, .4)):
+    """Posterised glow on the light layer: concentric flat discs, brighter toward the middle (hard edges, no blur)."""
+    for k, f in enumerate(steps):
+        prism("light", col, ellipse(x, z, (rx or r) * f, r * f, 40), y - k * .02, .01, mat=glow(col, strength * (.035 + .035 * k)))
 
 
 def _obj(name, mesh, slot, mat):
@@ -280,11 +271,11 @@ def lantern(x, z, y, slot="L3", light=True):
     rect(slot, C["dark"], x, z, 0.18, 0.28, y, 0.18)
     rect(slot, C["lantern"], x, z + .05, 0.12, 0.17, y - .02, 0.1, mat=toon(C["lantern"], slot, shade=False, grad=0, noise=0))
     if light:
-        o = blob("light", C["lantern"], (x, y - .3, z + .14), 1.1, (1, .05, 1), mat=glow(C["lantern"], 2.2))
+        halo(x, y - .3, z + .14, .9, C["lantern"], 1.4)
 
 
 def rays(x, z, y, length=9, spread=18, n=4, col="sun", strength=.18):
-    """Soft god rays from the upper left (same light direction everywhere)."""
+    """Flat god-ray wedges from the upper left (same light direction everywhere)."""
     for i in range(n):
         a = math.radians(-58 + (i - n / 2) * spread / n)
         p = [(x, z), (x + math.cos(a) * length - .6, z + math.sin(a) * length), (x + math.cos(a) * length + .6, z + math.sin(a) * length)]
@@ -296,19 +287,9 @@ def world():
     rng = random.Random(7)
     # L0 sky: gradient wall + sun + cloud puffs
     y = SLOTS["L0"]; hw = fw("L0", GLOBAL_PAN["L0"] * (PAGES - 1) + .05)
-    me = bpy.data.meshes.new("sky"); bm = bmesh.new()
-    zs = (-60, CAM_Z + 25, CAM_Z + 70, CAM_Z + 140)
-    cols = (C["sky_low"], C["sky_low"], "#c9b79c", C["sky_top"])
-    rows = []
-    for z in zs: rows.append((bm.verts.new((-hw, y, z)), bm.verts.new((hw, y, z))))
-    for i in range(len(rows) - 1): bm.faces.new((rows[i][0], rows[i][1], rows[i + 1][1], rows[i + 1][0]))
-    bm.to_mesh(me); bm.free()
-    ca = me.color_attributes.new("c", "FLOAT_COLOR", "POINT")
-    for i, v in enumerate(me.vertices): ca.data[i].color = rgb(cols[i // 2])
-    m = bpy.data.materials.new("sky"); m.use_nodes = True; nt = m.node_tree; nt.nodes.clear()
-    em = nt.nodes.new("ShaderNodeEmission"); at = nt.nodes.new("ShaderNodeVertexColor"); at.layer_name = "c"; out = nt.nodes.new("ShaderNodeOutputMaterial")
-    nt.links.new(at.outputs[0], em.inputs[0]); nt.links.new(em.outputs[0], out.inputs[0])
-    _obj("sky", me, "L0", m)
+    bands = [(-60, CAM_Z + 22, C["sky_low"]), (CAM_Z + 22, CAM_Z + 40, "#ecc39a"), (CAM_Z + 40, CAM_Z + 62, "#d9b89b"),
+             (CAM_Z + 62, CAM_Z + 88, "#a9a596"), (CAM_Z + 88, CAM_Z + 200, "#6f9190")]   # posterised sky: flat bands, no gradient
+    for z0, z1, c in bands: rect("L0", c, 0, z0, 2 * hw, z1 - z0, y + 2, .1, mat=toon(c, "L0", shade=False))
     blob("L0", C["sun"], (-hw * .55, y - 5, CAM_Z + 30), 9, (1, .1, 1), mat=toon(C["sun"], "L0", shade=False, grad=0, noise=0))
     for k, (r, c) in enumerate(((13, "#f8dcb4"), (18, "#f5d2a8"))):   # painted halo rings
         blob("L0", c, (-hw * .55, y - 4 + k, CAM_Z + 30), r, (1, .1, 1), mat=toon(c, "L0", shade=False, grad=0, noise=.02))
@@ -334,9 +315,8 @@ def world():
 def stage_base(rng, w=7.0, h=0.9, col="stone"):
     """Shared L3 stage: a stone dais in the dead centre + ground + tufts + a worn path toward the camera, and L2 ground behind."""
     y = SLOTS["L3"]
-    for i in range(7):   # path stones on the ground in front of the dais (perspective: wider and lower as they come closer)
-        yy = y - 1.6 - i * 1.1; ww = 1.9 + i * .25
-        rect("L3", C["stone2"] if i % 2 else C["stone"], rng.uniform(-.15, .15), -.12, ww, .1, yy, .9)
+    prism("L3", C["stone2"], [(-1.3, -.4), (1.3, -.4), (2.9, -2.6), (-2.9, -2.6)], y - 1.0, .05)   # flat path toward the viewer
+    prism("L3", C["stone"], [(-.9, -.4), (.9, -.4), (1.1, -.9), (-1.1, -.9)], y - 1.05, .05)
     ground("L3", C["moss"], z=-0.15, amp=.1, extra=.05, seed=rng.randint(0, 99))
     rect("L3", C[col], 0, -0.4, w, h + .4, y - .6, 1.2)
     rect("L3", C["stone2"], 0, h - .12, w + .3, .22, y - .7, 1.4)
@@ -369,27 +349,27 @@ def soundboard(rng):
     y = SLOTS["L2"]
     for i, z in enumerate((0, .8, 1.6)):  # amphitheatre steps either side
         for side in (-1, 1): rect("L2", C["stone2"], side * (13 - i), z, 6, .8, y + i, 1)
-    stage_base(rng, 8.4)
-    tablet(5.4, 2.7, 0.95)
+    stage_base(rng, 10.2)
+    tablet(7.4, 3.5, 0.95)
     for side in (-1, 1):
-        column("L3", side * 3.6, SLOTS["L3"] - .5, 3.9, .28, broken=False)
-        lantern(side * 3.6, 4.15, SLOTS["L3"] - .9)
-        hang("L3", side * 3.6, side * 1.2, 4.3, .4, SLOTS["L3"] - .95, rng, 4)
-    rays(-6, 8, SLOTS["L3"] - 2, strength=.12)
+        column("L3", side * 4.6, SLOTS["L3"] - .5, 4.6, .28, broken=False)
+        lantern(side * 4.6, 4.88, SLOTS["L3"] - .9)
+        hang("L3", side * 4.6, side * 1.6, 5.05, .4, SLOTS["L3"] - .95, rng, 4)
+    rays(-7, 8, SLOTS["L3"] - 2, strength=.035)
     near_frame(rng)
 
 
 def spotify(rng):
     mid_ruins(rng, "arches")
     y = SLOTS["L2"]
-    prism("L2", C["stone"], ellipse(0, 6.5, 4.2, 4.2, 40), y + 2, .6)  # moon window disc behind the stage
-    prism("L2", C["sky_low"], ellipse(0, 6.5, 3.3, 3.3, 40), y + 1.9, .1, mat=toon(C["sky_low"], "L2", shade=False, grad=0))
-    stage_base(rng, 7.6)
-    tablet(5.0, 2.6, 0.95)
-    rect("L3", C["stone2"], 0, .25, 4.2, .4, SLOTS["L3"] - 1.0, .3)  # volume ledge below the screen
-    anchor("volume", 0, .45, 3.9, .3, SLOTS["L3"] - 1.05)
-    blob("light", C["paper"], (0, SLOTS["L3"] - .2, 2.25), 4.2, (1.25, .05, .85), mat=glow("#ffffff", 1.1))  # backlight (tinted live)
-    hang("L3", -3.2, 1.0, 4.0, .5, SLOTS["L3"] - .9, rng, 5)
+    prism("L2", C["stone"], ellipse(0, 6.8, 4.6, 4.6, 40), y + 2, .6)  # moon window disc behind the stage
+    prism("L2", C["sky_low"], ellipse(0, 6.8, 3.7, 3.7, 40), y + 1.9, .1, mat=toon(C["sky_low"], "L2", shade=False))
+    stage_base(rng, 9.0)
+    tablet(6.6, 3.1, 1.05)
+    rect("L3", C["stone2"], 0, .3, 5.6, .45, SLOTS["L3"] - 1.0, .3)  # volume ledge below the screen
+    anchor("volume", 0, .52, 5.2, .32, SLOTS["L3"] - 1.05)
+    halo(0, SLOTS["L3"] - .2, 2.85, 3.0, "#ffffff", .7, rx=4.9)  # backlight, white: the app tints it with the cover colour
+    hang("L3", -3.9, 1.2, 4.6, .5, SLOTS["L3"] - .9, rng, 5)
     near_frame(rng)
 
 
@@ -416,35 +396,22 @@ def claude(rng):
     prism("L3", C["stone"], ellipse(0, 2.45, 1.45, 1.45, 40), y + .2, .3)
     prism("L3", C["dark"], ellipse(0, 2.45, 1.2, 1.2, 40), y + .1, .05, mat=toon(C["dark"], "L3", shade=False, grad=0, noise=.02))
     anchor("focal", 0, 2.45, 4.2, 2.8, y)
-    blob("light", C["cool"], (0, y - .5, 2.45), 2.6, (1, .05, 1), mat=glow("#ffffff", 1.3))  # orb glow (tinted by state)
+    halo(0, y - .5, 2.45, 2.4, "#ffffff", .8)  # orb glow, white: the app tints it by state
     for side in (-1, 1): lantern(side * 3.4, 1.0, y - .4)
     near_frame(rng)
 
 
 def launcher(rng):
+    """Carousel of gateways: the stage is a long terrace; the app draws one gateway sprite per entry on it (anchor 'focal')."""
     mid_ruins(rng, "columns")
-    stage_base(rng, 9.0)
+    stage_base(rng, 11.0)
     y = SLOTS["L3"] - .5
-    for i, x in enumerate((-3.3, -1.1, 1.1, 3.3)):
-        arch("L3", C["stone"], x, y, 1.9, 2.9 - abs(i - 1.5) * .15, .28, .4)
-        prism("L3", C["dark"], [(x - .67, .9)] + ellipse(x, 2.2, .67, .67, 12, 0, 180)[::-1][::-1] + [(x + .67, .9)], y + .15, .05,
-              mat=toon(C["dark"], "L3", shade=False, grad=0, noise=.02))
-    anchor("focal", 0, 2.0, 8.4, 2.4, y)
-    hang("L3", -4.4, 4.4, 3.4, .5, y - .5, rng, 8)
-    near_frame(rng)
-
-
-def clip(rng):
-    mid_ruins(rng, "arches")
-    stage_base(rng, 6.0)
-    y = SLOTS["L3"] - .5
-    rect("L3", C["stone"], 0, .9, 2.6, 1.0, y, 1.0)
-    prism("L3", C["stone2"], ellipse(0, 2.7, 1.6, .5, 32), y - .3, 1.2)
-    prism("L3", C["stone"], ellipse(0, 3.0, 1.3, 1.3, 40), y + .1, .3)
-    prism("L3", C["dark"], ellipse(0, 3.0, 1.08, 1.08, 40), y, .05, mat=toon(C["dark"], "L3", shade=False, grad=0, noise=.02))
-    anchor("focal", 0, 3.0, 2.2, 2.2, y - .4)
-    blob("light", C["red"], (0, y - .6, 3.0), 2.2, (1, .05, 1), mat=glow(C["red"], .8))
-    for side in (-1, 1): lantern(side * 2.2, 1.0, y - .4)
+    rect("L3", C["stone2"], 0, .9, 10.4, .3, y, .6)   # terrace lip the gateways stand on
+    for side in (-1, 1):
+        rect("L3", C["stone"], side * 5.6, .9, .5, 3.9, y - .1, .5)
+        lantern(side * 5.6, 4.85, y - .5)
+    hang("L3", -5.6, 5.6, 4.9, .7, y - .6, rng, 10)
+    anchor("focal", 0, 2.75, 10.0, 3.5, y)
     near_frame(rng)
 
 
@@ -459,7 +426,7 @@ def league(rng):
     rect("L3", C["dark"], 0, .9, 4.9, 3.0, y + .5, .05, mat=toon(C["dark"], "L3", shade=False, grad=.1, noise=.02))
     anchor("focal", 0, 2.4, 4.6, 2.8, y)
     for side in (-1, 1): rect("L3", C["cloth"], side * 2.1, 2.0, .7, 2.1, y - .5, .04); lantern(side * 3.6, 1.0, y - .6)
-    rays(-6, 8, y - 2, strength=.12)
+    rays(-6, 8, y - 2, strength=.035)
     near_frame(rng)
 
 
@@ -475,43 +442,42 @@ def garage(rng):
     anchor("board", -0.7, 2.8, 4.8, 2.3, y - .04)
     # secondary objects (small, right of the board)
     xs = 3.25
-    rect("L3", C["wood_dk"], xs, .9, 1.0, .8, y - .3, .6)                      # crate (pair box)
+    rect("L3", C["wood"], xs, .9, 1.0, .8, y - .3, .6)                         # crate (pair box)
     anchor("pair", xs, 1.3, .7, .6, y - .35)
     rect("L3", C["dark"], xs, 1.75, .95, .6, y - .2, .1); anchor("monitor", xs, 2.05, .85, .5, y - .25)   # small screen on the crate
     rect("L3", C["paper"], xs - .1, 3.0, .55, .7, y - .1, .05); anchor("guide", xs - .1, 3.35, .55, .7, y - .15)   # clipboard on a post
     rect("L3", C["wood_dk"], xs - .1, 2.4, .1, 1.7, y + .05, .1)
     rect("L3", "#e8e9ec", 4.35, 3.55, .7, .24, y - .1, .05); anchor("plate", 4.35, 3.67, .7, .24, y - .15)
     prism("L3", C["dark"], ellipse(4.35, 3.1, .17, .17, 20), y - .1, .1); anchor("check", 4.35, 3.1, .36, .36, y - .15)
-    rect("L3", C["gold"], 4.35, 1.85, .55, .55, y - .1, .12)                     # e-stop box; red cap in its own layer
-    prism("cap", C["red"], ellipse(4.35, 2.125, .2, .2, 28), y - .25, .15)
+    rect("L3", C["gold"], 4.35, 1.85, .55, .55, y - .1, .12)                     # e-stop box; the app draws the red cap (it moves)
     anchor("forget", 4.35, 2.125, .45, .45, y - .3)
     lantern(-0.7, 4.6, y - .5)
     near_frame(rng, right=False)
 
 
 SCENES = {"soundboard": soundboard, "spotify": spotify, "clock": clock, "claude": claude,
-          "launcher": launcher, "clip": clip, "league": league, "garage": garage}
+          "launcher": launcher, "league": league, "garage": garage}
 
 
 # ---------------- render ----------------
 def camera(sc):
-    cd = bpy.data.cameras.new("cam"); cd.lens = LENS; cd.sensor_fit = "HORIZONTAL"; cd.sensor_width = SENSOR; cd.shift_y = SHIFT_Y
-    cd.clip_end = 1000
+    cd = bpy.data.cameras.new("cam"); cd.type = "ORTHO"; cd.sensor_fit = "HORIZONTAL"; cd.clip_end = 1000
     cam = bpy.data.objects.new("cam", cd); sc.collection.objects.link(cam)
     cam.location = (0, 0, CAM_Z); cam.rotation_euler = (math.radians(90), 0, 0)
     sc.camera = cam
     return cam
 
 
-def frame(sc, cam, f):
-    """Same camera, wider sensor = the same perspective with more on each side (overscan factor f)."""
-    cam.data.sensor_width = SENSOR * f; cam.data.shift_y = SHIFT_Y / f
+def frame(sc, cam, f, slot):
+    """Same eye, same horizon. Each slot is shot orthographically with the width the perspective lens would see at the
+    slot's distance, so every layer is a flat 2D sheet (no side faces) at the right size. f = overscan (wider, same centre)."""
+    cam.data.ortho_scale = 2 * fw(slot if slot in SLOTS else "L3") * f; cam.data.shift_y = SHIFT_Y / f
     sc.render.resolution_x = int(W * f * SCALE); sc.render.resolution_y = int(H * SCALE); sc.render.resolution_percentage = 100
     bpy.context.view_layer.update()
 
 
 def anchors(sc, cam):
-    frame(sc, cam, 1.0)
+    frame(sc, cam, 1.0, "L3")
     out = {}
     for o in sc.objects:
         if "anchor" in o:
@@ -531,30 +497,56 @@ def render_layers(sc, cam, name, layers):
         sc.render.image_settings.file_format = "PNG" if PREVIEW else "WEBP"
         if not PREVIEW: sc.render.image_settings.quality = 82
         sc.render.image_settings.color_mode = "RGB" if additive or slot == "L0" else "RGBA"
-        frame(sc, cam, f)
+        frame(sc, cam, f, slot)
         sc.render.filepath = f"{OUT}/kit_{name}_{slot}." + ("png" if PREVIEW else "webp")
         bpy.ops.render.render(write_still=True)
         meta[slot] = {"overscan": f, "additive": additive}
     return meta
 
 
+def gateway_sprite():
+    """One gateway (stone arch + dark opening + a vine), its own sprite: the launcher carousel draws one per entry."""
+    sc = new_scene(); cam = camera(sc); rng = random.Random(5); y = SLOTS["L3"]
+    arch("L3", C["stone"], 0, y, 2.0, 3.0, .3, .4)
+    prism("L3", C["dark"], [(.7, 0)] + ellipse(0, 2.3, .7, .7, 16, 0, 180) + [(-.7, 0)], y + .2, .05, mat=toon(C["dark"], "L3", shade=False))
+    rect("L3", C["stone2"], 0, -.25, 2.4, .25, y - .1, .5)
+    hang("L3", -1.0, 1.0, 3.05, .35, y - .2, rng, 5)
+    anchor("opening", 0, 1.15, 1.2, 1.6, y)
+    cam.location = (0, 0, 1.4); cam.data.ortho_scale = 3.0; cam.data.shift_y = 0
+    sc.render.resolution_x = sc.render.resolution_y = int(360 * SCALE); sc.render.film_transparent = True
+    sc.render.image_settings.file_format = "PNG" if PREVIEW else "WEBP"; sc.render.image_settings.color_mode = "RGBA"
+    if not PREVIEW: sc.render.image_settings.quality = 82
+    bpy.context.view_layer.update()
+    o = next(o for o in sc.objects if o.get("anchor") == "opening")
+    pts = [world_to_camera_view(sc, cam, o.matrix_world @ v.co) for v in o.data.vertices]
+    sc.render.filepath = f"{OUT}/kit_gateway." + ("png" if PREVIEW else "webp"); bpy.ops.render.render(write_still=True)
+    return {"size": [360, 360], "anchors": {"opening": [round(min(p.x for p in pts), 4), round(1 - max(p.y for p in pts), 4),
+                                                         round(max(p.x for p in pts), 4), round(1 - min(p.y for p in pts), 4)]}}
+
+
 path = f"{OUT}/kit.json"
 allm = json.load(open(path)) if os.path.exists(path) else {}
-allm["constants"] = {"frame": [W, H], "camZ": CAM_Z, "lens": LENS, "shiftY": SHIFT_Y, "slots": SLOTS, "globalPan": GLOBAL_PAN,
-                     "pageLag": PAGE_LAG, "pages": PAGES, "haze": HAZE, "focal": FOCAL, "horizon": 0.5 + SHIFT_Y * 2}
-allm.setdefault("scenes", {})
+allm["constants"] = {"frame": [W, H], "camZ": CAM_Z, "shiftY": SHIFT_Y, "slots": SLOTS, "pageSlots": PAGE_SLOTS, "worldSlots": WORLD_SLOTS,
+                     "globalPan": GLOBAL_PAN, "pageLag": PAGE_LAG, "pages": PAGES, "haze": HAZE, "focal": FOCAL, "horizon": 0.5 + SHIFT_Y * 2}
+allm["scenes"] = {k: v for k, v in allm.get("scenes", {}).items() if k in SCENES}   # dropped pages leave no stale entries
+allm.setdefault("sprites", {})
 if not ONLY or "world" in ONLY:
     sc = new_scene(); cam = camera(sc); world()
-    allm["world"] = render_layers(sc, cam, "world", [("L0", 1 + GLOBAL_PAN["L0"] * (PAGES - 1)), ("L1", 1 + GLOBAL_PAN["L1"] * (PAGES - 1))])
+    allm["world"] = render_layers(sc, cam, "world", [(s_, 1 + GLOBAL_PAN[s_] * (PAGES - 1)) for s_ in WORLD_SLOTS])
+if not ONLY or "gateway" in ONLY:
+    allm["sprites"]["gateway"] = gateway_sprite()
+OVERSCAN = {"L2": 1 + abs(PAGE_LAG["L2"]) * 2, "L3": 1.0, "L4": 1 + PAGE_LAG["L4"] * 2, "light": 1.0}
 for n, build in SCENES.items():
     if ONLY and n not in ONLY: continue
     sc = new_scene(); cam = camera(sc); build(random.Random(sum(map(ord, n))))
+    bad = {o.get("slot") for o in sc.objects if "slot" in o} - set(PAGE_SLOTS)
+    assert not bad, f"{n}: art outside the page slots {bad}: merge it into one of {PAGE_SLOTS}"
     for o in sc.objects:   # one shared focal scale: stages, their lights and anchors grow about the ground centre
-        if o.get("slot") in ("L3", "light", "cap") or "anchor" in o:
+        if o.get("slot") in ("L3", "light") or "anchor" in o:
             o.location = (o.location.x * FOCAL, o.location.y, o.location.z * FOCAL); o.scale = (o.scale.x * FOCAL, o.scale.y, o.scale.z * FOCAL)
-    lay = [("L2", 1 + abs(PAGE_LAG["L2"]) * 2), ("L3", 1.0), ("L4", 1 + PAGE_LAG["L4"] * 2), ("light", 1.0)]
-    if any(o.get("slot") == "cap" for o in sc.objects): lay.append(("cap", 1.0))
-    m = render_layers(sc, cam, n, lay)
+    m = render_layers(sc, cam, n, [(s_, OVERSCAN[s_]) for s_ in PAGE_SLOTS])
     allm["scenes"][n] = {"layers": m, "anchors": anchors(sc, cam)}
+for n, v in allm["scenes"].items():
+    assert list(v["layers"]) == PAGE_SLOTS, f"{n}: layers {list(v['layers'])} != {PAGE_SLOTS}"
 json.dump(allm, open(path, "w"), indent=1)
 print("DONE", OUT)

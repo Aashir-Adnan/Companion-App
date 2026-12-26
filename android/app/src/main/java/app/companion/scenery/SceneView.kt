@@ -48,6 +48,8 @@ class LayerFx {
 /** Where the scene's image sits in the container (ContentScale.Crop) and how to map anchors into it. */
 class SceneScope(val comp: Comp, val w: Float, val h: Float, private val density: Float) {
     private val k = maxOf(w / comp.w, h / comp.h)
+    /** Width of the base frame in container px (>= w: the crop only ever cuts the sides or the top and bottom). */
+    val frameW get() = comp.w * k
     /** Point (fractions of the render) in container px. */
     fun at(fx: Float, fy: Float) = Offset((w - comp.w * k) / 2 + fx * comp.w * k, (h - comp.h * k) / 2 + fy * comp.h * k)
     fun rect(name: String): Box? = comp.anchors[name]?.let { cropAnchor(it, comp.w.toFloat(), comp.h.toFloat(), w, h) }

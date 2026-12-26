@@ -55,22 +55,16 @@ class GarageActions(val forget: () -> Unit = {}, val pair: () -> Unit = {}, val 
 
 // ---------- living room ----------
 
-/** Spotify page: the TV shows cover, title, artist and transport; the soundbar is the PC volume; the backlight takes the cover colour. */
+/** Spotify page: a moon window in the ruins. The stone screen shows cover, title, artist and transport; the ledge below is the PC volume; the backlight takes the cover colour. */
 @Composable
 fun LivingPage(m: MediaState, a: MediaActions, active: Boolean) {
-    val t = rememberSceneClock(active)
     val reduced = rememberReducedMotion()
     val glow by animateColorAsState(m.glow?.let { Color(it) } ?: Tokens.Colors.accent, if (reduced) snap() else tween(Tokens.Motion.DurGlow, easing = Tokens.Motion.easeInOut), label = "glow")
     val glowOn by animateFloatAsState(if (m.supported && m.available) 1f else .35f, Motion.spec(reduced, Tokens.Motion.DurMed), label = "glowOn")
-    SceneView(SceneData.living, fx = { l, s ->
-        when (l.name) {
-            "glow" -> { filter = ColorFilter.tint(glow, BlendMode.Modulate); alpha = glowOn }
-            "plant" -> { rot = (wave(t.value, Tokens.Motion.LoopSway) - .5f) * 1.2f; pivot = s.at(l.rect[0] + (l.rect[2] - l.rect[0]) * .3f, l.rect[1] + (l.rect[3] - l.rect[1]) * .6f) }
-        }
-    }) { sc ->
+    KitScene(SceneData.spotify, active, lightTint = glow, lightAlpha = glowOn) { sc ->
         with(sc) {
-            Box(Modifier.anchor("screen"), Alignment.Center) { TvScreen(m, a) }
-            if (m.supported) SoundbarVolume(m.volume, a.volume, Modifier.anchor("volume", minH = 64.dp))
+            Box(Modifier.anchor("focal"), Alignment.Center) { TvScreen(m, a) }
+            if (m.supported) SoundbarVolume(m.volume, a.volume, Modifier.anchor("volume", minH = 56.dp))
         }
     }
 }
@@ -130,7 +124,7 @@ private fun SoundbarVolume(value: Float, onChange: (Float) -> Unit, modifier: Mo
 // ---------- garage ----------
 
 /**
- * Settings page: a garage. Hero = the corkboard listing every registry page with an on/off switch
+ * Settings page: a workshop corner of the ruins. Hero = the notice board listing every registry page with an on/off switch
  * (required pages show a lock). Everything else is a small object on the right: clipboard (guide),
  * plate (version, tap = check), knob (check for updates), monitor (paired PC / pair), pair box, e-stop (hold to forget).
  */
@@ -142,9 +136,7 @@ fun GaragePage(g: GarageState, a: GarageActions, active: Boolean, pages: List<Ho
     val fade by animateFloatAsState(if (gone) 0f else 1f, Motion.spec(reduced, Tokens.Motion.DurMed), finishedListener = { if (gone) { a.forget(); gone = false } }, label = "forget")
     var hint by remember { mutableStateOf(false) }
     LaunchedEffect(hint) { if (hint) { delay(2500); hint = false } }
-    SceneView(SceneData.garage, fx = { l, s ->
-        if (l.name == "cap") { val p = press.value; scale = 1f - .2f * p; pivot = s.center("forget"); dy = p * .005f * s.h; alpha = fade }
-    }) { sc ->
+    KitScene(SceneData.garage, active) { sc ->
         with(sc) {
             PageBoard(pages, g.disabled, a.setPage, Modifier.anchor("board"))
             val dark = Color(0xFF1B1C20)
@@ -173,8 +165,7 @@ fun GaragePage(g: GarageState, a: GarageActions, active: Boolean, pages: List<Ho
             }
             if (g.pc != null) {
                 val r = rect("forget")
-                // inset look: the bezel darkens into the hole as the cap goes in (opacity only)
-                Box(Modifier.anchor("forget").graphicsLayer { alpha = press.value * fade }.background(Brush.radialGradient(listOf(Color.Transparent, Color.Black.copy(alpha = .75f))), CircleShape))
+                EStopCap(press, fade, Modifier.anchor("forget"))
                 HoldButton(null, "Forget this computer", { gone = true }, Modifier.anchor("forget", 56.dp), onTap = { hint = true }, bg = Color.Transparent,
                     fill = press, showFill = false, onCancel = { hint = true })
                 if (hint && r != null) {
@@ -188,7 +179,22 @@ fun GaragePage(g: GarageState, a: GarageActions, active: Boolean, pages: List<Ho
     }
 }
 
-/** The corkboard: one pinned paper card per page; tap a card to switch it. Cards grow to fill the board (2 rows past 4 pages). */
+/**
+ * The e-stop's red cap, flat like the scene: a red disc with a hard darker lower half. Held, it sinks into the gold box
+ * (shrinks and drops, transform only) while a dark socket ring shows around it (opacity only).
+ */
+@Composable
+private fun EStopCap(press: Animatable<Float, androidx.compose.animation.core.AnimationVector1D>, fade: Float, modifier: Modifier) = Canvas(modifier.graphicsLayer {
+    val p = press.value; scaleX = 1f - .2f * p; scaleY = scaleX; translationY = p * size.height * .06f; alpha = fade
+}) {
+    val r = size.minDimension * .44f
+    drawCircle(Color(0xFF7A231C), r * 1.08f, alpha = press.value) // socket
+    drawCircle(Color(0xFFC8463A), r)
+    drawArc(Color(0xFF9C3027), 0f, 180f, true, topLeft = center - Offset(r, r), size = Size(r * 2, r * 2))
+    drawCircle(Color(0xFFC8463A), r * .62f)
+}
+
+/** The notice board: one pinned paper card per page; tap a card to switch it. Cards grow to fill the board (2 rows past 4 pages). */
 @Composable
 private fun PageBoard(pages: List<HomePage>, disabled: Set<String>, setPage: (String, Boolean) -> Unit, modifier: Modifier) = BoxWithConstraints(modifier.padding(10.dp)) {
     val cols = if (pages.size <= 4) pages.size.coerceAtLeast(1) else (pages.size + 1) / 2

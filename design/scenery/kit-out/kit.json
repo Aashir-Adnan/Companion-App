@@ -5,7 +5,6 @@
    900
   ],
   "camZ": 1.6,
-  "lens": 35.0,
   "shiftY": 0.06,
   "slots": {
    "L0": 220.0,
@@ -14,6 +13,16 @@
    "L3": 18.0,
    "L4": 5.0
   },
+  "pageSlots": [
+   "L2",
+   "light",
+   "L3",
+   "L4"
+  ],
+  "worldSlots": [
+   "L0",
+   "L1"
+  ],
   "globalPan": {
    "L0": 0.06,
    "L1": 0.2
@@ -24,7 +33,7 @@
    "L4": 0.12,
    "light": 0.0
   },
-  "pages": 8,
+  "pages": 7,
   "haze": {
    "L0": 0.0,
    "L1": 0.62,
@@ -42,6 +51,10 @@
      "overscan": 1.3599999999999999,
      "additive": false
     },
+    "light": {
+     "overscan": 1.0,
+     "additive": true
+    },
     "L3": {
      "overscan": 1.0,
      "additive": false
@@ -49,18 +62,14 @@
     "L4": {
      "overscan": 1.24,
      "additive": false
-    },
-    "light": {
-     "overscan": 1.0,
-     "additive": true
     }
    },
    "anchors": {
     "focal": [
-     0.3054,
-     0.2353,
-     0.6946,
-     0.6244
+     0.2402,
+     0.1328,
+     0.7598,
+     0.6243
     ]
    }
   },
@@ -70,6 +79,10 @@
      "overscan": 1.3599999999999999,
      "additive": false
     },
+    "light": {
+     "overscan": 1.0,
+     "additive": true
+    },
     "L3": {
      "overscan": 1.0,
      "additive": false
@@ -77,24 +90,20 @@
     "L4": {
      "overscan": 1.24,
      "additive": false
-    },
-    "light": {
-     "overscan": 1.0,
-     "additive": true
     }
    },
    "anchors": {
     "focal": [
-     0.3199,
-     0.2497,
-     0.6801,
-     0.6244
+     0.2683,
+     0.1749,
+     0.7317,
+     0.6103
     ],
     "volume": [
-     0.3546,
-     0.7141,
-     0.6454,
-     0.7588
+     0.3174,
+     0.6973,
+     0.6826,
+     0.7423
     ]
    }
   },
@@ -104,6 +113,10 @@
      "overscan": 1.3599999999999999,
      "additive": false
     },
+    "light": {
+     "overscan": 1.0,
+     "additive": true
+    },
     "L3": {
      "overscan": 1.0,
      "additive": false
@@ -111,18 +124,14 @@
     "L4": {
      "overscan": 1.24,
      "additive": false
-    },
-    "light": {
-     "overscan": 1.0,
-     "additive": true
     }
    },
    "anchors": {
     "focal": [
-     0.391,
-     0.1523,
-     0.609,
-     0.5882
+     0.3947,
+     0.1679,
+     0.6053,
+     0.5892
     ]
    }
   },
@@ -132,6 +141,10 @@
      "overscan": 1.3599999999999999,
      "additive": false
     },
+    "light": {
+     "overscan": 1.0,
+     "additive": true
+    },
     "L3": {
      "overscan": 1.0,
      "additive": false
@@ -139,18 +152,14 @@
     "L4": {
      "overscan": 1.24,
      "additive": false
-    },
-    "light": {
-     "overscan": 1.0,
-     "additive": true
     }
    },
    "anchors": {
     "focal": [
-     0.3483,
-     0.2417,
-     0.6517,
-     0.6461
+     0.3525,
+     0.2522,
+     0.6475,
+     0.6454
     ]
    }
   },
@@ -160,33 +169,9 @@
      "overscan": 1.3599999999999999,
      "additive": false
     },
-    "L3": {
-     "overscan": 1.0,
-     "additive": false
-    },
-    "L4": {
-     "overscan": 1.24,
-     "additive": false
-    },
     "light": {
      "overscan": 1.0,
      "additive": true
-    }
-   },
-   "anchors": {
-    "focal": [
-     0.1967,
-     0.3356,
-     0.8033,
-     0.6822
-    ]
-   }
-  },
-  "clip": {
-   "layers": {
-    "L2": {
-     "overscan": 1.3599999999999999,
-     "additive": false
     },
     "L3": {
      "overscan": 1.0,
@@ -195,18 +180,14 @@
     "L4": {
      "overscan": 1.24,
      "additive": false
-    },
-    "light": {
-     "overscan": 1.0,
-     "additive": true
     }
    },
    "anchors": {
     "focal": [
-     0.4187,
-     0.1959,
-     0.5813,
-     0.5211
+     0.1489,
+     0.1609,
+     0.8511,
+     0.6524
     ]
    }
   },
@@ -216,6 +197,10 @@
      "overscan": 1.3599999999999999,
      "additive": false
     },
+    "light": {
+     "overscan": 1.0,
+     "additive": true
+    },
     "L3": {
      "overscan": 1.0,
      "additive": false
@@ -223,18 +208,14 @@
     "L4": {
      "overscan": 1.24,
      "additive": false
-    },
-    "light": {
-     "overscan": 1.0,
-     "additive": true
     }
    },
    "anchors": {
     "focal": [
-     0.3339,
-     0.2489,
-     0.6661,
-     0.6533
+     0.3385,
+     0.2592,
+     0.6615,
+     0.6524
     ]
    }
   },
@@ -244,6 +225,10 @@
      "overscan": 1.3599999999999999,
      "additive": false
     },
+    "light": {
+     "overscan": 1.0,
+     "additive": true
+    },
     "L3": {
      "overscan": 1.0,
      "additive": false
@@ -251,69 +236,77 @@
     "L4": {
      "overscan": 1.24,
      "additive": false
-    },
-    "light": {
-     "overscan": 1.0,
-     "additive": true
-    },
-    "cap": {
-     "overscan": 1.0,
-     "additive": false
     }
    },
    "anchors": {
     "board": [
-     0.2756,
-     0.2263,
-     0.6231,
-     0.5593
+     0.2823,
+     0.2381,
+     0.6194,
+     0.5611
     ],
     "pair": [
-     0.7137,
-     0.5656,
-     0.7653,
-     0.654
+     0.7036,
+     0.5681,
+     0.7528,
+     0.6524
     ],
     "monitor": [
-     0.707,
-     0.4633,
-     0.7693,
-     0.5366
+     0.6984,
+     0.4698,
+     0.758,
+     0.5401
     ],
     "guide": [
-     0.7094,
-     0.2602,
-     0.7495,
-     0.3622
+     0.7019,
+     0.2732,
+     0.7405,
+     0.3715
     ],
     "plate": [
-     0.7914,
-     0.2471,
-     0.8424,
-     0.2821
+     0.7809,
+     0.2606,
+     0.83,
+     0.2943
     ],
     "check": [
-     0.8038,
-     0.3214,
-     0.83,
-     0.3739
+     0.7928,
+     0.3322,
+     0.8181,
+     0.3828
     ],
     "forget": [
-     0.8031,
-     0.4555,
-     0.8362,
-     0.5216
+     0.7896,
+     0.4628,
+     0.8212,
+     0.526
+    ]
+   }
+  }
+ },
+ "sprites": {
+  "gateway": {
+   "size": [
+    360,
+    360
+   ],
+   "anchors": {
+    "opening": [
+     0.3,
+     0.3167,
+     0.7,
+     0.85
     ]
    }
   }
  },
  "world": {
   "L0": {
-   "overscan": 1.42,
+   "overscan": 1.3599999999999999,
    "additive": false
   },
   "L1": {
-   "overscan": 2.4000000000000004,
+   "overscan": 2.2,
    "additive": false
   }
  }
