@@ -15,28 +15,28 @@ import androidx.compose.ui.unit.dp
 import app.companion.R
 
 /**
- * Claude monitor sprites (flat VectorDrawables from design/scenery/sprites.py). They live inside the
+ * Claude monitor sprites: mascot + statues from design/scenery/mascot.py, pedestal + glow from design/scenery/sprites.py. They live inside the
  * claude scene's "focal" rect, whose bottom edge is the ground line; they are not scene layers.
  */
 object ClaudeArt {
-    /** Avatar frames, all 68x100 (feet about 4 units above the bottom edge), facing right (mirror for left). */
-    val idle = R.drawable.claude_idle
-    val talk = R.drawable.claude_talk
-    val walk = intArrayOf(R.drawable.claude_walk1, R.drawable.claude_walk2, R.drawable.claude_walk3, R.drawable.claude_walk4)
-    val wave = R.drawable.claude_wave
-    val celebrate = R.drawable.claude_celebrate
-    const val AvatarAspect = 68f / 100f
+    /** Avatar = the Claude Code pixel mascot in a chiton + laurel (design/scenery/mascot.py), 72x56, feet on the bottom edge, facing right (mirror for left). */
+    val idle = R.drawable.mascot_idle
+    val talk = R.drawable.mascot_talk
+    val walk = intArrayOf(R.drawable.mascot_walk1, R.drawable.mascot_walk2, R.drawable.mascot_walk3, R.drawable.mascot_walk4)
+    val wave = R.drawable.mascot_wave
+    val celebrate = R.drawable.mascot_celebrate
+    const val AvatarAspect = 72f / 56f
     /** One walk frame per this many ms (4 frames, about two steps a second at 0.06 stage widths/s). */
     const val WalkFrameMs = 140
 
-    /** Statue poses, 64x114, feet 2 units above the bottom edge: stand it on the pedestal's top centre. */
-    val statue = R.drawable.claude_statue
-    val statueRaised = R.drawable.claude_statue_raised   // waiting: needs you
-    val statueChisel = R.drawable.claude_statue_chisel   // working
-    val statueCrack = R.drawable.claude_statue_crack     // error: overlay drawn on top of any pose, same size
-    const val StatueAspect = 64f / 114f
+    /** Statue poses: the mascot in marble, 72x56, feet on the bottom edge: stand it on the pedestal's top centre. */
+    val statue = R.drawable.mascot_statue
+    val statueRaised = R.drawable.mascot_statue_raised   // waiting: needs you
+    val statueChisel = R.drawable.mascot_statue_chisel   // working
+    val statueCrack = R.drawable.mascot_statue_crack     // error: overlay drawn on top of any pose, same size
+    const val StatueAspect = 72f / 56f
     /** Statue width as a fraction of the pedestal width. */
-    const val StatueOnPedestal = .5f
+    const val StatueOnPedestal = .7f
 
     /** Pedestal 124x64 (top surface 2 units down); the plaque (folder name) sits at [Plaque] as fractions of the pedestal. */
     val pedestal = R.drawable.claude_pedestal

@@ -17,9 +17,9 @@ object Kit {
     /** Shared panoramas drawn once behind the pager. */
     val WorldSlots = listOf("L0", "L1")
     /** Per-page layers: extra shift in page widths at a full page of swipe (negative = lags behind the page). */
-    val PageLag = mapOf("L2" to -0.1800f, "L3" to 0.0000f, "L4" to 0.1200f, "light" to 0.0000f)
+    val PageLag = mapOf("L2" to -0.3400f, "L3" to 0.0000f, "L4" to 0.3800f, "light" to 0.0000f)
     /** World panoramas: page widths moved per page swiped. */
-    val WorldPan = mapOf("L0" to 0.0600f, "L1" to 0.2000f)
+    val WorldPan = mapOf("L0" to 0.0250f, "L1" to 0.0900f)
     /** The panoramas are wide enough for this many pages. */
     const val Pages = 7
     /** Horizon line, fraction of the frame height from the top. */
@@ -28,49 +28,49 @@ object Kit {
 
 object SceneData {
     val world = listOf(
-        Layer("L0", R.drawable.kit_world_l0, floatArrayOf(0f, 0f, 1.3600f, 1f), false),
-        Layer("L1", R.drawable.kit_world_l1, floatArrayOf(0f, 0f, 2.2000f, 1f), false))
+        Layer("L0", R.drawable.kit_world_l0, floatArrayOf(0f, 0f, 1.1500f, 1f), false),
+        Layer("L1", R.drawable.kit_world_l1, floatArrayOf(0f, 0f, 1.5400f, 1f), false))
     val soundboard = Comp(1800, 900, listOf(
-        Layer("L2", R.drawable.kit_soundboard_l2, floatArrayOf(-0.1800f, 0.0333f, 1.1800f, 1.0000f), false),
-        Layer("light", R.drawable.kit_soundboard_light, floatArrayOf(0.0656f, 0.0000f, 0.8878f, 0.8367f), true),
-        Layer("L3", R.drawable.kit_soundboard_l3, floatArrayOf(0.0000f, 0.0300f, 1.0000f, 1.0000f), false),
-        Layer("L4", R.drawable.kit_soundboard_l4, floatArrayOf(-0.1200f, 0.0000f, 1.1200f, 1.0000f), false)),
+        Layer("L2", R.drawable.kit_soundboard_l2, floatArrayOf(-0.3400f, 0.0456f, 1.3400f, 1.0000f), false),
+        Layer("light", R.drawable.kit_soundboard_light, floatArrayOf(0.1122f, 0.0000f, 0.8878f, 0.1978f), true),
+        Layer("L3", R.drawable.kit_soundboard_l3, floatArrayOf(0.0000f, 0.0178f, 1.0000f, 1.0000f), false),
+        Layer("L4", R.drawable.kit_soundboard_l4, floatArrayOf(-0.3800f, 0.0000f, 1.3800f, 1.0000f), false)),
         mapOf("focal" to floatArrayOf(0.2402f, 0.1328f, 0.7598f, 0.6243f)))
     val spotify = Comp(1800, 900, listOf(
-        Layer("L2", R.drawable.kit_spotify_l2, floatArrayOf(-0.1800f, 0.0000f, 1.1800f, 1.0000f), false),
+        Layer("L2", R.drawable.kit_spotify_l2, floatArrayOf(-0.3400f, 0.0456f, 1.3400f, 1.0000f), false),
         Layer("light", R.drawable.kit_spotify_light, floatArrayOf(0.1544f, 0.0000f, 0.8456f, 0.8167f), true),
         Layer("L3", R.drawable.kit_spotify_l3, floatArrayOf(0.0000f, 0.1033f, 1.0000f, 1.0000f), false),
-        Layer("L4", R.drawable.kit_spotify_l4, floatArrayOf(-0.1200f, 0.0000f, 1.1200f, 1.0000f), false)),
+        Layer("L4", R.drawable.kit_spotify_l4, floatArrayOf(-0.3800f, 0.0000f, 1.3800f, 1.0000f), false)),
         mapOf("focal" to floatArrayOf(0.2683f, 0.1749f, 0.7317f, 0.6103f), "volume" to floatArrayOf(0.3174f, 0.6973f, 0.6826f, 0.7423f)))
     val clock = Comp(1800, 900, listOf(
-        Layer("L2", R.drawable.kit_clock_l2, floatArrayOf(-0.1800f, 0.0000f, 1.1800f, 1.0000f), false),
-        Layer("light", R.drawable.kit_clock_light, floatArrayOf(0.2528f, 0.5033f, 0.7478f, 0.7622f), true),
+        Layer("L2", R.drawable.kit_clock_l2, floatArrayOf(-0.3400f, 0.0456f, 1.3400f, 1.0000f), false),
+        Layer("light", R.drawable.kit_clock_light, floatArrayOf(0.2456f, 0.3967f, 0.7544f, 0.6844f), true),
         Layer("L3", R.drawable.kit_clock_l3, floatArrayOf(0.0000f, 0.1300f, 1.0000f, 1.0000f), false),
-        Layer("L4", R.drawable.kit_clock_l4, floatArrayOf(-0.1200f, 0.0000f, 1.1200f, 1.0000f), false)),
+        Layer("L4", R.drawable.kit_clock_l4, floatArrayOf(-0.3800f, 0.0000f, 1.3800f, 1.0000f), false)),
         mapOf("focal" to floatArrayOf(0.3947f, 0.1679f, 0.6053f, 0.5892f)))
     val claude = Comp(1800, 900, listOf(
-        Layer("L2", R.drawable.kit_claude_l2, floatArrayOf(-0.1800f, 0.1411f, 1.1800f, 1.0000f), false),
+        Layer("L2", R.drawable.kit_claude_l2, floatArrayOf(-0.3400f, 0.0456f, 1.3400f, 1.0000f), false),
         Layer("light", R.drawable.kit_claude_light, floatArrayOf(0.0000f, 0.0000f, 1.0000f, 0.9078f), true),
-        Layer("L3", R.drawable.kit_claude_l3, floatArrayOf(0.0000f, 0.0556f, 1.0000f, 1.0000f), false),
-        Layer("L4", R.drawable.kit_claude_l4, floatArrayOf(-0.1200f, 0.0000f, 1.1200f, 1.0000f), false)),
+        Layer("L3", R.drawable.kit_claude_l3, floatArrayOf(0.0000f, 0.4778f, 1.0000f, 1.0000f), false),
+        Layer("L4", R.drawable.kit_claude_l4, floatArrayOf(-0.3800f, 0.0000f, 1.3800f, 1.0000f), false)),
         mapOf("focal" to floatArrayOf(0.1138f, 0.1047f, 0.8862f, 0.6665f)))
     val launcher = Comp(1800, 900, listOf(
-        Layer("L2", R.drawable.kit_launcher_l2, floatArrayOf(-0.1800f, 0.0867f, 1.1800f, 1.0000f), false),
-        Layer("light", R.drawable.kit_launcher_light, floatArrayOf(0.0417f, 0.0000f, 0.9583f, 0.2244f), true),
-        Layer("L3", R.drawable.kit_launcher_l3, floatArrayOf(0.0000f, 0.0689f, 1.0000f, 1.0000f), false),
-        Layer("L4", R.drawable.kit_launcher_l4, floatArrayOf(-0.1200f, 0.0000f, 1.1200f, 1.0000f), false)),
+        Layer("L2", R.drawable.kit_launcher_l2, floatArrayOf(-0.3400f, 0.0456f, 1.3400f, 1.0000f), false),
+        Layer("light", R.drawable.kit_launcher_light, floatArrayOf(0.0411f, 0.0000f, 0.9583f, 0.2000f), true),
+        Layer("L3", R.drawable.kit_launcher_l3, floatArrayOf(0.0000f, 0.0211f, 1.0000f, 1.0000f), false),
+        Layer("L4", R.drawable.kit_launcher_l4, floatArrayOf(-0.3800f, 0.0000f, 1.3800f, 1.0000f), false)),
         mapOf("focal" to floatArrayOf(0.1489f, 0.1609f, 0.8511f, 0.6524f)))
     val league = Comp(1800, 900, listOf(
-        Layer("L2", R.drawable.kit_league_l2, floatArrayOf(-0.1800f, 0.0711f, 1.1800f, 1.0000f), false),
-        Layer("light", R.drawable.kit_league_light, floatArrayOf(0.1344f, 0.0000f, 0.8178f, 0.8367f), true),
+        Layer("L2", R.drawable.kit_league_l2, floatArrayOf(-0.3400f, 0.0456f, 1.3400f, 1.0000f), false),
+        Layer("light", R.drawable.kit_league_light, floatArrayOf(0.1344f, 0.0000f, 0.8172f, 0.8378f), true),
         Layer("L3", R.drawable.kit_league_l3, floatArrayOf(0.0000f, 0.0733f, 1.0000f, 1.0000f), false),
-        Layer("L4", R.drawable.kit_league_l4, floatArrayOf(-0.1200f, 0.0000f, 1.1200f, 1.0000f), false)),
+        Layer("L4", R.drawable.kit_league_l4, floatArrayOf(-0.3800f, 0.0000f, 1.3800f, 1.0000f), false)),
         mapOf("focal" to floatArrayOf(0.3385f, 0.2592f, 0.6615f, 0.6524f)))
     val garage = Comp(1800, 900, listOf(
-        Layer("L2", R.drawable.kit_garage_l2, floatArrayOf(-0.1800f, 0.1478f, 1.1800f, 1.0000f), false),
-        Layer("light", R.drawable.kit_garage_light, floatArrayOf(0.1256f, 0.0000f, 0.2556f, 0.1522f), true),
+        Layer("L2", R.drawable.kit_garage_l2, floatArrayOf(-0.3400f, 0.0456f, 1.3400f, 1.0000f), false),
+        Layer("light", R.drawable.kit_garage_light, floatArrayOf(0.1261f, 0.0000f, 0.2556f, 0.1289f), true),
         Layer("L3", R.drawable.kit_garage_l3, floatArrayOf(0.0000f, 0.0000f, 1.0000f, 1.0000f), false),
-        Layer("L4", R.drawable.kit_garage_l4, floatArrayOf(-0.1200f, 0.0000f, 1.1200f, 1.0000f), false)),
+        Layer("L4", R.drawable.kit_garage_l4, floatArrayOf(-0.3800f, 0.0000f, 1.3800f, 1.0000f), false)),
         mapOf("board" to floatArrayOf(0.1946f, 0.1328f, 0.6369f, 0.5892f), "check" to floatArrayOf(0.7928f, 0.3322f, 0.8181f, 0.3828f), "forget" to floatArrayOf(0.7896f, 0.4628f, 0.8212f, 0.5260f), "guide" to floatArrayOf(0.7019f, 0.2732f, 0.7405f, 0.3715f), "monitor" to floatArrayOf(0.6984f, 0.4698f, 0.7580f, 0.5401f), "pair" to floatArrayOf(0.7036f, 0.5681f, 0.7528f, 0.6524f), "plate" to floatArrayOf(0.7703f, 0.2564f, 0.8405f, 0.2985f)))
     /** Every page scene by id. */
     val scenes = mapOf("soundboard" to soundboard, "spotify" to spotify, "clock" to clock, "claude" to claude, "launcher" to launcher, "league" to league, "garage" to garage)
