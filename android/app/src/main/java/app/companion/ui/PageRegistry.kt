@@ -31,6 +31,7 @@ class HomePage(val id: String, val title: String, val icon: Int, val required: B
 val HomePages: List<HomePage> = listOf(
     HomePage("club", "Soundboard", R.drawable.ic_soundboard) { h, active -> ClubPage(h.deck, h.deckActions, active) },
     HomePage("living", "Spotify", R.drawable.ic_music) { h, active -> LivingPage(h.media, h.mediaActions, active) },
+    HomePage("launch", "Launch", R.drawable.ic_launch) { h, active -> LaunchPage(h.launch, h.launchActions, active) },
     HomePage("garage", "Settings", R.drawable.ic_settings, required = true) { h, active -> GaragePage(h.garage, h.garageActions, active) },
 )
 

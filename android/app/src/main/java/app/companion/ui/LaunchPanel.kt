@@ -5,9 +5,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.pager.HorizontalPager
-import androidx.compose.foundation.pager.PagerState
-import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.OutlinedTextField
@@ -16,9 +14,6 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -26,9 +21,11 @@ import androidx.compose.ui.unit.sp
 import app.companion.R
 import app.companion.launch.ItemState
 import app.companion.launch.LaunchState
+import app.companion.scenery.GatewayCarousel
+import app.companion.scenery.KitScene
+import app.companion.scenery.SceneData
 import app.companion.ui.theme.Tokens
 import kotlinx.coroutines.launch
-import kotlin.math.abs
 
 /** Everything the launch page can do. Each maps to a protocol message that carries ids or a link, never a path. */
 class LaunchActions(
@@ -54,69 +51,53 @@ fun launchStatus(s: ItemState?, error: String?): String = when (s) {
     null -> ""
 }
 
-/** Slot in the carousel after the last entry is the "add" gateway. */
-fun addSlot(st: LaunchState) = st.launchers.size
-
 /**
- * Centre component of the launch page (scenery comes from the shared scene kit): a carousel of gateways, selected one in the centre.
- * Tap the centred gateway to launch it, tap a neighbour to bring it to the centre. The last slot adds a gateway; hold the bin to remove.
+ * The launch page: the shared launcher scene with the gateway carousel on its focal terrace. Tap the centred gateway to
+ * launch it, tap a neighbour to bring it to the centre, the ghost gateway at the end adds one. Hold the bin to remove.
+ * Taps send an id from the PC's catalog, nothing else.
  */
 @Composable
-fun LaunchPanel(st: LaunchState, a: LaunchActions, connected: Boolean = true, modifier: Modifier = Modifier) {
-    val slots = st.launchers.size + 1
-    val pager = rememberPagerState { slots }
-    val scope = rememberCoroutineScope()
+fun LaunchPage(st: LaunchState, a: LaunchActions, active: Boolean, connected: Boolean = true) {
+    val list = rememberLazyListState()
+    var sel by remember { mutableIntStateOf(0) }
     var adding by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
     val busy = st.running != null || !connected
-    val sel = st.launchers.getOrNull(pager.currentPage)
-    Box(modifier) {
-        Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-            BoxWithConstraints(Modifier.fillMaxWidth()) {
-                val item = 112.dp
-                HorizontalPager(pager, contentPadding = PaddingValues(horizontal = (maxWidth - item) / 2), pageSize = androidx.compose.foundation.pager.PageSize.Fixed(item), pageSpacing = Tokens.Space.md,
-                    modifier = Modifier.fillMaxWidth()) { i ->
-                    val l = st.launchers.getOrNull(i)
-                    val centred = i == pager.currentPage
-                    val dist = abs(pager.currentPage - i + pager.currentPageOffsetFraction).coerceAtMost(2f)
-                    Column(Modifier.graphicsLayer { val k = 1f - .22f * dist; scaleX = k; scaleY = k; alpha = 1f - .3f * dist }.fillMaxWidth(),
-                        horizontalAlignment = Alignment.CenterHorizontally) {
-                        val s = l?.let { st.progress[it.id] }
-                        Box(Modifier.size(item).clip(CircleShape).background(Deck.panel).semantics { contentDescription = l?.name ?: "Add a gateway" }
-                            .clickable(enabled = connected) {
-                                when {
-                                    !centred -> scope.launch { pager.animateScrollToPage(i) }
-                                    l == null -> { a.offers(); adding = true }
-                                    !busy -> a.run(l.id)
-                                }
-                            }, Alignment.Center) {
-                            when {
-                                l == null -> Ic(R.drawable.ic_plus, tint = Tokens.Colors.accentBright, size = 40.dp)
-                                s == ItemState.Launching -> Spinner(Modifier.size(40.dp))
-                                else -> Ic(launchIcon(l.icon), size = 44.dp, tint = when (s) { ItemState.Failed -> Deck.danger; ItemState.Launched, ItemState.AlreadyRunning -> Tokens.Colors.success; else -> Tokens.Colors.accentBright })
-                            }
+    val cur = st.launchers.getOrNull(sel)
+    Box(Modifier.fillMaxSize()) {
+        KitScene(SceneData.launcher, active) { sc ->
+            with(sc) {
+                Box(Modifier.anchor("focal")) {
+                    GatewayCarousel(st.launchers.size, Modifier.fillMaxSize(), list, onSelect = { sel = it },
+                        onActivate = { if (!busy) a.run(st.launchers[it].id) }, desc = { st.launchers[it].name }, key = { st.launchers[it].id },
+                        onAdd = if (connected) ({ a.offers(); adding = true }) else null,
+                        addContent = { Ic(R.drawable.ic_plus, tint = Deck.dim, size = 32.dp) }) { i ->
+                        val l = st.launchers[i]
+                        val s = st.progress[l.id]
+                        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+                            if (s == ItemState.Launching) Spinner(Modifier.size(28.dp))
+                            else Ic(launchIcon(l.icon), size = 28.dp, tint = when (s) { ItemState.Failed -> Deck.danger; ItemState.Launched, ItemState.AlreadyRunning -> Tokens.Colors.success; else -> Tokens.Colors.accentBright })
+                            Text(l.name, color = Deck.text, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            val line = launchStatus(s, st.errors[l.id])
+                            if (line.isNotEmpty()) Text(line, color = if (s == ItemState.Failed) Deck.danger else Deck.dim, fontSize = 9.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
+                    }
+                    if (cur != null) Row(Modifier.align(Alignment.BottomCenter), horizontalArrangement = Arrangement.spacedBy(Tokens.Space.md), verticalAlignment = Alignment.CenterVertically) {
+                        IconBtn(R.drawable.ic_skip_back, "Move earlier", { a.move(cur.id, -1); scope.launch { list.animateScrollToItem((sel - 1).coerceAtLeast(0)) } }, ghost = true, size = 48.dp)
+                        HoldButton(R.drawable.ic_trash, "Remove ${cur.name}", { a.remove(cur.id) })
+                        IconBtn(R.drawable.ic_skip_forward, "Move later", { a.move(cur.id, 1); scope.launch { list.animateScrollToItem((sel + 1).coerceAtMost(st.launchers.size - 1)) } }, ghost = true, size = 48.dp)
                     }
                 }
             }
-            Spacer(Modifier.height(Tokens.Space.md))
-            Text(sel?.name ?: "Add", color = Deck.text, fontSize = 16.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            val line = when {
-                !connected -> "PC not connected"
-                sel != null && st.progress[sel.id] != null -> launchStatus(st.progress[sel.id], st.errors[sel.id])
-                st.result?.code == "too-fast" -> "One moment…"
-                sel == null -> "Add an app or a link"
-                else -> "Tap to open"
-            }
-            Text(line, color = if (sel != null && st.progress[sel.id] == ItemState.Failed) Deck.danger else Deck.dim, fontSize = 12.sp, textAlign = TextAlign.Center)
-            Spacer(Modifier.height(Tokens.Space.sm))
-            if (sel != null) Row(horizontalArrangement = Arrangement.spacedBy(Tokens.Space.lg), verticalAlignment = Alignment.CenterVertically) {
-                val i = pager.currentPage
-                IconBtn(R.drawable.ic_skip_back, "Move earlier", { a.move(sel.id, -1); scope.launch { pager.animateScrollToPage((i - 1).coerceAtLeast(0)) } }, ghost = true, size = 48.dp)
-                HoldButton(R.drawable.ic_trash, "Remove ${sel.name}", { a.remove(sel.id) })
-                IconBtn(R.drawable.ic_skip_forward, "Move later", { a.move(sel.id, 1); scope.launch { pager.animateScrollToPage((i + 1).coerceAtMost(st.launchers.size - 1)) } }, ghost = true, size = 48.dp)
-            }
-            if (st.lastOp?.ok == false) Text(st.lastOp.error ?: "That didn't work", color = Deck.danger, fontSize = 12.sp, modifier = Modifier.clickable { a.clearOp() })
         }
+        val note = when {
+            !connected -> "PC not connected"
+            st.result?.code == "too-fast" -> "One moment…"
+            st.lastOp?.ok == false -> st.lastOp.error ?: "That didn't work"
+            st.launchers.isEmpty() -> "Add an app or a link"
+            else -> null
+        }
+        if (note != null && !adding) Text(note, color = Deck.dim, fontSize = 12.sp, textAlign = TextAlign.Center, modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = Tokens.Space.lg).clickable { a.clearOp() })
         if (adding) AddGateway(st, a) { adding = false; a.clearOp() }
     }
 }
