@@ -67,7 +67,8 @@ fun claudeColor(k: ClaudeKind?): Color = when (k) {
 }
 
 private const val STATUE_STEP = .27f // neighbour spacing, fraction of the stage width
-private const val PEDESTAL_W = .22f   // pedestal width, fraction of the stage width (centre statue; neighbours scale down)
+private const val AVATAR_H = .22f      // avatar height, fraction of the stage; pedestals stand above this floor lane so he never covers a plaque
+private const val PEDESTAL_W = .2f   // pedestal width, fraction of the stage width (centre statue; neighbours scale down)
 private val ParchmentInk = Color(0xFF3A2E28)
 
 /**
@@ -128,7 +129,7 @@ private fun Stage(view: CarouselView, st: State<AvatarState>, clock: State<Long>
         else offsets.forEach { (s, o) -> Statue(s, o, w, h, slide, true, second) }
 
         // avatar on the ground line, in front of the pedestals (feet 6dp below the edge like the sprite's own padding)
-        val aH = h * .26f; val aW = aH * ClaudeArt.AvatarAspect
+        val aH = h * AVATAR_H; val aW = aH * ClaudeArt.AvatarAspect
         val avatarDesc = stringResource(R.string.claude_avatar_desc)
         Box(Modifier.offset(y = h - aH + 6.dp).size(aW, aH).graphicsLayer { translationX = st.value.x * with(d) { w.toPx() } - with(d) { aW.toPx() } / 2 }
             .semantics { contentDescription = avatarDesc }
@@ -152,7 +153,7 @@ private fun BoxWithConstraintsScope.Statue(s: ClaudeSession?, o: Int, w: android
     val idle = s == null || s.kind == ClaudeKind.Idle
     val label = s?.let { stringResource(claudeLabelRes(it.kind)) }
     val desc = if (s == null) stringResource(R.string.claude_empty_pedestal) else stringResource(R.string.claude_state_desc, s.name, label!!)
-    Box(Modifier.offset(x = w * (.5f + o * STATUE_STEP) - pw / 2, y = h - ph - sh * 1.05f).size(pw, ph + sh * 1.05f)
+    Box(Modifier.offset(x = w * (.5f + o * STATUE_STEP) - pw / 2, y = h - ph - sh * 1.05f - (h * AVATAR_H - ph * .25f)).size(pw, ph + sh * 1.05f)
         .graphicsLayer { translationX = slide.value * STATUE_STEP * with(d) { w.toPx() }; alpha = a }
         .semantics { contentDescription = desc }) {
         // glow behind the statue: tinted by state, plain dim marble for idle / empty
