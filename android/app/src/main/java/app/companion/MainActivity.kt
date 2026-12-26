@@ -45,7 +45,7 @@ class MainActivity : ComponentActivity() {
         if (intent.action == UsbManager.ACTION_USB_ACCESSORY_ATTACHED) app.link.restart()
     }
 
-    private enum class Page { Main, Settings, Pair, Guide }
+    private enum class Page { Main, Settings, Pair, Guide, Credits }
 
     @Composable
     private fun Root() {
@@ -121,7 +121,7 @@ class MainActivity : ComponentActivity() {
         }; Unit }
         val garage = GarageState(store.load()?.name, (state as? LinkState.Connected)?.via, BuildConfig.VERSION_NAME, upToDate, checking, disabled)
         val garageActions = remember { GarageActions({ store.clear(); link.restart(); page = Page.Main }, { page = Page.Pair }, { page = Page.Guide }, { checkNow() },
-            { id, on -> disabled = if (on) disabled - id else disabled + id; store.disabledPages = disabled }) }
+            { id, on -> disabled = if (on) disabled - id else disabled + id; store.disabledPages = disabled }, credits = { page = Page.Credits }) }
         val deckActions = remember { DeckActions(link.soundDeck) }
         val mediaActions = remember { MediaActions(link.media) }
         val host = PageHost(deck, deckActions, media, mediaActions, garage, garageActions)
@@ -137,6 +137,7 @@ class MainActivity : ComponentActivity() {
                     page == Page.Pair -> { bannerAt = Alignment.BottomEnd; PairFlow({ store.save(it); justPaired = true; page = Page.Main; link.restart() }, startScanning = true, onClose = { page = Page.Main }) }
                     page == Page.Guide -> { bannerAt = Alignment.BottomCenter; guide({ page = Page.Pair }, { page = Page.Main }) } // stepper + close on top, next bottom-right
                     page == Page.Settings -> GaragePage(garage, garageActions, active = true) // from the checklist, outside the pager
+                    page == Page.Credits -> CreditsScreen { page = Page.Main }
                     state is LinkState.NotPaired && !onboarded -> { bannerAt = Alignment.BottomCenter; guide({ store.onboarded = true; onboarded = true; scanNow = true }, { store.onboarded = true; onboarded = true }) }
                     state is LinkState.NotPaired -> { bannerAt = Alignment.BottomEnd; PairFlow({ store.save(it); justPaired = true; link.restart() }, startScanning = scanNow) }
                     state is LinkState.Connecting && justPaired && rows.none { it.status == StageStatus.Bad } -> PairingWaitScreen(pc) { store.clear(); justPaired = false; link.restart() }

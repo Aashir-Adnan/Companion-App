@@ -19,6 +19,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.RoundRect
@@ -28,6 +29,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
 import app.companion.Pairing
@@ -45,8 +47,9 @@ fun PairFlow(onPaired: (Pairing) -> Unit, startScanning: Boolean = false, onClos
     var scanning by remember { mutableStateOf(startScanning) }
     var dev by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
+    val badCode = stringResource(R.string.not_kon_code)
     if (scanning) {
-        ScanScreen(onFound = { onPaired(it) }, onBadCode = { error = "Not a Kön code" }, onCancel = { error = null; if (onClose != null) onClose() else scanning = false })
+        ScanScreen(onFound = { onPaired(it) }, onBadCode = { error = badCode }, onCancel = { error = null; if (onClose != null) onClose() else scanning = false })
     } else {
         NotPairedScreen(onScan = { error = null; scanning = true }, onDev = { dev = true }, error = error)
         if (dev) DevDialog({ dev = false }) { dev = false; onPaired(it) }
@@ -57,15 +60,15 @@ fun PairFlow(onPaired: (Pairing) -> Unit, startScanning: Boolean = false, onClos
 fun DevDialog(onDismiss: () -> Unit, onPaired: (Pairing) -> Unit) {
     var hp by remember { mutableStateOf("") }
     var secret by remember { mutableStateOf("") }
-    AlertDialog(onDismissRequest = onDismiss, title = { Text("TCP dev transport") },
+    AlertDialog(onDismissRequest = onDismiss, title = { Text(stringResource(R.string.dev_title)) },
         text = { Column {
-            OutlinedTextField(hp, { hp = it }, label = { Text("host:port (10.0.2.2:5555)") }, singleLine = true)
-            OutlinedTextField(secret, { secret = it }, label = { Text("secret (base64url)") }, singleLine = true)
+            OutlinedTextField(hp, { hp = it }, label = { Text(stringResource(R.string.dev_host)) }, singleLine = true)
+            OutlinedTextField(secret, { secret = it }, label = { Text(stringResource(R.string.dev_secret)) }, singleLine = true)
         } },
         confirmButton = { TextButton({
             runCatching { Pairing("dev", "", B64.dec(secret.trim()), hp.trim()) }.getOrNull()?.let(onPaired)
-        }) { Text("Connect") } },
-        dismissButton = { TextButton(onDismiss) { Text("Cancel") } })
+        }) { Text(stringResource(R.string.dev_connect)) } },
+        dismissButton = { TextButton(onDismiss) { Text(stringResource(R.string.cancel)) } })
 }
 
 @Composable
@@ -89,9 +92,8 @@ private fun ScanScreen(onFound: (Pairing) -> Unit, onBadCode: () -> Unit, onCanc
             if (found == null) { val p = Pairing.parse(t); if (p != null) found = p else { bad = true; onBadCode() } }
         }
         Viewfinder(ok = found != null, bad = bad)
-        IconBtn(R.drawable.ic_close, "Close", onCancel, Modifier.align(Alignment.TopStart).statusBarsPadding().padding(8.dp), ghost = true, size = 48.dp, tint = Color.White)
-        Row(Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 48.dp).background(Color(0xBB000000), androidx.compose.foundation.shape.CircleShape).padding(horizontal = 18.dp, vertical = 10.dp),
-            horizontalArrangement = Arrangement.spacedBy(12.dp)) { Ic(R.drawable.ic_desktop); Ic(R.drawable.ic_pair) }
+        IconBtn(R.drawable.ic_close, stringResource(R.string.close), onCancel, Modifier.align(Alignment.TopStart).statusBarsPadding().padding(8.dp), ghost = true, size = 48.dp, tint = Color.White)
+        Tabula(Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 16.dp)) { Engraved(stringResource(R.string.scan_hint), size = 13.sp) }
     }
 }
 
@@ -104,7 +106,7 @@ private fun Viewfinder(ok: Boolean, bad: Boolean) {
     val snap = remember { androidx.compose.animation.core.Animatable(1f) }
     LaunchedEffect(ok) { if (ok && !reduced) { snap.snapTo(1.12f); snap.animateTo(1f, androidx.compose.animation.core.tween(Tokens.Motion.DurMed, easing = Tokens.Motion.easeOut)) } }
     val line = infinite(1800, easing = Tokens.Motion.easeInOut, reverse = true)
-    val color = if (ok) Tokens.Colors.success else if (bad) Tokens.Colors.error else Tokens.Colors.accentBright
+    val color = if (ok) Deck.ok else if (bad) Deck.danger else Deck.hi
     Box(Modifier.fillMaxSize(), Alignment.Center) {
         Canvas(Modifier.fillMaxSize()) {
             val side = Finder.toPx(); val tl = Offset((size.width - side) / 2, (size.height - side) / 2 - 20.dp.toPx())
@@ -124,7 +126,7 @@ private fun Viewfinder(ok: Boolean, bad: Boolean) {
                 }
                 drawPath(p, color, style = Stroke(w, cap = StrokeCap.Round, join = StrokeJoin.Round))
             }
-            if (ok) Box(Modifier.align(Alignment.Center).size(56.dp).background(Tokens.Colors.success, androidx.compose.foundation.shape.CircleShape), Alignment.Center) { DrawnCheck(size = 32.dp) }
+            if (ok) Box(Modifier.align(Alignment.Center).size(56.dp).background(Deck.ok, androidx.compose.foundation.shape.CircleShape), Alignment.Center) { DrawnCheck(size = 32.dp) }
             else Box(Modifier.padding(horizontal = 12.dp).fillMaxWidth().height(2.dp).graphicsLayer { translationY = line.value * (Finder - 4.dp).toPx() }.background(color, androidx.compose.foundation.shape.CircleShape))
         }
     }

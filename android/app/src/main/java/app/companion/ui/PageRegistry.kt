@@ -16,11 +16,11 @@ class PageHost(
 )
 
 /**
- * One swipeable home page. [id] is stable (it is persisted and keys the pager), [title] + [icon] show on the
+ * One swipeable home page. [id] is stable (it is persisted and keys the pager), [title] (a string resource) + [icon] show on the
  * garage board, [required] pages cannot be switched off. [content] gets [PageHost] and `active` = on screen
  * (settled or mid-swipe): run animation only while active.
  */
-class HomePage(val id: String, val title: String, val icon: Int, val required: Boolean = false,
+class HomePage(val id: String, @androidx.annotation.StringRes val title: Int, val icon: Int, val required: Boolean = false,
                val content: @Composable (host: PageHost, active: Boolean) -> Unit)
 
 /**
@@ -28,9 +28,9 @@ class HomePage(val id: String, val title: String, val icon: Int, val required: B
  * and gets a toggle on the garage board. Keep the garage last (settings = swipe all the way right).
  */
 val HomePages: List<HomePage> = listOf(
-    HomePage("club", "Soundboard", R.drawable.ic_soundboard) { h, active -> ClubPage(h.deck, h.deckActions, active) },
-    HomePage("living", "Spotify", R.drawable.ic_music) { h, active -> LivingPage(h.media, h.mediaActions, active) },
-    HomePage("garage", "Settings", R.drawable.ic_settings, required = true) { h, active -> GaragePage(h.garage, h.garageActions, active) },
+    HomePage("club", R.string.page_soundboard, R.drawable.ic_soundboard) { h, active -> ClubPage(h.deck, h.deckActions, active) },
+    HomePage("living", R.string.page_spotify, R.drawable.ic_music) { h, active -> LivingPage(h.media, h.mediaActions, active) },
+    HomePage("garage", R.string.page_settings, R.drawable.ic_settings, required = true) { h, active -> GaragePage(h.garage, h.garageActions, active) },
 )
 
 /** Pages that show in the pager: everything not switched off; required pages always stay. */

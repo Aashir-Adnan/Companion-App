@@ -35,4 +35,22 @@ kt.push('    }', '}', '');
 const ktDir = join(root, 'android/app/src/main/java/app/companion/ui/theme');
 mkdirSync(ktDir, { recursive: true });
 writeFileSync(join(ktDir, 'Tokens.kt'), kt.join('\n'));
-console.log('tokens: Tokens.kt, tokens.css written');
+// Greek theme (approved 2026-12-26): web export with the --g-* names shared with desktop/ui/greek-tokens.css.
+const g = [`/* ${hdr} Greek theme: copy with fonts/ and textures/ next to it. */`,
+  '@font-face{font-family:Cinzel;src:url(fonts/cinzel.woff2) format("woff2");font-weight:600 800;font-display:block}',
+  '@font-face{font-family:Alegreya;src:url(fonts/alegreya.woff2) format("woff2");font-weight:400 700;font-display:block}', ':root{'];
+for (const [k, v] of Object.entries(t.greek)) g.push(`  --g-${kebab(k).replace(/(\D)(\d)$/, '$1-$2')}: ${v};`);
+g.push('  --g-radius: 10px;',
+  '  --g-chip: polygon(0 5px,5px 0,calc(100% - 9px) 0,100% 7px,100% calc(100% - 4px),calc(100% - 4px) 100%,7px 100%,0 calc(100% - 8px)); /* chipped corners */',
+  '  --g-font-head: Cinzel,"Trajan Pro",Georgia,serif; /* labels + headings, engraved, weight 700 */',
+  '  --g-font-body: Alegreya,Georgia,serif; /* sentences (hints, popovers): long Cinzel caps read badly */',
+  '  --g-engrave: 0 -1px 0 rgb(40 28 18/.55),0 1px 0 rgb(255 255 255/.7); /* text cut into marble */',
+  '  --g-engrave-bronze: 0 -1px 0 rgb(0 0 0/.5),0 1px 0 rgb(255 222 170/.55); /* cut into bronze */',
+  '  --g-engrave-dark: 0 -1px 0 rgb(0 0 0/.8),0 1px 0 rgb(255 210 170/.28); /* cut into dark faces (figure, olive) */',
+  '  --g-tex-marble: url(textures/marble.svg);', '  --g-tex-bronze: url(textures/bronze.svg);', '  --g-tex-terra: url(textures/terracotta.svg);',
+  '  --g-weathered: url(textures/cracks.svg) right -100px top no-repeat,url(textures/lichen.svg) left bottom no-repeat,url(textures/marble.svg); /* cracks offset: never through a label */',
+  '}', '');
+writeFileSync(join(root, 'design/web/greek-tokens.css'), g.join('\n'));
+kt.splice(kt.length - 2, 0, '    object Greek {', ...Object.entries(t.greek).map(([k, v]) => `        val ${k} = Color(0xFF${v.slice(1)})`), '    }');
+writeFileSync(join(ktDir, 'Tokens.kt'), kt.join('\n'));
+console.log('tokens: Tokens.kt, tokens.css, design/web/greek-tokens.css written');
