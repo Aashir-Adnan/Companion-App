@@ -9,7 +9,7 @@ import android.content.SharedPreferences
 import java.util.concurrent.atomic.AtomicInteger
 
 /** Minimal in-memory SharedPreferences (only what PairingStore uses). */
-private fun fakePrefs(): SharedPreferences {
+internal fun fakePrefs(): SharedPreferences {
     val m = HashMap<String, Any?>()
     fun editor(): SharedPreferences.Editor {
         val pending = HashMap<String, Any?>(); val removed = HashSet<String>()

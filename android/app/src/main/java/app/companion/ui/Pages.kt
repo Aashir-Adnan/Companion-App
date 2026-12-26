@@ -178,7 +178,7 @@ fun GaragePage(g: GarageState, a: GarageActions, active: Boolean) {
                 if (g.pc != null) {
                     Ic(R.drawable.ic_desktop, tint = Deck.text, size = 30.dp)
                     Text(g.pc, color = Deck.text, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(horizontal = 8.dp))
-                    Ic(if (g.via?.contains("USB", true) == true) R.drawable.ic_usb else R.drawable.ic_bluetooth, tint = Tokens.Colors.accentBright, size = 18.dp)
+                    Ic(when { g.via?.contains("USB", true) == true -> R.drawable.ic_usb; g.via == "wifi" -> R.drawable.ic_wifi; else -> R.drawable.ic_bluetooth }, tint = Tokens.Colors.accentBright, size = 18.dp)
                 } else { Ic(R.drawable.ic_desktop, tint = Deck.dim, size = 30.dp); Ic(R.drawable.ic_plus, tint = Deck.dim, size = 20.dp) }
             }
             Box(Modifier.anchor("pair", 56.dp).semantics { contentDescription = "Pair a computer"; role = Role.Button }.pressable(onTap = a.pair), Alignment.Center) {

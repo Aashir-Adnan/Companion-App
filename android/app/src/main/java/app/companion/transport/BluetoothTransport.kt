@@ -17,6 +17,7 @@ import java.util.concurrent.TimeUnit
  */
 class BluetoothTransport(private val ctx: Context, private val mac: String) : Transport {
     override val name = "bluetooth"
+    override val requireSecure = false // v0.4.x desktops only speak the legacy handshake; a v2 desktop's offer is always taken
     private val watchdog = Executors.newSingleThreadScheduledExecutor { r -> Thread(r).apply { isDaemon = true } }
 
     @SuppressLint("MissingPermission") // ConnectionManager only builds this transport when BLUETOOTH_CONNECT is granted

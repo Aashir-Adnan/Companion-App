@@ -28,23 +28,27 @@ import kotlinx.coroutines.launch
 private fun Stage.icon(bad: Boolean) = when (this) {
     Stage.Bluetooth -> if (bad) R.drawable.ic_bluetooth_off else R.drawable.ic_bluetooth
     Stage.Permission -> R.drawable.ic_lock
+    Stage.Network -> if (bad) R.drawable.ic_wifi_off else R.drawable.ic_wifi
     Stage.Computer -> R.drawable.ic_desktop
     Stage.SecureLink -> R.drawable.ic_link
     Stage.SoundDeck -> R.drawable.ic_soundboard
 }
-private fun Stage.label() = when (this) { Stage.Bluetooth -> "Bluetooth"; Stage.Permission -> "Permission"; Stage.Computer -> "Computer"; Stage.SecureLink -> "Secure link"; Stage.SoundDeck -> "SoundDeck" }
+private fun Stage.label() = when (this) { Stage.Bluetooth -> "Bluetooth"; Stage.Permission -> "Permission"; Stage.Network -> "Wi-Fi"; Stage.Computer -> "Computer"; Stage.SecureLink -> "Secure link"; Stage.SoundDeck -> "SoundDeck" }
 private fun Fix.icon() = when (this) { Fix.TurnOnBluetooth -> R.drawable.ic_power; Fix.GrantPermission -> R.drawable.ic_check; Fix.Retry -> R.drawable.ic_refresh; Fix.PairAgain -> R.drawable.ic_pair }
 fun Fix.label() = when (this) { Fix.TurnOnBluetooth -> "Turn on"; Fix.GrantPermission -> "Grant"; Fix.Retry -> "Retry"; Fix.PairAgain -> "Pair again" }
 
 /** 1-2 plain sentences for the tap-to-explain popover. */
 fun explain(r: StageRow, pc: String): String = when (r.status) {
-    StageStatus.Ok -> when (r.stage) { Stage.Bluetooth -> "Bluetooth is on."; Stage.Permission -> "Kön may find nearby devices."; Stage.Computer -> "Found $pc."; Stage.SecureLink -> "Secure link established."; Stage.SoundDeck -> "SoundDeck is ready." }
-    StageStatus.Now -> when (r.stage) { Stage.Bluetooth -> "Checking Bluetooth…"; Stage.Permission -> "Checking permission…"; Stage.Computer -> "Looking for $pc…"; Stage.SecureLink -> "Verifying the secure link…"; Stage.SoundDeck -> "Waiting for SoundDeck…" }
+    StageStatus.Ok -> when (r.stage) { Stage.Bluetooth -> "Bluetooth is on."; Stage.Permission -> "Kön may find nearby devices."; Stage.Network -> "Found $pc on Wi-Fi."; Stage.Computer -> "Found $pc."; Stage.SecureLink -> "Secure link established."; Stage.SoundDeck -> "SoundDeck is ready." }
+    StageStatus.Now -> when (r.stage) { Stage.Bluetooth -> "Checking Bluetooth…"; Stage.Permission -> "Checking permission…"; Stage.Network -> "Looking for $pc on Wi-Fi…"; Stage.Computer -> "Looking for $pc…"; Stage.SecureLink -> "Verifying the secure link…"; Stage.SoundDeck -> "Waiting for SoundDeck…" }
     StageStatus.Dim -> "Waiting for the steps above."
     StageStatus.Bad -> (when (r.stage) {
         Stage.Bluetooth -> "Bluetooth is off, so your phone can't reach the PC."
         Stage.Permission -> "Kön isn't allowed to use nearby devices. Allow it to connect."
-        Stage.Computer -> "$pc isn't answering. Is Kön open on it and in range?"
+        Stage.Network -> if (r.reason == "Not on Wi-Fi") "Your phone isn't on Wi-Fi. Join the same network as $pc, or stay in Bluetooth range."
+            else "$pc isn't visible on this Wi-Fi. Is Kön open on it, and are both on the same network?"
+        Stage.Computer -> if (r.reason?.contains("firewall") == true) "$pc's firewall blocks Kön on this network. Open Kön on the PC and allow it there."
+            else "$pc isn't answering. Is Kön open on it and in range?"
         Stage.SecureLink -> if (r.fix == Fix.PairAgain) "The saved pairing no longer matches this PC. Pair again." else "The secure handshake with $pc failed. Try again."
         Stage.SoundDeck -> if (r.reason?.contains("External") == true) "External control is off. Turn it on in SoundDeck › Settings." else "SoundDeck isn't running on your PC. Start it and this continues by itself."
     } + (r.detail?.let { " ($it)" } ?: ""))
@@ -63,10 +67,14 @@ fun Explain(text: String, fixIcon: Int? = null, fixDesc: String = "", onFix: () 
 }
 
 @Composable
-fun ChecklistScreen(pc: String, rows: List<StageRow>, onFix: (Fix) -> Unit, onSettings: () -> Unit) {
+fun ChecklistScreen(pc: String, rows: List<StageRow>, onFix: (Fix) -> Unit, onSettings: () -> Unit, wifiNote: String? = null) {
     Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
         Row(Modifier.fillMaxWidth().height(52.dp).padding(start = Tokens.Space.lg, end = 8.dp), Arrangement.SpaceBetween, Alignment.CenterVertically) {
-            Text(pc, color = Deck.text, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Tokens.Space.md)) {
+                Text(pc, color = Deck.text, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
+                // Bluetooth path shown: say why Wi-Fi isn't carrying the link (it keeps being retried)
+                wifiNote?.let { Ic(R.drawable.ic_wifi_off, tint = Deck.dim, size = 18.dp); Text(it, color = Deck.dim, fontSize = 13.sp, maxLines = 1) }
+            }
             IconBtn(R.drawable.ic_settings, "Settings", onSettings, ghost = true, size = 48.dp)
         }
         Column(Modifier.weight(1f).fillMaxWidth().padding(horizontal = Tokens.Space.xl), Arrangement.spacedBy(24.dp, Alignment.CenterVertically)) {

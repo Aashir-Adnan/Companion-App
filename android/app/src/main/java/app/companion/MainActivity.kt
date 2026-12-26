@@ -113,7 +113,7 @@ class MainActivity : ComponentActivity() {
         val camGranted = granted(Manifest.permission.CAMERA)
         val btEnabled = getSystemService(BluetoothManager::class.java)?.adapter?.isEnabled != false
         val via = (state as? LinkState.Connected)?.via ?: (state as? LinkState.Connecting)?.via ?: ""
-        val btRequired = p != null && p.tcp == null && !via.contains("usb", true)
+        val btRequired = p != null && p.tcp == null && !via.contains("usb", true) && via != "wifi"
         val rows = if (p == null) emptyList() else buildChecklist(pc, btRequired, btEnabled, btGranted, state, if (state is LinkState.Connected) deck.status else null)
         val onFix = { f: Fix -> when (f) {
             Fix.TurnOnBluetooth -> btEnable.launch(Intent(BluetoothAdapter.ACTION_REQUEST_ENABLE))
@@ -139,7 +139,7 @@ class MainActivity : ComponentActivity() {
                     state is LinkState.NotPaired && !onboarded -> guide({ store.onboarded = true; onboarded = true; scanNow = true }, { store.onboarded = true; onboarded = true })
                     state is LinkState.NotPaired -> PairFlow({ store.save(it); justPaired = true; link.restart() }, startScanning = scanNow)
                     state is LinkState.Connecting && justPaired && rows.none { it.status == StageStatus.Bad } -> PairingWaitScreen(pc) { store.clear(); justPaired = false; link.restart() }
-                    rows.any { it.status != StageStatus.Ok } -> ChecklistScreen(pc, rows, onFix, gear)
+                    rows.any { it.status != StageStatus.Ok } -> ChecklistScreen(pc, rows, onFix, gear, (state as? LinkState.Failed)?.note)
                     else -> HomeScreen(deck, deckActions, media, mediaActions, garage, garageActions)
                 }
                 // On every screen, not only the deck: an update must be reachable while disconnected too.
