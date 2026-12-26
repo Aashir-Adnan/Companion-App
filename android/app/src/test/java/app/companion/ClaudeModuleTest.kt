@@ -60,3 +60,27 @@ class ClaudeModuleTest {
         assertTrue(m.state.value.supported)
     }
 }
+
+class ClaudePageModelTest {
+    private fun s(id: String, k: ClaudeKind, since: Long = 0, name: String = id) = ClaudeSession(id, name, k, null, since)
+
+    @Test fun focusPrefersWhatNeedsTheUser() {
+        assertNull(ClaudePageModel.focus(emptyList()))
+        val all = listOf(s("a", ClaudeKind.Working, 5), s("b", ClaudeKind.Finished, 9), s("c", ClaudeKind.Waiting, 1), s("d", ClaudeKind.Error, 7))
+        assertEquals("c", ClaudePageModel.focus(all)?.id)
+        assertEquals("d", ClaudePageModel.focus(all.filter { it.id != "c" })?.id)
+        assertEquals("b", ClaudePageModel.focus(listOf(s("b", ClaudeKind.Finished, 9), s("e", ClaudeKind.Idle, 99)))?.id)
+        assertEquals("n", ClaudePageModel.focus(listOf(s("o", ClaudeKind.Working, 1), s("n", ClaudeKind.Working, 2)))?.id)
+    }
+
+    @Test fun lampOrderIsStable() {
+        val a = listOf(s("2", ClaudeKind.Working, name = "beta"), s("1", ClaudeKind.Idle, name = "Alpha"))
+        assertEquals(listOf("1", "2"), ClaudePageModel.lampOrder(a).map { it.id })
+        assertEquals(listOf("1", "2"), ClaudePageModel.lampOrder(a.map { it.copy(kind = ClaudeKind.Error) }).map { it.id })
+    }
+
+    @Test fun elapsedText() {
+        assertEquals("45s", ClaudePageModel.elapsed(0, 45_000)); assertEquals("3m 05s", ClaudePageModel.elapsed(0, 185_000))
+        assertEquals("2h 10m", ClaudePageModel.elapsed(0, 7_800_000)); assertEquals("0s", ClaudePageModel.elapsed(10_000, 0))
+    }
+}
