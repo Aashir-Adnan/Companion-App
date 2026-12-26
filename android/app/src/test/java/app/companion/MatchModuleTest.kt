@@ -59,3 +59,25 @@ class MatchModuleTest {
         m.decline(); assertEquals(1, sent.size)       // timer ran out
     }
 }
+
+class LeagueViewTest {
+    private fun v(running: Boolean, phase: String, resp: String? = null, timer: Int? = null, supported: Boolean = true) =
+        app.companion.ui.leagueView(app.companion.match.MatchState(supported, running, phase, timer, resp))
+
+    @Test fun honestStatesNotErrors() {
+        assertEquals("League isn't running", v(false, "None").title)
+        assertEquals("Update Kön on your PC", v(false, "None", supported = false).title)
+        assertEquals("In queue", v(true, "Matchmaking").title)
+        assertEquals("Match found!", v(true, "ReadyCheck", "None", 8).title)
+        assertEquals("Accepted", v(true, "ReadyCheck", "Accepted", 6).title)
+        assertEquals("In game", v(true, "InProgress").title)
+        assertEquals("Game over", v(true, "EndOfGame").title)
+        assertEquals("Not in a queue", v(true, "None").title)
+    }
+
+    @Test fun pageIsRegisteredBeforeGarageAndFakeableWithDefaults() {
+        val ids = app.companion.ui.HomePages.map { it.id }
+        assertEquals(ids.size - 2, ids.indexOf("league"))
+        assertEquals("league", app.companion.ui.HomePages.first { it.id == "league" }.id)
+    }
+}

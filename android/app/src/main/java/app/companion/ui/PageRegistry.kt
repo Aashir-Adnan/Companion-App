@@ -2,6 +2,7 @@ package app.companion.ui
 
 import androidx.compose.runtime.Composable
 import app.companion.R
+import app.companion.match.MatchState
 import app.companion.media.MediaState
 import app.companion.sounddeck.DeckState
 
@@ -13,6 +14,7 @@ class PageHost(
     val deck: DeckState = DeckState(), val deckActions: DeckActions = DeckActions(),
     val media: MediaState = MediaState(), val mediaActions: MediaActions = MediaActions(),
     val garage: GarageState = GarageState(null, null, "0"), val garageActions: GarageActions = GarageActions(),
+    val match: MatchState = MatchState(), val matchActions: MatchActions = MatchActions(),
 )
 
 /**
@@ -30,6 +32,7 @@ class HomePage(val id: String, @androidx.annotation.StringRes val title: Int, va
 val HomePages: List<HomePage> = listOf(
     HomePage("club", R.string.page_soundboard, R.drawable.ic_soundboard) { h, active -> ClubPage(h.deck, h.deckActions, active) },
     HomePage("living", R.string.page_spotify, R.drawable.ic_music) { h, active -> LivingPage(h.media, h.mediaActions, active) },
+    HomePage("league", R.string.page_league, R.drawable.ic_desktop) { h, active -> LeaguePage(h.match, h.matchActions, active) },
     HomePage("garage", R.string.page_settings, R.drawable.ic_settings, required = true) { h, active -> GaragePage(h.garage, h.garageActions, active) },
 )
 
