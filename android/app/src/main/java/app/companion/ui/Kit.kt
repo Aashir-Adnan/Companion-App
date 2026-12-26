@@ -134,12 +134,12 @@ fun Spinner(modifier: Modifier = Modifier, color: Color = Tokens.Colors.accentBr
     }
 }
 
-/** Switch: track tint crossfades by alpha, knob moves by translationX. */
+/** Switch: track tint crossfades by alpha, knob moves by translationX. [onChange] null = display only (the parent handles taps). */
 @Composable
-fun Toggle(on: Boolean, onChange: (Boolean) -> Unit, desc: String, modifier: Modifier = Modifier) {
+fun Toggle(on: Boolean, onChange: ((Boolean) -> Unit)?, desc: String, modifier: Modifier = Modifier) {
     val reduced = rememberReducedMotion()
     val x by animateFloatAsState(if (on) 1f else 0f, Motion.spec(reduced, Tokens.Motion.DurMed), label = "tg")
-    Box(modifier.size(48.dp).semantics { contentDescription = desc; role = Role.Switch }.pressable(onTap = { onChange(!on) }), Alignment.Center) { // 48dp touch box around the 48x28 track
+    Box(modifier.size(48.dp).then(if (onChange == null) Modifier else Modifier.semantics { contentDescription = desc; role = Role.Switch }.pressable(onTap = { onChange(!on) })), Alignment.Center) { // 48dp touch box around the 48x28 track
         Box(Modifier.size(48.dp, 28.dp).clip(RoundedCornerShape(14.dp)).background(Deck.bezel)) {
             Box(Modifier.fillMaxSize().graphicsLayer { alpha = x }.background(Deck.accent))
             Box(Modifier.padding(4.dp).size(20.dp).graphicsLayer { translationX = x * 20.dp.toPx() }.background(if (on) Tokens.Colors.onAccent else Deck.text, CircleShape))
@@ -147,10 +147,14 @@ fun Toggle(on: Boolean, onChange: (Boolean) -> Unit, desc: String, modifier: Mod
     }
 }
 
-/** Hold [Tokens.Motion.DurHold] ms to confirm; fill scales up while held, cancels (and shrinks back) on release. */
+/**
+ * Hold [Tokens.Motion.DurHold] ms to confirm; fill scales up while held, cancels (and shrinks back) on release.
+ * Pass [fill] to drive your own visual from the hold progress (e.g. a button that presses in); [onCancel] = released early.
+ */
 @Composable
-fun HoldButton(icon: Int, desc: String, onConfirm: () -> Unit, modifier: Modifier = Modifier, onTap: () -> Unit = {}, bg: Color = Deck.bezel, iconSize: Dp = 24.dp) {
-    val fill = remember { Animatable(0f) }
+fun HoldButton(icon: Int?, desc: String, onConfirm: () -> Unit, modifier: Modifier = Modifier, onTap: () -> Unit = {}, bg: Color = Deck.bezel, iconSize: Dp = 24.dp,
+               fill: Animatable<Float, AnimationVector1D> = remember { Animatable(0f) }, showFill: Boolean = true, onCancel: () -> Unit = {}) {
+    val cancel = rememberUpdatedState(onCancel)
     val scope = rememberCoroutineScope()
     val reduced = rememberReducedMotion()
     val cb = rememberUpdatedState(onConfirm)
@@ -163,11 +167,12 @@ fun HoldButton(icon: Int, desc: String, onConfirm: () -> Unit, modifier: Modifie
                     if (reduced) delay(Tokens.Motion.DurHold.toLong()) else fill.animateTo(1f, tween(Tokens.Motion.DurHold, easing = LinearEasing))
                     cb.value()
                 }
-                try { tryAwaitRelease() } finally { if (job.isActive) { job.cancel(); scope.launch { fill.animateTo(0f, tween(Tokens.Motion.DurFast, easing = Ease)) } } }
+                val released = try { tryAwaitRelease() } finally { if (job.isActive) { job.cancel(); scope.launch { fill.animateTo(0f, tween(Tokens.Motion.DurFast, easing = Ease)) } } }
+                if (released && fill.value < 1f && fill.value > 0f) cancel.value()
             })
         }, Alignment.Center) {
-        Box(Modifier.fillMaxSize().graphicsLayer { scaleX = fill.value; scaleY = fill.value }.background(Deck.danger, CircleShape))
-        Ic(icon, tint = Deck.text, size = iconSize)
+        if (showFill) Box(Modifier.fillMaxSize().graphicsLayer { scaleX = fill.value; scaleY = fill.value }.background(Deck.danger, CircleShape))
+        if (icon != null) Ic(icon, tint = Deck.text, size = iconSize)
     }
 }
 
