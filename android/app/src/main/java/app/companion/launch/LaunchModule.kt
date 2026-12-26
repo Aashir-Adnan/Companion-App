@@ -11,6 +11,9 @@ enum class ItemState { Launching, Launched, AlreadyRunning, Failed }
 
 data class LaunchItem(val id: String, val name: String, val icon: String)
 data class LaunchPreset(val id: String, val name: String, val icon: String, val items: List<String>)
+/** Outcome of an add/remove/move: [op] is "add" | "addlink" | "remove" | "move". */
+data class OpResult(val op: String, val ok: Boolean, val error: String?)
+
 /** Outcome of the last run. [code]: null | "unknown-id" | "too-fast" | "failed". */
 data class RunResult(val id: String, val ok: Boolean, val code: String?)
 
@@ -24,6 +27,9 @@ data class LaunchState(
     val result: RunResult? = null,
     /** Error text per launcher id from the PC, for failed items. */
     val errors: Map<String, String> = emptyMap(),
+    /** What the PC offers to add (ids and names only); null until asked. */
+    val offers: List<LaunchItem>? = null,
+    val lastOp: OpResult? = null,
 )
 
 /**
@@ -58,6 +64,14 @@ class LaunchModule : Module {
                 }
                 _state.update { it.copy(launchers = launchers, presets = presets) }
             }
+            "offers" -> _state.update { it.copy(offers = (msg.optJSONArray("items")?.let { a -> (0 until a.length()).mapNotNull { i -> a.optJSONObject(i)?.let(::item) } }) ?: emptyList()) }
+            "result" -> if (msg.has("op")) {
+                val err = msg.optString("error").takeIf { !msg.isNull("error") && it.isNotEmpty() }
+                _state.update { it.copy(lastOp = OpResult(msg.optString("op"), msg.optBoolean("ok"), err)) }
+            } else if (msg.optString("req") == req.toString()) {
+                val code = msg.optString("code").takeIf { !msg.isNull("code") && it.isNotEmpty() }
+                _state.update { it.copy(running = null, result = RunResult(msg.optString("id"), msg.optBoolean("ok"), code)) }
+            }
             "progress" -> if (msg.optString("req") == req.toString()) {
                 val item = msg.optString("item").ifEmpty { return }
                 val st = when (msg.optString("state")) {
@@ -69,10 +83,6 @@ class LaunchModule : Module {
                 }
                 val err = msg.optString("error").takeIf { !msg.isNull("error") && it.isNotEmpty() }
                 _state.update { it.copy(progress = it.progress + (item to st), errors = if (err != null) it.errors + (item to err) else it.errors - item) }
-            }
-            "result" -> if (msg.optString("req") == req.toString()) {
-                val code = msg.optString("code").takeIf { !msg.isNull("code") && it.isNotEmpty() }
-                _state.update { it.copy(running = null, result = RunResult(msg.optString("id"), msg.optBoolean("ok"), code)) }
             }
         }
     }
@@ -92,6 +102,21 @@ class LaunchModule : Module {
         runCatching { s(JSONObject().put("type", "command").put("command", "launch.run").put("id", id).put("req", req.toString())) }
             .onFailure { _state.update { it.copy(running = null, result = RunResult(id, false, "failed")) } }
     }
+
+    private fun op(cmd: String, vararg kv: Pair<String, Any>) {
+        val s = send ?: return
+        opReq++
+        runCatching { s(JSONObject().put("type", "command").put("command", cmd).put("req", "o$opReq").apply { kv.forEach { (k, v) -> put(k, v) } }) }
+    }
+    private var opReq = 0
+
+    // Gateway editing. The phone sends an offer id the PC listed, or a link the PC validates; never a path or command.
+    fun requestOffers() = op("launch.offers")
+    fun add(offerId: String) { if (_state.value.offers?.any { it.id == offerId } == true) op("launch.add", "offer" to offerId) }
+    fun addLink(url: String, name: String? = null) = op("launch.addlink", *listOfNotNull("url" to url, name?.takeIf { it.isNotBlank() }?.let { "name" to it }).toTypedArray())
+    fun remove(id: String) { if (_state.value.launchers.any { it.id == id }) op("launch.remove", "id" to id) }
+    fun move(id: String, dir: Int) { if (_state.value.launchers.any { it.id == id }) op("launch.move", "id" to id, "dir" to dir.coerceIn(-1, 1)) }
+    fun clearOp() = _state.update { it.copy(lastOp = null) }
 
     /** Page calls this once it has shown the result. */
     fun dismissResult() = _state.update { it.copy(result = null) }

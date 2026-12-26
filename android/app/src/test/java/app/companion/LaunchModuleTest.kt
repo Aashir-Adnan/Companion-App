@@ -65,4 +65,27 @@ class LaunchModuleTest {
         m.onDisconnected()
         assertNull(m.state.value.running)
     }
+
+    @Test fun gatewayEditingSendsOnlyOfferIdsAndLinks() {
+        val sent = mutableListOf<JSONObject>()
+        val m = ready(sent)
+        m.add("app-notes") // not offered yet: ignored
+        m.requestOffers()
+        assertEquals("launch.offers", sent.last().getString("command"))
+        m.onMessage(JSONObject("""{"type":"offers","req":"o1","items":[{"id":"app-notes","name":"Notes","icon":"app"},{"name":"broken"}]}"""))
+        assertEquals(listOf("app-notes"), m.state.value.offers?.map { it.id })
+        val n = sent.size
+        m.add("C:\\evil.exe"); m.remove("C:\\evil.exe"); m.move("nope", 1)
+        assertEquals(n, sent.size)
+        m.add("app-notes")
+        assertEquals(setOf("type", "command", "req", "offer"), sent.last().keys().asSequence().toSet())
+        m.addLink("https://example.com/x", "Ex")
+        assertEquals("launch.addlink", sent.last().getString("command")); assertEquals("Ex", sent.last().getString("name"))
+        m.remove("discord"); assertEquals("discord", sent.last().getString("id"))
+        m.move("discord", 9); assertEquals(1, sent.last().getInt("dir"))
+        m.onMessage(JSONObject("""{"type":"result","req":"o4","op":"addlink","ok":false,"code":"rejected","error":"Only https"}"""))
+        assertEquals("Only https", m.state.value.lastOp?.error)
+        assertNull(m.state.value.result) // an edit result never looks like a run result
+        m.clearOp(); assertNull(m.state.value.lastOp)
+    }
 }
