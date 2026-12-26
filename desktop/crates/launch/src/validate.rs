@@ -45,6 +45,19 @@ pub fn valid_exe_path(p: &str) -> bool {
     p.starts_with('/') || p.starts_with("\\\\") || (b.len() > 3 && b[0].is_ascii_alphabetic() && b[1] == b':' && (b[2] == b'\\' || b[2] == b'/'))
 }
 
+/// An enumerated app: an absolute path, or a bare desktop-file id.
+pub fn valid_app(a: &str) -> bool {
+    valid_exe_path(a) || (!a.is_empty() && a.len() <= 128 && a.bytes().all(|b| b.is_ascii_alphanumeric() || matches!(b, b'.' | b'_' | b'-')))
+}
+
+/// A link entry added from the phone: https:// (no userinfo) or the Spotify forms. Returns (link, opens via the OS handler so the Spotify app takes it).
+pub fn link_target(u: &str) -> Result<(String, bool), String> {
+    let u = u.trim();
+    if let Ok(s) = spotify_url(u) { return Ok((s, true)) }
+    if clean(u) && https_host(u).is_some_and(|h| h.contains('.') && !h.contains(':')) { return Ok((u.into(), false)) }
+    Err("Only https:// links and Spotify links can be added".into())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -57,6 +70,13 @@ mod tests {
     fn uris() {
         for ok in ["discord://", "spotify:", "https://example.com/a?b=c", "http://localhost"] { assert!(valid_uri(ok), "{ok}") }
         for bad in ["file:///etc/passwd", "ms-msdt:/id", "javascript:1", "https://u@evil.com", "cmd /c calc", "", "discord:// x"] { assert!(!valid_uri(bad), "{bad}") }
+    }
+    #[test]
+    fn links() {
+        assert_eq!(link_target("https://open.spotify.com/socialsession/x").unwrap().1, true);
+        assert_eq!(link_target("spotify:user:me").unwrap().1, true);
+        assert_eq!(link_target(" https://example.com/a?b=1 ").unwrap(), ("https://example.com/a?b=1".into(), false));
+        for bad in ["http://example.com", "file:///C:/a.exe", "javascript:alert(1)", "https://u@evil.com", "https://localhost", "https://a.com:99/x", "ftp://x.com", "calc", "https://a.com/x y", ""] { assert!(link_target(bad).is_err(), "{bad}") }
     }
     #[test]
     fn paths_and_processes() {

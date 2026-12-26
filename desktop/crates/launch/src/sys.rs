@@ -1,6 +1,6 @@
 //! Real backends. Windows is the target; Linux (xdg-open / gtk-launch / .desktop files) exists for testing.
 //! Nothing here uses a shell: programs get an argv, URIs go to the OS handler.
-use crate::{Backend, Browser, Open};
+use crate::{App, Backend, Browser, Open};
 use async_trait::async_trait;
 use std::process::Command;
 
@@ -23,6 +23,14 @@ impl Backend for Sys {
         { windows_browsers() }
         #[cfg(target_os = "linux")]
         { linux_browsers() }
+        #[cfg(not(any(windows, target_os = "linux")))]
+        { vec![] }
+    }
+    fn apps(&self) -> Vec<App> {
+        #[cfg(windows)]
+        { windows_apps() }
+        #[cfg(target_os = "linux")]
+        { linux_apps() }
         #[cfg(not(any(windows, target_os = "linux")))]
         { vec![] }
     }
@@ -59,10 +67,16 @@ fn open_uri(u: &str) -> Result<(), String> {
     spawn(Command::new("xdg-open").arg(u))
 }
 
+#[cfg(windows)]
+fn open_app(a: &str) -> Result<(), String> { open_uri(a) } // the shell opens a .lnk like a double-click
+#[cfg(not(windows))]
+fn open_app(a: &str) -> Result<(), String> { spawn(Command::new("gtk-launch").arg(a)) }
+
 fn open_blocking(w: &Open) -> Result<(), String> {
     match w {
         Open::Exe { path, args } => spawn(Command::new(path).args(args)),
         Open::Uri(u) => open_uri(u),
+        Open::App(a) => open_app(a),
         Open::Browser { browser, url } => {
             #[cfg(windows)]
             { let mut c = Command::new(&browser.exec); if let Some(u) = url { c.arg(u); } spawn(&mut c) }
@@ -120,6 +134,44 @@ fn windows_browsers() -> Vec<Browser> {
         }
     }
     all
+}
+
+/// Start Menu shortcuts (all users + current user), two folders deep, skipping uninstallers.
+#[cfg(windows)]
+fn windows_apps() -> Vec<App> {
+    let mut roots = vec![];
+    for v in ["ProgramData", "APPDATA"] { if let Some(p) = std::env::var_os(v) { roots.push(std::path::Path::new(&p).join("Microsoft/Windows/Start Menu/Programs")) } }
+    let mut out: Vec<App> = vec![];
+    fn walk(d: &std::path::Path, depth: u8, out: &mut Vec<App>) {
+        for e in std::fs::read_dir(d).into_iter().flatten().flatten() {
+            let p = e.path();
+            if p.is_dir() { if depth < 2 { walk(&p, depth + 1, out) } continue }
+            let (Some(name), Some("lnk")) = (p.file_stem().and_then(|s| s.to_str()), p.extension().and_then(|x| x.to_str())) else { continue };
+            let path = p.to_string_lossy().into_owned();
+            if name.to_lowercase().contains("uninstall") || !crate::valid_exe_path(&path) { continue }
+            let id = slug(name);
+            if !id.is_empty() && !out.iter().any(|a| a.id == id) { out.push(App { id, name: name.chars().take(40).collect(), app: path }) }
+        }
+    }
+    for r in roots { walk(&r, 0, &mut out) }
+    out.sort_by(|a, b| a.name.to_lowercase().cmp(&b.name.to_lowercase()));
+    out
+}
+
+/// Visible `.desktop` applications.
+#[cfg(target_os = "linux")]
+fn linux_apps() -> Vec<App> {
+    let mut res: Vec<App> = vec![];
+    for e in std::fs::read_dir("/usr/share/applications").into_iter().flatten().flatten() {
+        let p = e.path();
+        let (Some(stem), Ok(txt)) = (p.file_stem().and_then(|s| s.to_str()).map(String::from), std::fs::read_to_string(&p)) else { continue };
+        if p.extension().and_then(|x| x.to_str()) != Some("desktop") || txt.lines().any(|l| l == "NoDisplay=true") || !txt.lines().any(|l| l == "Type=Application") || !crate::valid_app(&stem) { continue }
+        let name = txt.lines().find_map(|l| l.strip_prefix("Name=")).unwrap_or(&stem).chars().take(40).collect();
+        let id = slug(&stem);
+        if !id.is_empty() && !res.iter().any(|a| a.id == id) { res.push(App { id, name, app: stem }) }
+    }
+    res.sort_by(|a, b| a.name.to_lowercase().cmp(&b.name.to_lowercase()));
+    res
 }
 
 /// `.desktop` files with the WebBrowser category.

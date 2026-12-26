@@ -9,6 +9,8 @@ pub enum Target {
     Exe { path: String, #[serde(default)] args: Vec<String> },
     /// Open a URI through the OS handler (`discord:`, `spotify:`, https).
     Uri { uri: String },
+    /// An installed app from the desktop's own enumeration: a Start Menu shortcut path (Windows) or desktop-file id (Linux).
+    App { app: String },
     /// Open `url` in a browser: the launcher's own `browser`, else the config-wide choice, else the system default.
     Browser { #[serde(default)] browser: Option<String>, #[serde(default)] url: Option<String> },
 }
@@ -49,6 +51,8 @@ pub struct Config {
     pub jam_url: Option<String>,
 }
 
+/// Most entries the carousel may hold.
+pub const MAX_ENTRIES: usize = 24;
 pub const JAM_ID: &str = "jam";
 
 impl Default for Config {
