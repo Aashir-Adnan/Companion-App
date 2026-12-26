@@ -20,8 +20,8 @@
   --g-terra:#cc7148;         /* terracotta face: meander, failure coins, destructive fill */
   --g-on-terra:#3b1709;      /* engraved text on terracotta (4.6:1) */
   --g-terra-dk:#8e4128;      /* error ink on marble */
-  --g-olive:#5f7048;         /* ok / on */
-  --g-on-olive:#f1ead8;      /* engraved text on olive (4.5:1) */
+  --g-olive:#5a6a44;         /* ok / on (kit: #f1ead8 on it 4.89:1) */
+  --g-on-olive:#f1ead8;      /* engraved text on olive (4.89:1) */
   --g-ochre:#9a6a1f;         /* warn ink */
   --g-groove:#a89679;        /* toggle groove off */
   --g-radius:10px;
