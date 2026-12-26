@@ -388,16 +388,17 @@ def clock(rng):
 
 
 def claude(rng):
+    """Statue field: an open dais; the app draws one statue on a pedestal per Claude Code session (a carousel)
+    and the walking avatar along the focal rect's bottom edge (the ground line). Nothing in the middle."""
     mid_ruins(rng, "arches")
-    stage_base(rng, 7.0)
+    stage_base(rng, 12.0)
     y = SLOTS["L3"] - .5
-    for side in (-1, 1): rect("L3", C["wood"], side * 2.6, .9, .35, 3.6, y, .35)
-    rect("L3", C["wood_dk"], 0, 4.3, 6.4, .35, y - .1, .45); rect("L3", C["wood"], 0, 3.85, 5.6, .22, y - .05, .35)
-    prism("L3", C["stone"], ellipse(0, 2.45, 1.45, 1.45, 40), y + .2, .3)
-    prism("L3", C["dark"], ellipse(0, 2.45, 1.2, 1.2, 40), y + .1, .05, mat=toon(C["dark"], "L3", shade=False, grad=0, noise=.02))
-    anchor("focal", 0, 2.45, 4.2, 2.8, y)
-    halo(0, y - .5, 2.45, 2.4, "#ffffff", .8)  # orb glow, white: the app tints it by state
-    for side in (-1, 1): lantern(side * 3.4, 1.0, y - .4)
+    for side in (-1, 1):
+        column("L3", side * 6.3, y, 4.4, .3, broken=False)
+        lantern(side * 6.3, 4.68, y - .4)
+    hang("L3", -6.3, 6.3, 4.85, .9, y - .6, rng, 10)
+    anchor("focal", 0, .9 + 2.0, 11.0, 4.0, y)   # bottom edge = dais top = the ground line
+    halo(0, y + .6, 2.6, 3.4, "#ffffff", .45, rx=5.2)  # backlight, white: the app tints it by the focused session's state
     near_frame(rng)
 
 

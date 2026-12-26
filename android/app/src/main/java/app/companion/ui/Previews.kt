@@ -3,6 +3,13 @@ package app.companion.ui
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.background
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.Color
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.runtime.Composable
@@ -61,6 +68,40 @@ private const val SPEC = "spec:width=800dp,height=360dp,dpi=420"
         }
     }
 }
+/** Claude monitor sprites on the claude scene: a statue carousel, the walking avatar and a bubble (the claude-monitor session owns the real page). */
+@Composable fun PvClaudeStage() = P {
+    app.companion.scenery.KitScene(app.companion.scenery.SceneData.claude, true) { sc ->
+        with(sc) {
+            androidx.compose.foundation.layout.BoxWithConstraints(Modifier.anchor("focal")) {
+                val W = maxWidth; val H = maxHeight
+                val t by app.companion.scenery.rememberSceneClock(true)
+                val art = app.companion.scenery.ClaudeArt
+                data class St(val x: Float, val s: Float, val pose: Int, val glow: Color, val name: String, val crack: Boolean = false)
+                listOf(St(.23f, .7f, art.statueRaised, Color(0xFFF2B84B), "companion-app"), St(.77f, .7f, art.statue, Color(0xFFE36B5B), "sounddeck-studio", true),
+                    St(.5f, 1f, art.statueChisel, Color(0xFFF2A65A), "kon/claude-monitor-e6214f")).forEach { st ->
+                    val pw = W * .22f * st.s; val ph = pw / art.PedestalAspect; val sw = pw * art.StatueOnPedestal; val sh = sw / art.StatueAspect
+                    val left = W * st.x - pw / 2
+                    androidx.compose.foundation.Image(androidx.compose.ui.res.painterResource(art.glow), null, Modifier.offset(W * st.x - sh * .55f, H - ph - sh * 1.15f).size(sh * 1.1f),
+                        colorFilter = androidx.compose.ui.graphics.ColorFilter.tint(st.glow, androidx.compose.ui.graphics.BlendMode.Modulate), alpha = if (st.s < 1f) .6f else 1f)
+                    androidx.compose.foundation.Image(androidx.compose.ui.res.painterResource(st.pose), null, Modifier.offset(W * st.x - sw / 2, H - ph - sh).size(sw, sh))
+                    if (st.crack) androidx.compose.foundation.Image(androidx.compose.ui.res.painterResource(art.statueCrack), null, Modifier.offset(W * st.x - sw / 2, H - ph - sh).size(sw, sh))
+                    androidx.compose.foundation.Image(androidx.compose.ui.res.painterResource(art.pedestal), null, Modifier.offset(left, H - ph).size(pw, ph))
+                    Box(Modifier.offset(left + pw * art.Plaque.left, H - ph + ph * art.Plaque.top).size(pw * art.Plaque.width, ph * art.Plaque.height), contentAlignment = androidx.compose.ui.Alignment.Center) {
+                        androidx.compose.material3.Text(st.name, color = Color(0xFF3A2E28), fontSize = (8 * st.s).sp, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.padding(horizontal = 3.dp))
+                    }
+                }
+                val ah = H * .24f; val aw = ah * art.AvatarAspect
+                val ph = (t % 14000L) / 7000f; val x = .08f + .84f * (if (ph < 1f) ph else 2f - ph); val facing = if (ph < 1f) 1f else -1f
+                Box(Modifier.offset(W * x - aw / 2, H - ah + 6.dp).size(aw, ah).graphicsLayer { scaleX = facing }) {
+                    androidx.compose.foundation.Image(androidx.compose.ui.res.painterResource(art.walk[((t / art.WalkFrameMs) % 4).toInt()]), "Claude", Modifier.fillMaxSize())
+                }
+                val bubble = app.companion.scenery.BubbleShape()
+                androidx.compose.material3.Text("Know thyself. Then read the stack trace.", Modifier.offset(W * .5f - 90.dp, 0.dp).width(180.dp)
+                    .background(Color(0xFFEFE6D2), bubble).padding(start = 10.dp, end = 10.dp, top = 6.dp, bottom = 6.dp + bubble.tail), color = Color(0xFF3A2E28), fontSize = 11.sp, maxLines = 2)
+            }
+        }
+    }
+}
 private fun Modifier.androidx_top() = this.then(Modifier.padding(top = 56.dp, start = 12.dp, end = 12.dp))
 
 /** Name -> state, used by the debug DemoActivity (`--es s PvSdDown`) to put any designed state on a real screen. */
@@ -102,4 +143,5 @@ val PREVIEWS: Map<String, @Composable () -> Unit> = mapOf<String, @Composable ()
     "PvChecklistSdDown" to { PvChecklistSdDown() },
     "PvGuide" to { PvGuide() },
     "PvGuidePerms" to { PvGuidePerms() },
-    "PvLauncherCarousel" to { PvLauncherCarousel() }) + listOf("clock", "claude", "launcher", "league").associate { id -> "PvScene_$id" to @Composable { PvScene(id) } }
+    "PvLauncherCarousel" to { PvLauncherCarousel() },
+    "PvClaudeStage" to { PvClaudeStage() }) + listOf("clock", "claude", "launcher", "league").associate { id -> "PvScene_$id" to @Composable { PvScene(id) } }

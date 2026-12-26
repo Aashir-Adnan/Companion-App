@@ -50,10 +50,10 @@ object SceneData {
         mapOf("focal" to floatArrayOf(0.3947f, 0.1679f, 0.6053f, 0.5892f)))
     val claude = Comp(1800, 900, listOf(
         Layer("L2", R.drawable.kit_claude_l2, floatArrayOf(-0.1800f, 0.1411f, 1.1800f, 1.0000f), false),
-        Layer("light", R.drawable.kit_claude_light, floatArrayOf(0.1967f, 0.1089f, 0.8033f, 0.7889f), true),
-        Layer("L3", R.drawable.kit_claude_l3, floatArrayOf(0.0000f, 0.1356f, 1.0000f, 1.0000f), false),
+        Layer("light", R.drawable.kit_claude_light, floatArrayOf(0.0000f, 0.0000f, 1.0000f, 0.9078f), true),
+        Layer("L3", R.drawable.kit_claude_l3, floatArrayOf(0.0000f, 0.0556f, 1.0000f, 1.0000f), false),
         Layer("L4", R.drawable.kit_claude_l4, floatArrayOf(-0.1200f, 0.0000f, 1.1200f, 1.0000f), false)),
-        mapOf("focal" to floatArrayOf(0.3525f, 0.2522f, 0.6475f, 0.6454f)))
+        mapOf("focal" to floatArrayOf(0.1138f, 0.1047f, 0.8862f, 0.6665f)))
     val launcher = Comp(1800, 900, listOf(
         Layer("L2", R.drawable.kit_launcher_l2, floatArrayOf(-0.1800f, 0.0867f, 1.1800f, 1.0000f), false),
         Layer("light", R.drawable.kit_launcher_light, floatArrayOf(0.0417f, 0.0000f, 0.9583f, 0.2244f), true),
