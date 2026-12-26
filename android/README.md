@@ -13,7 +13,7 @@ cd android
 
 Release: push a tag `v1.2.3`; `.github/workflows/android-release.yml` builds a signed APK and attaches it to the Release.
 Secrets: `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD`.
-Set the real repo in `app/build.gradle.kts` (`GITHUB_REPO`, placeholder `Aashir-Adnan/Companion-App`) for update checks.
+Set the real repo in `app/build.gradle.kts` (`GITHUB_REPO`, placeholder `Aashir-Adnan/Kon`) for update checks.
 
 ## Connect to the mock (TCP dev transport)
 1. Start the mock/desktop companion listening on TCP (see `../desktop/`); note host:port and the pairing secret (base64url).

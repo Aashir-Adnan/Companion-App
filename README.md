@@ -3,9 +3,9 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/Aashir-Adnan/Companion-App/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/Aashir-Adnan/Companion-App?color=1DB7A6&label=release"></a>
-  <a href="https://github.com/Aashir-Adnan/Companion-App/actions/workflows/android-release.yml"><img alt="android-release" src="https://github.com/Aashir-Adnan/Companion-App/actions/workflows/android-release.yml/badge.svg"></a>
-  <a href="https://github.com/Aashir-Adnan/Companion-App/actions/workflows/desktop-release.yml"><img alt="desktop-release" src="https://github.com/Aashir-Adnan/Companion-App/actions/workflows/desktop-release.yml/badge.svg"></a>
+  <a href="https://github.com/Aashir-Adnan/Kon/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/Aashir-Adnan/Kon?color=1DB7A6&label=release"></a>
+  <a href="https://github.com/Aashir-Adnan/Kon/actions/workflows/android-release.yml"><img alt="android-release" src="https://github.com/Aashir-Adnan/Kon/actions/workflows/android-release.yml/badge.svg"></a>
+  <a href="https://github.com/Aashir-Adnan/Kon/actions/workflows/desktop-release.yml"><img alt="desktop-release" src="https://github.com/Aashir-Adnan/Kon/actions/workflows/desktop-release.yml/badge.svg"></a>
   <br>
   <img alt="Android" src="https://img.shields.io/badge/Android-8%2B-3DDC84?logo=android&logoColor=white">
   <img alt="Windows" src="https://img.shields.io/badge/Windows-supported-0078D4?logo=windows&logoColor=white">
@@ -18,7 +18,7 @@
 
 ## Get it
 
-Always the newest build: **[Releases → latest](https://github.com/Aashir-Adnan/Companion-App/releases/latest)**. Pick the file for your device from the *Assets* list there.
+Always the newest build: **[Releases → latest](https://github.com/Aashir-Adnan/Kon/releases/latest)**. Pick the file for your device from the *Assets* list there.
 
 | You have | Download from the latest release |
 |---|---|
