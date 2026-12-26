@@ -164,11 +164,10 @@ private fun BoxWithConstraintsScope.Statue(s: ClaudeSession?, o: Int, w: android
         Box(Modifier.align(Alignment.BottomCenter).offset(y = -ph * (1f - ClaudeArt.Plaque.bottom)).size(pw * ClaudeArt.Plaque.width, ph * ClaudeArt.Plaque.height), Alignment.Center) {
             // the plaque holds all text: folder name, and for the centre statue the state line (no bars behind text)
             Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-                Text(s?.name ?: emptyText, color = ParchmentInk, fontSize = (9 * scale + 1).sp, maxLines = if (s == null) 2 else 1, overflow = TextOverflow.Ellipsis,
-                    textAlign = TextAlign.Center, lineHeight = (10 * scale + 1).sp, fontWeight = FontWeight.Medium, modifier = Modifier.padding(horizontal = 3.dp))
-                if (s != null && o == 0) Text(
+                Engraved(s?.name ?: emptyText, Face.Marble, Modifier.padding(horizontal = 3.dp), size = (8 * scale + 2).sp, maxLines = if (s == null) 2 else 1)
+                if (s != null && o == 0) Engraved(
                     label + (s.tool?.let { " · $it" } ?: "") + " · " + ClaudePageModel.elapsed(s.since, System.currentTimeMillis().also { @Suppress("UNUSED_EXPRESSION") second }),
-                    color = claudeInk(s.kind), fontSize = 9.sp, maxLines = 1, softWrap = false, textAlign = TextAlign.Center, fontWeight = FontWeight.SemiBold)
+                    Face.Marble, size = 9.sp, ink = claudeInk(s.kind))
             }
         }
     }
@@ -202,7 +201,7 @@ private fun BoxWithConstraintsScope.Bubble(st: State<AvatarState>, w: androidx.c
     Column(Modifier.align(Alignment.TopStart).offset(y = h - aH - 54.dp).width(bw)
         .graphicsLayer { this.alpha = alpha; translationX = (st.value.x * with(d) { w.toPx() } - with(d) { bw.toPx() } / 2).coerceIn(0f, with(d) { (w - bw).toPx() }); translationY = (1f - alpha) * 6.dp.toPx() }
         .background(Color(0xFFEFE6D2), shape).padding(start = 10.dp, end = 10.dp, top = 6.dp, bottom = 6.dp + shape.tail)) {
-        Text(s.quote.text, color = ParchmentInk, fontSize = 12.sp, lineHeight = 15.sp, maxLines = 3, overflow = TextOverflow.Ellipsis)
-        s.quote.by?.let { Text("— $it", color = Color(0xFF6B5E50), fontSize = 10.sp) }
+        Prose(s.quote.text, color = ParchmentInk, size = 13.sp, align = TextAlign.Start, maxLines = 3) // a sentence: Alegreya, never engraved
+        s.quote.by?.let { Prose("— $it", color = Color(0xFF6B5E50), size = 11.sp, align = TextAlign.Start, maxLines = 1) }
     }
 }

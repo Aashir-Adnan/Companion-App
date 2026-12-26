@@ -6,21 +6,26 @@ import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import app.companion.ui.theme.Tokens
 
+/** App palette, Greek theme: marble wall ground, ink text, bronze accent, olive ok, terracotta danger (see GreekKit.kt). */
 object Deck {
-    val bg = Tokens.Colors.bg
-    val panel = Tokens.Colors.surface
-    val bezel = Tokens.Colors.raised
-    val text = Tokens.Colors.text
-    val dim = Tokens.Colors.dim
-    val accent = Tokens.Colors.accent
-    val danger = Tokens.Colors.error
+    val bg = Tokens.Greek.wall
+    val panel = Tokens.Greek.marble
+    val bezel = Tokens.Greek.marble2
+    val text = Tokens.Greek.ink
+    val dim = Tokens.Greek.dim
+    val accent = Tokens.Greek.bronzeFace
+    val hi = Tokens.Greek.bronze       // accent ink on marble (5.3:1)
+    val onAccent = Tokens.Greek.onBronze
+    val ok = Tokens.Greek.olive
+    val warn = Tokens.Greek.ochre
+    val danger = Tokens.Greek.terraDk
 }
 
 /** Shared motion tokens (generated). Only transform/opacity are animated with these. */
@@ -39,6 +44,6 @@ fun rememberReducedMotion(): Boolean {
 
 @Composable
 fun CompanionTheme(content: @Composable () -> Unit) {
-    MaterialTheme(colorScheme = darkColorScheme(background = Deck.bg, surface = Deck.panel, primary = Deck.accent,
+    MaterialTheme(colorScheme = lightColorScheme(background = Deck.bg, surface = Deck.panel, primary = Deck.hi, onPrimary = Deck.panel,
         onBackground = Deck.text, onSurface = Deck.text), content = content)
 }

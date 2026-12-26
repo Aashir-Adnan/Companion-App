@@ -47,7 +47,7 @@ private const val SPEC = "spec:width=800dp,height=360dp,dpi=420"
 @Preview(device = SPEC) @Composable fun PvSettings() = P { GaragePage(GarageState("Studio-PC", "Bluetooth", "0.1.0"), GarageActions(), false) }
 /** The board with the planned pages registered (stand-in icons): how it scales past four pages. */
 @Preview(device = SPEC) @Composable fun PvGarageMany() = P { GaragePage(GarageState("Studio-PC", "Bluetooth", "0.4.1", disabled = setOf("launcher", "living")), GarageActions(), false,
-    HomePages.dropLast(1) + listOf("clock" to "Clock", "claude" to "Claude monitor", "launcher" to "Launcher", "match" to "League").map { (id, t) -> HomePage(id, t, R.drawable.ic_desktop) { _, _ -> } } + HomePages.last()) }
+    HomePages.dropLast(1) + listOf("clock" to R.string.page_clock, "claude" to R.string.page_claude, "launcher" to R.string.page_launcher, "match" to R.string.page_league).map { (id, t) -> HomePage(id, t, R.drawable.ic_desktop) { _, _ -> } } + HomePages.last()) }
 @Preview(device = SPEC) @Composable fun PvMedia() = P { LivingPage(MediaState(available = true, playing = true, title = "Neon Tides", artist = "Aria Vale", volume = .6f, glow = 0xFFE86AA8.toInt()), MediaActions(), false) }
 @Preview(device = SPEC) @Composable fun PvMediaUnsupported() = P { LivingPage(MediaState(supported = false), MediaActions(), false) }
 @Preview(device = SPEC) @Composable fun PvSettingsEmpty() = P { GaragePage(GarageState(null, null, "0.1.0"), GarageActions(), false) }
