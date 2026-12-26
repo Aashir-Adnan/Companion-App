@@ -8,7 +8,12 @@ use tokio_tungstenite::tungstenite::Message;
 #[derive(Default)]
 struct State {
     phase: String,
-    ready: Option<String>, // ready-check JSON
+    ready: Option<(String, f64, String)>, // ready-check state, timer, playerResponse
+    accepts: u32,
+    declines: u32,
+}
+fn ready_json(r: &(String, f64, String)) -> String {
+    format!(r#"{{"state":"{}","timer":{},"playerResponse":"{}"}}"#, r.0, r.1, r.2)
 }
 pub struct Lcu {
     state: Arc<Mutex<State>>,
@@ -24,7 +29,7 @@ impl Lcu {
         let port = l.local_addr().unwrap().port();
         let lockfile = dir.join("lockfile");
         std::fs::write(&lockfile, format!("LeagueClient:1:{port}:{PW}:http")).unwrap();
-        let me = Arc::new(Self { state: Arc::new(Mutex::new(State { phase: "None".into(), ready: None })), ev: broadcast::channel(64).0, stop: watch::channel(false).0, lockfile });
+        let me = Arc::new(Self { state: Arc::new(Mutex::new(State { phase: "None".into(), ready: None, accepts: 0, declines: 0 })), ev: broadcast::channel(64).0, stop: watch::channel(false).0, lockfile });
         let bg = me.clone();
         tokio::spawn(async move {
             let mut stop = bg.stop.subscribe();
@@ -42,9 +47,14 @@ impl Lcu {
         let _ = self.ev.send(format!(r#"[8,"OnJsonApiEvent_lol-gameflow_v1_gameflow-phase",{{"data":"{p}","eventType":"Update","uri":"/lol-gameflow/v1/gameflow-phase"}}]"#));
     }
     pub fn set_ready_check(&self, state: &str, timer: f64, response: &str) {
-        let j = format!(r#"{{"state":"{state}","timer":{timer},"playerResponse":"{response}"}}"#);
-        self.state.lock().unwrap().ready = Some(j.clone());
+        let j = ready_json(&(state.into(), timer, response.into()));
+        self.state.lock().unwrap().ready = Some((state.into(), timer, response.into()));
         let _ = self.ev.send(format!(r#"[8,"OnJsonApiEvent_lol-matchmaking_v1_ready-check",{{"data":{j},"eventType":"Update","uri":"/lol-matchmaking/v1/ready-check"}}]"#));
+    }
+    /// How many accept / decline calls the "client" honoured.
+    pub fn answers(&self) -> (u32, u32) {
+        let s = self.state.lock().unwrap();
+        (s.accepts, s.declines)
     }
     /// Demo for `--mock`: walk a full queue -> game -> end cycle forever.
     pub fn demo(self: &Arc<Self>) {
@@ -98,10 +108,28 @@ impl Lcu {
             let st = self.state.lock().unwrap();
             match path {
                 "/lol-gameflow/v1/gameflow-phase" => Some(format!("\"{}\"", st.phase)),
-                "/lol-matchmaking/v1/ready-check" => st.ready.clone(),
+                "/lol-matchmaking/v1/ready-check" => st.ready.as_ref().map(ready_json),
                 _ => None,
             }
         };
+        if text.starts_with("POST ") {
+            // like the real client: only a pending ready check can be answered, else 409
+            let accept = path == "/lol-matchmaking/v1/ready-check/accept";
+            let ok = (accept || path == "/lol-matchmaking/v1/ready-check/decline") && {
+                let mut st = self.state.lock().unwrap();
+                let pending = st.phase == "ReadyCheck" && st.ready.as_ref().is_some_and(|r| r.0 == "InProgress" && r.2 == "None");
+                if pending {
+                    if accept { st.accepts += 1 } else { st.declines += 1 }
+                    let r = st.ready.as_mut().unwrap();
+                    r.2 = if accept { "Accepted" } else { "Declined" }.into();
+                    let j = ready_json(r);
+                    let _ = self.ev.send(format!(r#"[8,"OnJsonApiEvent_lol-matchmaking_v1_ready-check",{{"data":{j},"eventType":"Update","uri":"/lol-matchmaking/v1/ready-check"}}]"#));
+                }
+                pending
+            };
+            let _ = s.write_all(if ok { "HTTP/1.0 204 No Content\r\n\r\n" } else { "HTTP/1.0 409 Conflict\r\n\r\n" }.as_bytes()).await;
+            return;
+        }
         let resp = match body {
             Some(b) => format!("HTTP/1.0 200 OK\r\nContent-Type: application/json\r\n\r\n{b}"),
             None => "HTTP/1.0 404 Not Found\r\n\r\n".into(),

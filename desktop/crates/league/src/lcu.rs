@@ -9,6 +9,8 @@ use tokio_tungstenite::tungstenite::{client::IntoClientRequest, Message};
 
 const PHASE_URI: &str = "/lol-gameflow/v1/gameflow-phase";
 const READY_URI: &str = "/lol-matchmaking/v1/ready-check";
+pub(crate) const READY_ACCEPT: &str = "/lol-matchmaking/v1/ready-check/accept";
+pub(crate) const READY_DECLINE: &str = "/lol-matchmaking/v1/ready-check/decline";
 
 /// `name:pid:port:password:protocol`, written by the League client while it runs.
 #[derive(Clone, Debug, PartialEq)]
@@ -135,18 +137,26 @@ async fn open(lf: &Lockfile) -> Result<Stream, Box<dyn std::error::Error + Send 
     Ok(Box::new(timeout(Duration::from_secs(3), tokio_rustls::TlsConnector::from(Arc::new(cfg)).connect(name, tcp)).await??))
 }
 
-/// GET `path` as JSON. HTTP/1.0 + close, so the body is never chunked. None on any non-200.
+/// GET `path` as JSON. HTTP/1.0 + close, so the body is never chunked. None on any non-2xx.
 async fn get(lf: &Lockfile, path: &str) -> Result<Option<Value>, Box<dyn std::error::Error + Send + Sync>> {
+    request(lf, "GET", path).await.map(|r| r.1)
+}
+
+/// The only write the watcher ever does: answer the pending ready check, when the phone user tapped
+/// Accept/Decline. `accept` false = decline. Returns whether the client said 2xx.
+pub async fn answer_ready_check(lf: &Lockfile, accept: bool) -> Result<bool, Box<dyn std::error::Error + Send + Sync>> {
+    Ok(request(lf, "POST", if accept { READY_ACCEPT } else { READY_DECLINE }).await?.0)
+}
+
+async fn request(lf: &Lockfile, method: &str, path: &str) -> Result<(bool, Option<Value>), Box<dyn std::error::Error + Send + Sync>> {
     let mut s = open(lf).await?;
-    s.write_all(format!("GET {path} HTTP/1.0\r\nHost: 127.0.0.1:{}\r\nAuthorization: {}\r\nAccept: application/json\r\n\r\n", lf.port, lf.auth()).as_bytes()).await?;
+    s.write_all(format!("{method} {path} HTTP/1.0\r\nContent-Length: 0\r\nHost: 127.0.0.1:{}\r\nAuthorization: {}\r\nAccept: application/json\r\n\r\n", lf.port, lf.auth()).as_bytes()).await?;
     let mut buf = Vec::new();
     timeout(Duration::from_secs(5), s.read_to_end(&mut buf)).await?.ok(); // TLS close without close_notify is fine
     let text = String::from_utf8_lossy(&buf);
     let (head, body) = text.split_once("\r\n\r\n").unwrap_or((&text, ""));
-    if !head.lines().next().unwrap_or("").contains(" 200") {
-        return Ok(None);
-    }
-    Ok(serde_json::from_str(body).ok())
+    let ok = head.lines().next().unwrap_or("").split_whitespace().nth(1).is_some_and(|c| c.starts_with('2'));
+    Ok((ok, if ok { serde_json::from_str(body).ok() } else { None }))
 }
 
 /// Connect, subscribe, then read the current state (subscribe first so no change is missed) and

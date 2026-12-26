@@ -38,4 +38,24 @@ class MatchModuleTest {
         m.onReady(Ready(listOf("sounddeck"), null, "t", 1, JSONObject())) {}
         assertFalse(m.state.value.supported)
     }
+
+    @Test fun answersOnlyOnTapAndOnlyWhilePending() {
+        val sent = mutableListOf<JSONObject>()
+        val m = MatchModule()
+        m.onReady(Ready(listOf("match"), null, "t", 1, JSONObject().put("match", JSONObject().put("status", "connected")))) { sent += it }
+        m.accept(); m.decline()                       // no ready check: nothing sent
+        m.onMessage(st(true, "Matchmaking")); m.accept()
+        assertTrue(sent.isEmpty())
+        m.onMessage(st(true, "ReadyCheck", """{"state":"InProgress","timer":7.0,"response":"None"}"""))
+        assertTrue(sent.isEmpty())                    // a match found never answers by itself
+        m.accept()
+        assertEquals(listOf("match.accept"), sent.map { it.getString("command") })
+        m.onMessage(st(true, "ReadyCheck", """{"state":"InProgress","timer":6.0,"response":"Accepted"}"""))
+        m.accept(); m.decline()                       // already answered
+        assertEquals(1, sent.size)
+        m.onMessage(JSONObject("""{"type":"result","command":"match.accept","ok":false,"code":"not-pending"}"""))
+        assertEquals("not-pending", m.state.value.answerError)
+        m.onMessage(st(true, "ReadyCheck", """{"state":"InProgress","timer":0.0,"response":"None"}"""))
+        m.decline(); assertEquals(1, sent.size)       // timer ran out
+    }
 }
